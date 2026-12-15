@@ -185,3 +185,21 @@
   .learning-handbook .archive-stage-list a,
   .learning-handbook .archive-stage-list button + a { padding-inline-start: 24px; }
 }
+
+.learning-handbook .lab-entry {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px 48px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--handbook-line);
+  color: var(--handbook-ink);
+}
+.learning-handbook .lab-entry .archive-label { margin: 0; color: var(--handbook-accent); font-weight: 650; }
+.learning-handbook .lab-entry strong { font: 500 clamp(21px, 2.25vw, 29px)/1.45 Georgia, "Songti SC", serif; }
+.learning-handbook .lab-entry small { color: var(--handbook-accent); font-size: 14px; }
+.learning-handbook .lab-entry:hover strong { text-decoration: underline; text-underline-offset: .22em; }
+@media (max-width: 900px) {
+  .learning-handbook .lab-entry { grid-template-columns: 1fr; gap: 6px; padding-bottom: 22px; }
+}
