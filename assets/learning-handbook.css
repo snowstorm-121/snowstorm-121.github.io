@@ -77,8 +77,8 @@
 .learning-handbook .archive-layout {
   grid-template-columns: minmax(0, 280px) minmax(0, 1fr);
   gap: 48px;
-  margin-top: 48px;
-  padding-top: 30px;
+  margin-top: 0;
+  padding-block: 26px;
   border-top: 1px solid var(--handbook-line);
 }
 .learning-handbook .archive-index {
@@ -168,7 +168,7 @@
   .learning-handbook .archive-photo { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .learning-handbook .learning-hero-copy { padding: 12px 0 0; }
   .learning-handbook .learning-hero-image { min-height: 190px; height: 190px; }
-  .learning-handbook .archive-layout { grid-template-columns: minmax(0, 1fr); gap: 34px; margin-top: 34px; }
+  .learning-handbook .archive-layout { grid-template-columns: minmax(0, 1fr); gap: 34px; }
   .learning-handbook .archive-index { position: static; max-height: none; overflow: visible; padding: 0; border: 0; }
   .learning-handbook .archive-stage-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 14px; }
   .learning-handbook .archive-stage-list li { border: 1px solid var(--handbook-line); padding: 4px 5px 4px 0; }
@@ -186,20 +186,54 @@
   .learning-handbook .archive-stage-list button + a { padding-inline-start: 24px; }
 }
 
-.learning-handbook .lab-entry {
-  grid-column: 1 / -1;
-  display: grid;
-  grid-template-columns: 280px minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 16px 48px;
-  padding-bottom: 28px;
+.learning-handbook #learning-directory {
+  margin-top: clamp(28px, 4vw, 48px);
   border-bottom: 1px solid var(--handbook-line);
+}
+.learning-handbook .learning-collection { border-top: 1px solid var(--handbook-line); }
+.learning-handbook .learning-collection summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
   color: var(--handbook-ink);
 }
-.learning-handbook .lab-entry .archive-label { margin: 0; color: var(--handbook-accent); font-weight: 650; }
-.learning-handbook .lab-entry strong { font: 500 clamp(21px, 2.25vw, 29px)/1.45 Georgia, "Songti SC", serif; }
-.learning-handbook .lab-entry small { color: var(--handbook-accent); font-size: 14px; }
-.learning-handbook .lab-entry:hover strong { text-decoration: underline; text-underline-offset: .22em; }
-@media (max-width: 900px) {
-  .learning-handbook .lab-entry { grid-template-columns: 1fr; gap: 6px; padding-bottom: 22px; }
+.learning-handbook .learning-collection summary::-webkit-details-marker { display: none; }
+.learning-handbook .learning-collection > summary {
+  padding-block: 21px;
+  font: 500 clamp(22px, 2.4vw, 30px)/1.4 Georgia, "Songti SC", serif;
 }
+.learning-handbook .learning-collection small {
+  margin-left: auto;
+  color: var(--handbook-muted);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.learning-handbook .learning-collection summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  margin: 0 8px 0 4px;
+  border: solid var(--handbook-accent);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+.learning-handbook .learning-collection[open] > summary::after,
+.learning-handbook .learning-project[open] > summary::after { transform: rotate(45deg); }
+.learning-handbook .learning-project {
+  margin: 0 0 22px clamp(8px, 2vw, 24px);
+  padding-left: clamp(12px, 2vw, 24px);
+  border-left: 2px solid var(--handbook-line);
+}
+.learning-handbook .learning-project > summary { min-height: 44px; font-size: 19px; font-weight: 600; }
+.learning-handbook .project-notes { margin: 0; padding: 0; list-style: none; }
+.learning-handbook .project-notes a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 48px;
+  color: var(--handbook-ink);
+}
+.learning-handbook .project-notes span { color: var(--handbook-accent); font-size: 14px; white-space: nowrap; }
+.learning-handbook .learning-collection summary:hover { color: var(--handbook-accent); }
+.learning-handbook .project-notes a:hover { text-decoration: underline; text-underline-offset: .22em; }

@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 1 学习笔记：环境配置与基础概念 · Agentic RL Lab · SNOWSTORM</title>
+  <meta name="description" content="在魔搭 CPU Notebook 配置 PyTRIO 和 SwanLab，用一道数学题手算 GRPO 组内优势、概率比与一次策略更新。">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="./note.css">
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 1　环境配置与基础概念</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">01 实验环境</a></li>
+<li class="toc-level-3"><a href="#section-2">重新打开终端</a></li>
+<li class="toc-level-3"><a href="#section-3">账号与连接</a></li>
+<li class="toc-level-3"><a href="#section-4">下载超时排查</a></li>
+<li class="toc-level-2"><a href="#section-5">02 策略与采样</a></li>
+<li class="toc-level-3"><a href="#section-6">我的三个自测问题</a></li>
+<li class="toc-level-2"><a href="#section-7">03 奖励函数</a></li>
+<li class="toc-level-2"><a href="#section-8">04 组内优势</a></li>
+<li class="toc-level-3"><a href="#section-9">从四条回答算起</a></li>
+<li class="toc-level-3"><a href="#section-10">全对和全错的组，为什么都会被跳过？</a></li>
+<li class="toc-level-2"><a href="#section-11">05 概率比与梯度</a></li>
+<li class="toc-level-3"><a href="#section-12">一个回答的分数，怎样对齐到每个 token？</a></li>
+<li class="toc-level-3"><a href="#section-13">比较新旧策略</a></li>
+<li class="toc-level-2"><a href="#section-14">06 手算一次策略更新</a></li>
+<li class="toc-level-3"><a href="#section-15">更新前后对照</a></li>
+<li class="toc-level-3"><a href="#section-16">损失为零，梯度怎么算？</a></li>
+<li class="toc-level-2"><a href="#section-17">07 读懂训练日志</a></li>
+<li class="toc-level-3"><a href="#section-18">一次 GRPO 迭代</a></li>
+<li class="toc-level-3"><a href="#section-19">哪些参数更新了？</a></li>
+<li class="toc-level-3"><a href="#section-20">在 SwanLab 里看什么？</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Agentic RL Lab</strong>
+<p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/getting-started/">Task 01｜环境配置与基础概念</a></strong><br>
+<a href="https://github.com/datawhalechina/agentic-rl-lab">课程仓库</a>　·　<a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/grpo/">GRPO 实验手册</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py">同步训练源码</a></p>
+</aside>
+<h1>从一组回答到一次策略更新</h1>
+<p><em>Task 1　·　已完成　｜　魔搭 CPU Notebook　·　PyTRIO　·　SwanLab</em></p>
+<p>我做过 BERT 全量微调和 LoRA 对照，知道梯度怎样更新参数。这次换个起点。模型自己做了四遍同一道题，<strong>谁来判分？一道题的分数，又怎样影响下一个 token 的概率？</strong></p>
+<p><strong>实验准备</strong>　<a href="#section-1">环境与登录</a>　·　<a href="#section-4">下载超时排查</a><br>
+<strong>训练原理</strong>　<a href="#section-5">采样</a>　→　<a href="#section-7">判分</a>　→　<a href="#section-8">组内优势</a>　→　<a href="#section-11">概率比与梯度</a><br>
+<strong>实验复盘</strong>　<a href="#section-14">更新前后对照</a>　·　<a href="#section-17">训练循环与日志</a></p>
+
+<h2 id="section-1">01 实验环境</h2>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>实际承担的工作</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>M5 MacBook Air，16 GB</td>
+<td>用浏览器访问魔搭、PyTRIO 和 SwanLab</td>
+</tr>
+<tr>
+<td>魔搭 CPU Notebook</td>
+<td>执行 Python 脚本，准备 GSM8K 和 prompt，判分、算优势、筛选样本，组织训练循环</td>
+</tr>
+<tr>
+<td>PyTRIO</td>
+<td>用远端 GPU 采样，执行模型前向、反向和优化器更新，保存权重</td>
+</tr>
+<tr>
+<td>SwanLab</td>
+<td>记录超参数、奖励、退化组比例、生成长度和损失，提供实验记录链接</td>
+</tr>
+</tbody>
+</table></div>
+<p>教程里的“本地”在我的配置中指<strong>魔搭实例</strong>。魔搭 CPU 和 PyTRIO 分开计量。即便整组回答后来被过滤，采样也已经消耗了额度。训练前可在 <a href="https://pytrio.com/dashboard">PyTRIO 控制台</a> 查看余额和用量。</p>
+<h3 id="section-2">重新打开终端</h3>
+<pre><code class="language-bash">cd /mnt/workspace/agentic-rl-lab-main
+source .venv/bin/activate
+python --version
+python -c &quot;import torch, transformers, pytrio, swanlab; print('环境配置成功')&quot;
+</code></pre>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>环境</th>
+<th>本次配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>魔搭实例</td>
+<td>Linux x86_64，系统 Python 3.11.11</td>
+</tr>
+<tr>
+<td>项目环境</td>
+<td>uv 管理的 CPython <strong>3.13.18</strong></td>
+</tr>
+<tr>
+<td>仓库锁定版本</td>
+<td><code>pytrio==0.2.11</code>、<code>swanlab==0.10.4</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>项目保存在 <code>/mnt/workspace</code>。我上传了 GitHub ZIP，解压后的目录名带 <code>-main</code>。日常复用已有的 <code>.venv</code>，重新打开终端时先激活它。</p>
+<h3 id="section-3">账号与连接</h3>
+<p>已验证依赖导入、PyTRIO 模型列表查询和 SwanLab 登录。首次登录时，在各自的终端提示中粘贴 API Key，输入不回显。</p>
+<details class="aside success"><summary>查看两项服务的登录与验证命令</summary>
+<p><strong>PyTRIO · 查询可用模型</strong></p>
+<pre><code class="language-bash">trio login
+python -c &quot;import pytrio as trio; print(*trio.ServiceClient().get_supported_models(), sep='\n')&quot;
+</code></pre>
+<p>模型列表能显示，说明魔搭脚本可以访问 PyTRIO。这个检查只查询模型清单，实际更新权重还要看训练日志。<a href="https://docs.pytrio.com/guide/get-started/quick-start">PyTRIO 快速开始</a></p>
+<p><strong>SwanLab · 验证登录状态</strong></p>
+<pre><code class="language-bash">swanlab login
+swanlab verify
+</code></pre>
+<p><code>verify</code> 能显示服务器和用户名，说明登录通过。运行实验时选择 <code>online</code> 才会把指标同步到云端，便于提交记录链接。上传异常时可用 <code>swanlab ping</code> 检查网络。<a href="https://swanlab.cn/space/~/settings#development">SwanLab 密钥入口</a> · <a href="https://docs.swanlab.cn/api/cli-swanlab-verify.html">登录验证</a></p>
+</details>
+<h3 id="section-4">下载超时排查</h3>
+<p>遇到超时，先读 <code>Failed to fetch</code> 后面的<strong>域名和文件名</strong>。当时进度条还显示 <code>python-dotenv</code>，实际超时的却是 <code>torchvision</code>。</p>
+<details class="aside warning"><summary>三次报错的原因与处理方法</summary>
+<p><strong>GitHub · 克隆时出现 curl 16</strong></p>
+<p><code>git clone</code> 报 <code>curl 16 Error in the HTTP2 framing layer</code>。切换 HTTP/1.1 和浅克隆后仍然失败。我从 Mac 上传了 <a href="https://github.com/datawhalechina/agentic-rl-lab/archive/refs/heads/main.zip">GitHub 官方 ZIP</a>，在魔搭解压。</p>
+<pre><code class="language-bash">cd /mnt/workspace
+python -m zipfile -e agentic-rl-lab-main.zip .
+</code></pre>
+<p><strong>PyTorch · 换了 PyPI 镜像，torchvision 仍然超时</strong></p>
+<p>报错中的地址是 <code>download.pytorch.org/whl/cpu/torchvision/</code>。仓库给 CPU 版 PyTorch 单独指定了索引，切换默认 PyPI 镜像只解决了普通依赖的下载问题。</p>
+<p><strong>uv · 加了 <code>--frozen</code>，transformers 仍然超时</strong></p>
+<p><code>uv sync --frozen</code> 跳过了重新解析，但 <code>transformers==5.13.0</code> 的 wheel 地址仍然指向 <code>files.pythonhosted.org</code>。我用临时锁文件把普通包指向阿里云，把 CPU 版 PyTorch 指向南京大学镜像，保留了原有版本和 SHA256 校验值。</p>
+</details>
+<details class="aside example"><summary>重建依赖 · 本次跑通的完整命令</summary>
+<p>如果系统缺少 uv，先安装它。</p>
+<pre><code class="language-bash">python -m pip install uv -i https://pypi.tuna.tsinghua.edu.cn/simple
+</code></pre>
+<p>解压源码后，在临时目录准备配置和锁文件。</p>
+<pre><code class="language-bash">cd /mnt/workspace/agentic-rl-lab-main
+mkdir -p /tmp/agentic-rl-mirror
+cp pyproject.toml .python-version /tmp/agentic-rl-mirror/
+
+sed \
+  -e 's|https://files.pythonhosted.org/packages/|https://mirrors.aliyun.com/pypi/packages/|g' \
+  -e 's|https://download-r2.pytorch.org/whl/cpu/|https://mirror.nju.edu.cn/pytorch/whl/cpu/|g' \
+  uv.lock &gt; /tmp/agentic-rl-mirror/uv.lock
+
+UV_HTTP_TIMEOUT=120 \
+UV_PROJECT_ENVIRONMENT=&quot;$PWD/.venv&quot; \
+uv sync --frozen --project /tmp/agentic-rl-mirror
+</code></pre>
+<p><code>UV_PROJECT_ENVIRONMENT</code> 把安装位置指回原项目的 <code>.venv</code>。这组地址对应本次仓库的锁文件。</p>
+</details>
+
+<h2 id="section-5">02 策略与采样</h2>
+<p>对于一道数学题，状态 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">s_t</annotation></semantics></math></span> 是 prompt 和已经生成的 token，动作 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>a</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">a_t</annotation></semantics></math></span> 是下一步选中的 token。策略 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>a</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\pi_\theta(a_t\mid s_t)</annotation></semantics></math></span> 给出当前上下文中各个候选 token 的概率。模型从 prompt 出发，逐步采样到回答结束，得到一条 <strong>rollout</strong>。</p>
+<p><strong>在线训练中反复变化的是模型自己生成的回答。</strong> 同一道 GSM8K 题目可以反复使用。模型更新后，用新权重重新回答这道题，生成的内容和采样概率都可能变化。</p>
+<h3 id="section-6">我的三个自测问题</h3>
+<details class="aside question"><summary>为什么同一个模型面对相同的问题，能给出不同回答？</summary>
+<p><strong>我的回答</strong>　因为每次生成下一个 token 都是根据概率分布随机采样的，所以可能得到不同的回答。</p>
+<p>某一步抽到不同的 token 后，后续上下文也变了。独立采样也可能生成完全相同的内容，两次采样仍然是两条 rollout。</p>
+</details>
+<details class="aside question"><summary><code>batch_size=4</code>、<code>group_size=8</code> 意味着什么？</summary>
+<p><strong>我的回答</strong>　4 道题，32 条回答，4 个组。</p>
+<p>每道题的 8 条回答组成一组。算组内平均奖励时，每条回答都和同一道题的其他回答比较。</p>
+</details>
+<details class="aside question"><summary>用 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">\theta_0</annotation></semantics></math></span> 采样 10000 条回答，反复使用到 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">\theta_3</annotation></semantics></math></span>，还属于严格的 on-policy 吗？</summary>
+<p><strong>我的回答</strong>　不属于，因为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mn>3</mn></msub></mrow><annotation encoding="application/x-tex">\theta_3</annotation></semantics></math></span> 使用的训练数据是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>θ</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">\theta_0</annotation></semantics></math></span> 采样得到的，不是当前策略生成的。</p>
+<p>判断时比较两个版本：生成这批回答时的策略，以及这次更新前的策略。同步脚本在每轮开始用当前权重建立采样客户端，再生成一批新回答。</p>
+</details>
+
+<h2 id="section-7">03 奖励函数</h2>
+<p><strong>同一道题</strong>　小明有 3 个苹果，又得到 5 个，一共有几个？　<strong>标准答案</strong>　<code>8</code></p>
+<p>脚本从 GSM8K 的 <code>####</code> 后取标准答案，从模型回答里取<strong>最后一个</strong> <code>\boxed{...}</code>。两边都去掉逗号、首尾空白和末尾英文句点，再逐字比较。匹配得 1 分，提取失败或不匹配得 0 分。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L299-L325">判分源码</a></p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>回答</th>
+<th style="text-align:right">判分</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>3+5=8，所以是 \boxed{8}</code></td>
+<td style="text-align:right"><strong>1</strong></td>
+<td>最终答案匹配</td>
+</tr>
+<tr>
+<td><code>\boxed{7}</code></td>
+<td style="text-align:right">0</td>
+<td>数字错误</td>
+</tr>
+<tr>
+<td><code>答案是 8</code></td>
+<td style="text-align:right">0</td>
+<td>提取不到规定格式的答案</td>
+</tr>
+<tr>
+<td><code>\boxed{8.0}</code></td>
+<td style="text-align:right">0</td>
+<td>归一化后 <code>8.0</code> 与 <code>8</code> 仍是两个字符串</td>
+</tr>
+<tr>
+<td><code>先猜 \boxed{7}，重算后为 \boxed{8}</code></td>
+<td style="text-align:right"><strong>1</strong></td>
+<td>只取最后一个框</td>
+</tr>
+<tr>
+<td><code>3+5=10，所以是 \boxed{8}</code></td>
+<td style="text-align:right"><strong>1</strong></td>
+<td>只检查框内答案，错误的推理过程也能得分</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="aside warning"><strong>判对最终答案，也可能漏掉推理错误</strong>
+<p>第 3、4 条数值正确，却都得了 0 分。最后一条推理错误，反而得了 1 分。以后看到 reward 提高，我会分别统计<strong>格式通过率</strong>和<strong>最终数值正确率</strong>，再抽查原始推理过程。</p>
+</aside>
+
+<h2 id="section-8">04 组内优势</h2>
+<h3 id="section-9">从四条回答算起</h3>
+<p>沿用上表前四条回答。三条给出了数值 8，只有第一条通过了判分。对同一道题的 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi></mrow><annotation encoding="application/x-tex">G</annotation></semantics></math></span> 条回答，先求均值，再逐条减去均值。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover accent="true"><mi>r</mi><mo>ˉ</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>G</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>G</mi></munderover><msub><mi>r</mi><mi>i</mi></msub><mo separator="true">,</mo><mspace width="2em"/><msub><mi>A</mi><mi>i</mi></msub><mo>=</mo><msub><mi>r</mi><mi>i</mi></msub><mo>−</mo><mover accent="true"><mi>r</mi><mo>ˉ</mo></mover></mrow><annotation encoding="application/x-tex">\bar r=\frac{1}{G}\sum_{i=1}^{G}r_i,\qquad A_i=r_i-\bar r</annotation></semantics></math></span></div>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mi>r</mi></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo stretchy="false">[</mo><mn>1</mn><mo separator="true">,</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">]</mo></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mover accent="true"><mi>r</mi><mo>ˉ</mo></mover></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mn>0</mn><mo>+</mo><mn>0</mn><mo>+</mo><mn>0</mn><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mn>4</mn><mo>=</mo><mn>0.25</mn></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mi>A</mi></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo stretchy="false">[</mo><mn>0.75</mn><mo separator="true">,</mo><mo>−</mo><mn>0.25</mn><mo separator="true">,</mo><mo>−</mo><mn>0.25</mn><mo separator="true">,</mo><mo>−</mo><mn>0.25</mn><mo stretchy="false">]</mo></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+r &amp;= [1,0,0,0] \\
+\bar r &amp;= (1+0+0+0)/4 = 0.25 \\
+A &amp;= [0.75,-0.25,-0.25,-0.25]
+\end{aligned}</annotation></semantics></math></span></div>
+<p>第三、四条都得到了负优势。这个例子让我看到，<strong>判分规则会直接改变更新方向</strong>。二元奖励下，若组内通过率为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span>，通过的回答得 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>−</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">1-p</annotation></semantics></math></span>，未通过的回答得 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>p</mi></mrow><annotation encoding="application/x-tex">-p</annotation></semantics></math></span>。</p>
+<p>有些 GRPO 公式还会除以组内标准差加 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ϵ</mi></mrow><annotation encoding="application/x-tex">\epsilon</annotation></semantics></math></span>。这份同步脚本只减均值，所以我手算时按源码来。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L398-L413">组内优势实现</a></p>
+<h3 id="section-10">全对和全错的组，为什么都会被跳过？</h3>
+<p>对照下面四道题。每组采样 4 次，<code>batch_size=4</code>，<code>group_size=4</code>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:center">组</th>
+<th style="text-align:left">奖励</th>
+<th style="text-align:right">均值</th>
+<th style="text-align:left">组内优势</th>
+<th style="text-align:right">训练条数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:center">A</td>
+<td style="text-align:left">[1, 1, 1, 1]</td>
+<td style="text-align:right">1</td>
+<td style="text-align:left">[0, 0, 0, 0]</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:center">B</td>
+<td style="text-align:left">[0, 0, 0, 0]</td>
+<td style="text-align:right">0</td>
+<td style="text-align:left">[0, 0, 0, 0]</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:center">C</td>
+<td style="text-align:left">[1, 0, 0, 0]</td>
+<td style="text-align:right">0.25</td>
+<td style="text-align:left">[0.75, −0.25, −0.25, −0.25]</td>
+<td style="text-align:right"><strong>4</strong></td>
+</tr>
+<tr>
+<td style="text-align:center">D</td>
+<td style="text-align:left">[1, 1, 0, 0]</td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:left">[0.5, 0.5, −0.5, −0.5]</td>
+<td style="text-align:right"><strong>4</strong></td>
+</tr>
+</tbody>
+</table></div>
+<aside class="aside important"><strong>同组同分，组内优势就逐条归零</strong>
+<p>只要每条回答的奖励都是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math></span>，就有 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>r</mi><mo>ˉ</mo></mover><mo>=</mo><mi>c</mi></mrow><annotation encoding="application/x-tex">\bar r=c</annotation></semantics></math></span>，因此 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mi>i</mi></msub><mo>=</mo><mi>c</mi><mo>−</mo><mi>c</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">A_i=c-c=0</annotation></semantics></math></span>。解法可以不同，但这组分数没有提供偏向哪种解法的依据。</p>
+</aside>
+<p><strong>这批回答对应的三个指标</strong></p>
+<ul>
+<li><strong>平均奖励 0.4375</strong>　16 条回答中，共 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>4</mn><mo>+</mo><mn>0</mn><mo>+</mo><mn>1</mn><mo>+</mo><mn>2</mn><mo>=</mo><mn>7</mn></mrow><annotation encoding="application/x-tex">4+0+1+2=7</annotation></semantics></math></span> 条通过。即使 A、B 被过滤，计算平均奖励时仍包含它们。</li>
+<li><strong>退化组占比 50%</strong>　A、B 两组的优势全部为零，<code>frac_degenerate</code> 为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi mathvariant="normal">/</mi><mn>4</mn></mrow><annotation encoding="application/x-tex">2/4</annotation></semantics></math></span>。</li>
+<li><strong>训练样本 8 条</strong>　C、D 各留下 4 条回答，包括 5 条负优势回答。<code>train_tokens</code> 还要看这些回答各有多长。</li>
+</ul>
+<p>脚本遇到退化组会执行 <code>continue</code>。整个 batch 都退化时，<code>datums</code> 为空，连 <code>optim_step</code> 也会跳过。因此日志里的 step 数和实际更新次数可能不同。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L616-L668">退化组过滤与参数更新</a></p>
+<details class="aside example"><summary>Python 复算 · 改一组奖励，看看还能留下几条回答</summary>
+<p>只用 Python 标准库，改动任意一组奖励就能观察哪些回答会进入训练。</p>
+<pre><code class="language-python">groups = [[1, 1, 1, 1], [0, 0, 0, 0], [1, 0, 0, 0], [1, 1, 0, 0]]
+degenerate = 0
+kept = 0
+
+for rewards in groups:
+    mean = sum(rewards) / len(rewards)
+    advantages = [r - mean for r in rewards]
+    print(rewards, &quot;-&gt;&quot;, advantages)
+    if all(a == 0 for a in advantages):
+        degenerate += 1
+    else:
+        kept += len(rewards)
+
+print(&quot;frac_degenerate =&quot;, degenerate / len(groups))  # 0.5
+print(&quot;datums =&quot;, kept)                               # 8
+</code></pre>
+</details>
+
+<h2 id="section-11">05 概率比与梯度</h2>
+<h3 id="section-12">一个回答的分数，怎样对齐到每个 token？</h3>
+<p>采样时保存的是每个实际生成 token 的旧对数概率。训练时让当前策略对<strong>同一个上下文、同一个已采样 token</strong> 重新计算对数概率。</p>
+<p>我熟悉的 Transformer 输出是 <code>[B, T, V]</code>。沿词表维度做 <code>log_softmax</code>，再用 <code>gather</code> 取出每个位置实际采到的 token，得到 <code>[B, T]</code>。</p>
+<pre><code class="language-python">log_probs = logits.log_softmax(dim=-1)
+current_logprobs = log_probs.gather(-1, target_tokens.unsqueeze(-1)).squeeze(-1)
+</code></pre>
+<p>假设 prompt 是 <code>[101, 102, 103]</code>，回答是 <code>[201, 202, 203, 204]</code>，整条回答的优势为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">+0.5</annotation></semantics></math></span>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:left">位置</th>
+<th style="text-align:right">0</th>
+<th style="text-align:right">1</th>
+<th style="text-align:right"><strong>2</strong></th>
+<th style="text-align:right">3</th>
+<th style="text-align:right">4</th>
+<th style="text-align:right">5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">输入 token</td>
+<td style="text-align:right">101</td>
+<td style="text-align:right">102</td>
+<td style="text-align:right"><strong>103</strong></td>
+<td style="text-align:right">201</td>
+<td style="text-align:right">202</td>
+<td style="text-align:right">203</td>
+</tr>
+<tr>
+<td style="text-align:left">预测目标</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right"><strong>201</strong></td>
+<td style="text-align:right">202</td>
+<td style="text-align:right">203</td>
+<td style="text-align:right">204</td>
+</tr>
+<tr>
+<td style="text-align:left">优势</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right"><strong>0.5</strong></td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:right">0.5</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么只补两个零？</strong> 看加粗的索引为 2 的位置。最后一个 prompt token <code>103</code> 已经负责预测第一个回答 token <code>201</code>，所以只需在前面补 <code>len(prompt_tokens) - 1</code> 个零。目标里的前两个 0 是占位符，对应优势也为 0。</p>
+<p>这也解释了为什么模型答错时，奖励函数很难指出具体哪一步算错。脚本把同一个优势复制给了回答中的所有 token。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L416-L446">训练数据构造源码</a></p>
+<h3 id="section-13">比较新旧策略</h3>
+<p>对第 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span> 条回答、第 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span> 个生成位置，记采样时的对数概率为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi mathvariant="normal">ℓ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mrow><mi>o</mi><mi>l</mi><mi>d</mi></mrow></msubsup></mrow><annotation encoding="application/x-tex">\ell^{old}_{i,t}</annotation></semantics></math></span>，当前模型算出的为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msubsup><mi mathvariant="normal">ℓ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>θ</mi></msubsup></mrow><annotation encoding="application/x-tex">\ell^\theta_{i,t}</annotation></semantics></math></span>。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><msub><mi>ρ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mfrac><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>a</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><mrow><msub><mi>π</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msub><mo stretchy="false">(</mo><msub><mi>a</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow></mfrac></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mi>exp</mi><mo>⁡</mo><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><msubsup><mi mathvariant="normal">ℓ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>θ</mi></msubsup><mo>−</mo><msubsup><mi mathvariant="normal">ℓ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msubsup><mo fence="true">)</mo></mrow></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+\rho_{i,t}
+&amp;=\frac{\pi_\theta(a_t\mid s_t)}{\pi_{\mathrm{old}}(a_t\mid s_t)}\\
+&amp;=\exp\!\left(\ell^\theta_{i,t}-\ell^{\mathrm{old}}_{i,t}\right)
+\end{aligned}</annotation></semantics></math></span></div>
+<p>取脚本默认的 <code>importance_sampling</code> 损失，先单独看一个 token，忽略整批的求和或平均。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>L</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub><mo>=</mo><mo>−</mo><msub><mi>ρ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub><msub><mi>A</mi><mi>i</mi></msub><mo separator="true">,</mo><mspace width="2em"/><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi>L</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub></mrow><mrow><mi mathvariant="normal">∂</mi><msubsup><mi mathvariant="normal">ℓ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow><mi>θ</mi></msubsup></mrow></mfrac><mo>=</mo><mo>−</mo><msub><mi>ρ</mi><mrow><mi>i</mi><mo separator="true">,</mo><mi>t</mi></mrow></msub><msub><mi>A</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">L_{i,t}=-\rho_{i,t}A_i,\qquad
+\frac{\partial L_{i,t}}{\partial \ell^\theta_{i,t}}=-\rho_{i,t} A_i</annotation></semantics></math></span></div>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>手算步骤</th>
+<th>代入数值</th>
+<th style="text-align:right">结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>固定上下文与 token</td>
+<td>旧概率 0.2，当前概率 0.3</td>
+<td style="text-align:right">概率上升</td>
+</tr>
+<tr>
+<td>求概率比 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\rho</annotation></semantics></math></span></td>
+<td><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3</mn><mi mathvariant="normal">/</mi><mn>0.2</mn></mrow><annotation encoding="application/x-tex">0.3/0.2</annotation></semantics></math></span></td>
+<td style="text-align:right"><strong>1.5</strong></td>
+</tr>
+<tr>
+<td>代入优势 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mn>0.6</mn></mrow><annotation encoding="application/x-tex">A=0.6</annotation></semantics></math></span></td>
+<td><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1.5</mn><mo>×</mo><mn>0.6</mn></mrow><annotation encoding="application/x-tex">-1.5\times0.6</annotation></semantics></math></span></td>
+<td style="text-align:right"><strong>−0.9</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>这一项会推动模型提高该 token 的对数概率。若把优势换成 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.6</mn></mrow><annotation encoding="application/x-tex">-0.6</annotation></semantics></math></span>，方向就反过来。多个样本共享参数，实际变化还取决于其他样本的梯度。</p>
+<aside class="aside question"><strong>为什么刚采样完，ratio 等于 1 也能学习？</strong>
+<p>旧 logprob 是记录下来的常量，当前 logprob 连着计算图。二者数值相同时，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\rho=1</annotation></semantics></math></span>，导数仍为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><msub><mi>A</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">-A_i</annotation></semantics></math></span>。只要优势非零，这一项就能传回梯度。<a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/loss-functions/">Datawhale 损失函数教程</a></p>
+</aside>
+
+<h2 id="section-14">06 手算一次策略更新</h2>
+<p><em>本地数值验证　·　一个参数，两个候选答案，普通梯度下降</em></p>
+<p>题目仍是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mo>+</mo><mn>5</mn></mrow><annotation encoding="application/x-tex">3+5</annotation></semantics></math></span>。设 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mn>8</mn><mo stretchy="false">)</mo><mo>=</mo><mi>σ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P(8)=\sigma(z)</annotation></semantics></math></span>，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo stretchy="false">(</mo><mn>7</mn><mo stretchy="false">)</mo><mo>=</mo><mn>1</mn><mo>−</mo><mi>σ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">P(7)=1-\sigma(z)</annotation></semantics></math></span>。从 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">z=0</annotation></semantics></math></span> 开始，两个答案的概率均为 0.5。假设各采到一次，奖励为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>1</mn><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[1,0]</annotation></semantics></math></span>，优势为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0.5</mn><mo separator="true">,</mo><mo>−</mo><mn>0.5</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0.5,-0.5]</annotation></semantics></math></span>。</p>
+<h3 id="section-15">更新前后对照</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>观察量</th>
+<th style="text-align:right">更新前</th>
+<th style="text-align:right">更新后</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>参数 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi></mrow><annotation encoding="application/x-tex">z</annotation></semantics></math></span></td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.1</td>
+</tr>
+<tr>
+<td>正确答案 8 的概率</td>
+<td style="text-align:right">50.00%</td>
+<td style="text-align:right"><strong>52.50%</strong></td>
+</tr>
+<tr>
+<td>错误答案 7 的概率</td>
+<td style="text-align:right">50.00%</td>
+<td style="text-align:right"><strong>47.50%</strong></td>
+</tr>
+<tr>
+<td>固定旧概率和同一批样本的损失</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">约 −0.025</td>
+</tr>
+</tbody>
+</table></div>
+<p>这个小模型里，正确答案的概率提高了 <strong>2.50 个百分点</strong>。下面把这一步拆开算。真实 GSM8K 实验的指标要从对应的 SwanLab 运行记录读取。</p>
+<h3 id="section-16">损失为零，梯度怎么算？</h3>
+<p>对两个回答的损失取平均，先把旧概率和各自的优势代入。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mi>L</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mrow><mo fence="true">[</mo><mfrac><mrow><mi>σ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><mn>0.5</mn></mfrac><mo>⋅</mo><mn>0.5</mn><mo>+</mo><mfrac><mrow><mn>1</mn><mo>−</mo><mi>σ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><mn>0.5</mn></mfrac><mo>⋅</mo><mo stretchy="false">(</mo><mo>−</mo><mn>0.5</mn><mo stretchy="false">)</mo><mo fence="true">]</mo></mrow></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>0.5</mn><mo>−</mo><mi>σ</mi><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+L(z)&amp;=-\frac12\left[
+\frac{\sigma(z)}{0.5}\cdot0.5+
+\frac{1-\sigma(z)}{0.5}\cdot(-0.5)
+\right]\\
+&amp;=0.5-\sigma(z)
+\end{aligned}</annotation></semantics></math></span></div>
+<p>在起点 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">z=0</annotation></semantics></math></span> 处求导，再用演示学习率 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>η</mi><mo>=</mo><mn>0.4</mn></mrow><annotation encoding="application/x-tex">\eta=0.4</annotation></semantics></math></span> 更新一次。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mtable rowspacing="0.25em" columnalign="right left" columnspacing="0em"><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mi>L</mi><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>0.5</mn><mo>−</mo><mn>0.5</mn><mo>=</mo><mn>0</mn></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><msup><mi>L</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo stretchy="false">(</mo><mn>0</mn><mo stretchy="false">)</mo></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mo>−</mo><mn>0.5</mn><mo>×</mo><mn>0.5</mn><mo>=</mo><mo>−</mo><mn>0.25</mn></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><msup><mi>z</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mn>0</mn><mo>−</mo><mn>0.4</mn><mo>×</mo><mo stretchy="false">(</mo><mo>−</mo><mn>0.25</mn><mo stretchy="false">)</mo><mo>=</mo><mn>0.1</mn></mrow></mstyle></mtd></mtr><mtr><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><msub><mi>P</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">w</mi></mrow></msub><mo stretchy="false">(</mo><mn>8</mn><mo stretchy="false">)</mo></mrow></mstyle></mtd><mtd><mstyle scriptlevel="0" displaystyle="true"><mrow><mrow></mrow><mo>=</mo><mi>σ</mi><mo stretchy="false">(</mo><mn>0.1</mn><mo stretchy="false">)</mo><mo>≈</mo><mn>0.525</mn></mrow></mstyle></mtd></mtr></mtable><annotation encoding="application/x-tex">\begin{aligned}
+L(0)&amp;=0.5-0.5=0\\
+L&#x27;(0)&amp;=-0.5\times0.5=-0.25\\
+z&#x27;&amp;=0-0.4\times(-0.25)=0.1\\
+P_{\mathrm{new}}(8)&amp;=\sigma(0.1)\approx0.525
+\end{aligned}</annotation></semantics></math></span></div>
+<aside class="aside important"><strong>优势之和为零，和每个优势都为零，差在哪里？</strong>
+<p><strong><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0.5</mn><mo separator="true">,</mo><mo>−</mo><mn>0.5</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0.5,-0.5]</annotation></semantics></math></span></strong>　组内减均值后，优势之和为零。两个答案的对数概率对参数的导数不同，加权后的梯度可以同向叠加。上面算出的 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.25</mn></mrow><annotation encoding="application/x-tex">-0.25</annotation></semantics></math></span> 就是一个例子。</p>
+<p><strong><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0,0]</annotation></semantics></math></span></strong>　每个优势都为零，每一项奖励梯度都被乘以 0。同步脚本跳过整组。</p>
+</aside>
+
+<h2 id="section-17">07 读懂训练日志</h2>
+<h3 id="section-18">一次 GRPO 迭代</h3>
+<div class="group-flow" role="group" aria-label="根据组内奖励筛选回答"><span>同题采样</span><span>逐条判分</span><strong>组内有分差？</strong><div><span>有 · 保留整组</span><span>无 · 跳过整组</span></div></div>
+<p><strong>采样与判分</strong></p>
+<ol>
+<li>从 GSM8K 取一批题目，构造 prompt。用 <code>save_weights_and_get_sampling_client()</code> 取得当前策略的采样客户端。</li>
+<li>每道题采样 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi></mrow><annotation encoding="application/x-tex">G</annotation></semantics></math></span> 条回答，保存文本、token ID 和旧 logprob。</li>
+<li>魔搭上的 <code>grade_answer()</code> 逐条判分，<code>run_rollout_group()</code> 逐组计算优势。</li>
+</ol>
+<p><strong>构造样本与更新</strong></p>
+<ol start="4">
+<li>统计退化组。把有效回答交给 <code>build_grpo_datum()</code>，对齐输入、目标、旧 logprob 和优势。</li>
+<li>批次中存在有效样本时，PyTRIO 用 <code>forward_backward()</code> 计算内置策略损失和梯度，再用 <code>optim_step()</code> 更新 LoRA 参数。</li>
+<li>SwanLab 记录本轮数据，下一轮使用更新后的策略重新采样。结束时，<code>save_weights_for_sampler()</code> 返回供推理和评测使用的权重路径。</li>
+</ol>
+<h3 id="section-19">哪些参数更新了？</h3>
+<p>我以前的 <a href="/learning/pytorch/notes/stage-5/stage-5-%E5%AD%A6%E4%B9%A0%E7%AC%94%E8%AE%B0-bert-%E5%85%A8%E9%87%8F%E5%BE%AE%E8%B0%83%E4%B8%8E-lora-%E5%8F%82%E6%95%B0%E9%AB%98%E6%95%88%E5%BE%AE%E8%B0%83%E5%AF%B9%E6%AF%94%E5%AE%9E%E9%AA%8C.html">BERT 全量微调与 LoRA 对照实验</a> 可以帮助理解优化器更新这一步。GRPO 决定从哪些回答中得到怎样的梯度，LoRA 决定哪些参数接收更新。忽略缩放系数时，有效权重是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>0</mn></msub><mo>+</mo><mi>B</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">W_0+BA</annotation></semantics></math></span>。基础权重 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>W</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">W_0</annotation></semantics></math></span> 冻结，更新低秩矩阵仍能改变输出概率。</p>
+<p>脚本默认基础模型为 <code>Qwen/Qwen3.5-4B</code>，LoRA rank 为 32。结束时打印的 <code>trio://...</code> 是远端采样权重路径。若要连同优化器状态恢复训练，需要完整训练状态，可用 <code>save_state()</code> 保存。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L544-L711">训练客户端与循环</a></p>
+<h3 id="section-20">在 SwanLab 里看什么？</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>看到的指标</th>
+<th>复盘时要追问</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reward</code></td>
+<td>被规则判对的回答占多少？奖励变化有多少来自格式改善？</td>
+</tr>
+<tr>
+<td><code>frac_degenerate</code></td>
+<td>退化组中有多少全对、多少全错？全错时是否提取答案失败？</td>
+</tr>
+<tr>
+<td><code>datums</code> 和 <code>train_tokens</code></td>
+<td>过滤后还剩多少条回答、多少个非零优势的生成 token？</td>
+</tr>
+<tr>
+<td><code>rollout/avg_gen_len</code></td>
+<td>回答是否明显变长或变短？是否有输出被截断，导致最后的答案丢失？</td>
+</tr>
+<tr>
+<td><code>loss_mean</code></td>
+<td>当前批次的样本和优势分布怎样？这轮是否真的做了参数更新？</td>
+</tr>
+</tbody>
+</table></div>
+<details class="aside question"><summary>复盘题 · Reward 从 0.40 升到 0.90，退化组比例也从 0.20 升到 0.85，怎么解释？</summary>
+<p>一种可能是更多题目已经整组答对。也可能恰好采到了更容易的题，或者模型更常输出合规的 <code>\boxed{}</code>。先拆开全对组和全错组，检查原始回答，再比较训练前后的策略。</p>
+<p>做前后对照时，固定一批未参与训练的题、相同的 prompt、判分规则、采样次数和生成参数。分别记录自动判分通过率、答案提取成功率，抽查同题回答的推理过程。小样本结果能描述这批题上的变化，推断更广泛的数学能力还需要更充分的评测。</p>
+</details>
+
+<p><strong>我的复述</strong>　同一道题采样多次，每条回答的奖励减去组内均值，就得到它的优势。脚本把优势分配到生成的每个 token 上，优化器根据策略损失更新 LoRA。下一轮，模型用更新后的策略重新作答。</p>
+<p><a href="#section-1">返回环境配置</a>　·　<a href="#section-8">复习退化组</a>　·　<a href="#section-14">重算一次更新</a></p>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#agentic-rl">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>

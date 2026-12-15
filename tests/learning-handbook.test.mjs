@@ -27,15 +27,37 @@ test("handbook stylesheet loads last and styles only the learning page", () => {
   assert.doesNotMatch(css, /(^|\n)\s*\.(?:archive|library|reading)-[\w-]+\s*\{/);
 });
 
-test("hero keeps the original reading invitation and provides a native directory jump", async () => {
+test("hero introduces both collections and provides a native directory jump", async () => {
   assert.match(html, /<section class="archive-photo" aria-label="星野问津">/);
-  assert.match(html, /<div class="learning-hero-copy">[\s\S]*?<h1>星野问津<\/h1>[\s\S]*?从近岸基础走向远处模型，沿学习路线与七个阶段次第阅读。/);
+  assert.match(html, /<div class="learning-hero-copy">[\s\S]*?<h1>星野问津<\/h1>[\s\S]*?Datawhale[^<]+PyTorch/);
   assert.match(html, /<a class="learning-browse" href="#learning-directory">浏览学习目录 ↓<\/a>/);
   assert.match(html, /<div class="learning-hero-image" aria-hidden="true"><\/div>/);
-  assert.match(html, /<section class="archive-layout" id="learning-directory" data-learning-directory data-relations-url="\.\/pytorch\/atlas-relations\.json"/);
+  assert.match(html, /<section id="learning-directory" aria-label="学习目录">/);
   assert.match(css, /\.learning-handbook \.archive-photo\s*\{[^}]*background-image:\s*none/);
   assert.match(css, /\.learning-handbook \.learning-hero-image\s*\{[^}]*background-image:[^;]*coast-background\.png/);
   await access(new URL("../assets/homepage/coast-background.png", import.meta.url));
+});
+
+test("Datawhale groups notes by project and preserves the original Task 1 link", async () => {
+  const directory = html.match(/<details [^>]*id="datawhale" open>([\s\S]*?)<\/details>\s*<\/details>/)?.[1];
+  assert.ok(directory);
+  assert.match(directory, /<summary>Datawhale[\s\S]*?<details [^>]*id="agentic-rl" open>\s*<summary>Agentic RL Lab<\/summary>/);
+  const task = "./datawhale/agentic-rl/task-01/";
+  assert.ok(directory.includes('href="' + task + '"'));
+  const base = new URL("../learning/", import.meta.url);
+  await access(new URL(task + "index.html", base));
+  await access(new URL(task + "note.css", base));
+  const legacy = await readFile(new URL("agentic-rl/task-01/index.html", base), "utf8");
+  assert.match(legacy, /href="\/learning\/datawhale\/agentic-rl\/task-01\/"/);
+});
+
+test("PyTorch starts collapsed and contains both the stage picker and articles", () => {
+  const section = html.match(/<details [^>]*id="pytorch">([\s\S]*?)<\/details>/)?.[1];
+  assert.ok(section);
+  assert.match(section, /<summary>PyTorch 学习/);
+  assert.match(section, /data-learning-directory data-relations-url="\.\/pytorch\/atlas-relations\.json"/);
+  assert.equal(section.match(/data-directory-stage/g).length, stageLinks.length);
+  assert.match(section, /data-directory-articles/);
 });
 
 test("all eight native stage destinations, titles and controller hooks stay intact", () => {
