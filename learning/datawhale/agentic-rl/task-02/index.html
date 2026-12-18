@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 2 学习笔记：从 GSM8K 采样到 GRPO 策略梯度 · Agentic RL Lab · SNOWSTORM</title>
+  <meta name="description" content="从 GSM8K 的判分和组内优势到 Datum 对齐，用 PyTorch 对照 IS、PPO、CISPO，理解为什么 PPO 要取较小值。">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 2　GRPO 策略梯度</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">2.1 苹果题怎样判分</a></li>
+<li class="toc-level-2"><a href="#section-2">2.2 同一道题采样多次</a></li>
+<li class="toc-level-3"><a href="#section-3">为什么要保存旧概率</a></li>
+<li class="toc-level-2"><a href="#section-4">2.3 从分数到组内优势</a></li>
+<li class="toc-level-3"><a href="#section-5">我写的三个张量操作</a></li>
+<li class="toc-level-3"><a href="#section-6">两种完全不同的零</a></li>
+<li class="toc-level-2"><a href="#section-7">2.4 把一条回答装进 Datum</a></li>
+<li class="toc-level-2"><a href="#section-8">2.5 同一批回答的三种损失</a></li>
+<li class="toc-level-3"><a href="#section-9">IS：概率比等于 1 仍然能学</a></li>
+<li class="toc-level-3"><a href="#section-10">我卡住的地方：为什么还要取较小值</a></li>
+<li class="toc-level-3"><a href="#section-11">CISPO：裁剪权重，保留梯度路径</a></li>
+<li class="toc-level-3"><a href="#section-12">用自动微分复核</a></li>
+<li class="toc-level-2"><a href="#section-13">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Agentic RL Lab</strong>
+<p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/grpo/">Task 02｜GRPO 代码实战：用 PyTRIO 在 GSM8K 上训练</a></strong><br>
+<a href="https://github.com/datawhalechina/agentic-rl-lab">课程仓库</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py">同步训练源码</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/02-demo-async.py">异步版对照</a></p>
+</aside>
+<h1>从一道数学题追到一个 token 的梯度</h1>
+<p><em>Task 2　·　2.1～2.5 已完成　｜　2026-12-19　·　手算与本地 PyTorch 验证</em></p>
+<p>一道题采样 4 次，4 次都答对了，为什么模型反而学不到这组回答的相对优劣？还有一种更容易混淆的情况，<strong>PPO 的 Loss 明明是 0.8，梯度却是 0。</strong> 这两种“零”发生在训练的不同环节。</p>
+<p><strong>数据</strong>　<a href="#section-1">判分</a>　→　<a href="#section-2">采样</a>　→　<a href="#section-4">组内优势</a>　→　<a href="#section-7">Datum</a><br>
+<strong>梯度</strong>　<a href="#section-8">三种损失</a>　·　<a href="#section-10">为什么取 min</a>　·　<a href="#section-12">PyTorch 验证</a>　·　<a href="#section-13">自测</a></p>
+
+<h2 id="section-1">2.1 苹果题怎样判分</h2>
+<p><strong>题目</strong>　商店有 20 箱苹果，每箱 50 个，一共有多少个苹果？</p>
+<p>按 GSM8K 的格式，参考解答末尾写着 <code>#### 1000</code>。构造 prompt 时，脚本给模型示例和题目，要求把不带单位的数值放进 <code>\boxed{}</code>。标准答案留在判分端。</p>
+<p><a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L299-L342">判分源码</a>取回答中最后一个匹配的 <code>\boxed{...}</code>，去掉逗号、两端空白和末尾英文句点，再与同样处理过的标准答案做字符串比较。提取失败或不匹配得 0，匹配得 1。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>回答片段</th>
+<th style="text-align:right">分数</th>
+<th>判分依据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A　<code>20 × 50 = 1000. \boxed{1000}</code></td>
+<td style="text-align:right">1</td>
+<td>格式与结果都符合要求</td>
+</tr>
+<tr>
+<td>B　<code>The answer is 1000.</code></td>
+<td style="text-align:right">0</td>
+<td>缺少指定格式</td>
+</tr>
+<tr>
+<td>C　<code>\boxed{1,000}</code></td>
+<td style="text-align:right">1</td>
+<td>逗号被去掉</td>
+</tr>
+<tr>
+<td>D　<code>\boxed{1000.0}</code></td>
+<td style="text-align:right">0</td>
+<td>小数部分保留，字符串不同</td>
+</tr>
+<tr>
+<td>E　<code>\boxed{1000 apples}</code></td>
+<td style="text-align:right">0</td>
+<td>多了单位</td>
+</tr>
+<tr>
+<td>F　<code>\boxed{500} … \boxed{1000}</code></td>
+<td style="text-align:right">1</td>
+<td>只取最后一次匹配</td>
+</tr>
+<tr>
+<td>G　<code>20 × 50 = 800. So \boxed{1000}</code></td>
+<td style="text-align:right">1</td>
+<td>没有检查中间推理</td>
+</tr>
+<tr>
+<td>H　<code>\boxed{900}</code></td>
+<td style="text-align:right">0</td>
+<td>数值错误</td>
+</tr>
+</tbody>
+</table></div>
+<p>我第一次手算的结果是 <code>[1, 0, 1, 0, 0, 1, 1, 0]</code>。最值得记住的是 B 和 G。B 算对了却拿不到分，G 写错了乘法却拿到满分。</p>
+<aside class="aside note"><strong>以后怎样解释 Reward 上升</strong>
+<p>可以在同一批留出题上同时记录格式合规率和最终答案正确率，再抽查推理过程。如果模型只学会了补上 <code>\boxed{}</code>，训练奖励也会提高。反过来，如果同组回答全都缺少格式，清一色的 0 分无法告诉模型该改哪条回答。</p>
+</aside>
+<h2 id="section-2">2.2 同一道题采样多次</h2>
+<p>在这个单轮实验里，从给定 prompt 开始逐个采样 token，直到命中停止条件或达到长度上限，就得到一条 rollout。同一个 prompt 下的多条回答组成一个组。早期某个 token 选得不同，后续模型看到的上下文就变了。</p>
+<p><a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L360-L413">同步脚本</a>对每题请求 <code>num_samples=group_size</code> 条回答，等待返回后再处理下一题。默认的 <code>batch_size</code> 和 <code>group_size</code> 都是 4。下面用我练习时的参数估算采样量。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>练习参数</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>batch_size = 8</code></td>
+<td>每个完整 step 有 8 道题，即 8 组</td>
+</tr>
+<tr>
+<td><code>group_size = 6</code></td>
+<td>每组 6 条，共 48 条回答</td>
+</tr>
+<tr>
+<td><code>max_tokens = 512</code></td>
+<td>每步最多生成 24,576 个回答 token，不含 prompt</td>
+</tr>
+<tr>
+<td><code>num_steps = 10</code></td>
+<td>10 个完整 step 共请求 480 条回答</td>
+</tr>
+</tbody>
+</table></div>
+<p>生成的回答可能提前结束，也可能重复。提高 temperature 通常会增加文本多样性，但四种解法也可能全部被判错。<strong>真正需要观察的是组内奖励有没有差异。</strong></p>
+<h3 id="section-3">为什么要保存旧概率</h3>
+<p>一条回答保存生成的 token ID、每个 token 在采样时的 logprob、解码文本和整条回答的 reward。前两项长度必须一致。5 个生成 token 只配 4 个 logprob，就有一个位置缺少比较基准。</p>
+<p>我把采样时的模型记作 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>π</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\pi_{\mathrm{old}}</annotation></semantics></math></span>。它在本轮刚开始时可以和当前模型完全相同。对同一个前缀、同一个 token，如果采样时概率为 0.2，更新后变成 0.3，概率比就是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3</mn><mi mathvariant="normal">/</mi><mn>0.2</mn><mo>=</mo><mn>1.5</mn></mrow><annotation encoding="application/x-tex">0.3/0.2=1.5</annotation></semantics></math></span>。若用更新后的模型把分母也重算成 0.3，结果永远是 1，旧信息就丢了。</p>
+<h2 id="section-4">2.3 从分数到组内优势</h2>
+<p>同题的组内平均奖励是参照值。同步 Demo 只减均值，<strong>没有再除以组内标准差</strong>。设每组有 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>G</mi></mrow><annotation encoding="application/x-tex">G</annotation></semantics></math></span> 条回答。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mover accent="true"><mi>r</mi><mo>ˉ</mo></mover><mo>=</mo><mfrac><mn>1</mn><mi>G</mi></mfrac><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>G</mi></munderover><msub><mi>r</mi><mi>j</mi></msub><mo separator="true">,</mo><mspace width="2em"/><msub><mi>A</mi><mi>i</mi></msub><mo>=</mo><msub><mi>r</mi><mi>i</mi></msub><mo>−</mo><mover accent="true"><mi>r</mi><mo>ˉ</mo></mover></mrow><annotation encoding="application/x-tex">\bar r=\frac{1}{G}\sum_{j=1}^G r_j,\qquad A_i=r_i-\bar r</annotation></semantics></math></span></div>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>组</th>
+<th>Rewards</th>
+<th style="text-align:right">均值</th>
+<th>Advantages</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>1, 0, 0, 0</td>
+<td style="text-align:right">0.25</td>
+<td>+0.75, −0.25, −0.25, −0.25</td>
+<td>保留</td>
+</tr>
+<tr>
+<td>B</td>
+<td>1, 1, 0, 0</td>
+<td style="text-align:right">0.50</td>
+<td>+0.50, +0.50, −0.50, −0.50</td>
+<td>保留</td>
+</tr>
+<tr>
+<td>C</td>
+<td>1, 1, 1, 1</td>
+<td style="text-align:right">1.00</td>
+<td>0, 0, 0, 0</td>
+<td>跳过</td>
+</tr>
+<tr>
+<td>D</td>
+<td>0, 0, 0, 0</td>
+<td style="text-align:right">0.00</td>
+<td>0, 0, 0, 0</td>
+<td>跳过</td>
+</tr>
+</tbody>
+</table></div>
+<p>同样答对一次，A 组的正优势更大。A 组答错的回答虽然得 0 分，优势却是 −0.25，仍能提供抑制信号。表中 16 条回答有 7 条得分，平均奖励为 <strong>0.4375</strong>。退化组占 <strong>50%</strong>，最后保留 8 条回答。</p>
+<h3 id="section-5">我写的三个张量操作</h3>
+<pre><code class="language-python">import torch
+
+rewards = torch.tensor([
+    [1, 0, 0, 0],
+    [1, 1, 0, 0],
+    [1, 1, 1, 1],
+    [0, 0, 0, 0],
+], dtype=torch.float32)
+
+mean_rewards = rewards.mean(dim=1, keepdim=True)
+advantages = rewards - mean_rewards
+degenerate_mask = (advantages == 0).all(dim=1)
+
+assert mean_rewards.shape == (4, 1)
+assert degenerate_mask.tolist() == [False, False, True, True]
+assert advantages[~degenerate_mask].numel() == 8
+print(advantages)
+print(rewards.mean().item(), degenerate_mask.float().mean().item())
+</code></pre>
+<p>每一行是一道题。<code>keepdim=True</code> 保留形状 <code>[B, 1]</code>，让每行只减去自己的平均分。这里 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mo>=</mo><mi>G</mi><mo>=</mo><mn>4</mn></mrow><annotation encoding="application/x-tex">B=G=4</annotation></semantics></math></span>，如果误删 <code>keepdim</code>，程序甚至可能不报错，广播却会把四个均值对到四列上。</p>
+<h3 id="section-6">两种完全不同的零</h3>
+<p>如果所有奖励都等于 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi></mrow><annotation encoding="application/x-tex">c</annotation></semantics></math></span>，每条优势都是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>c</mi><mo>−</mo><mi>c</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">c-c=0</annotation></semantics></math></span>。哪怕每条回答表述不同，也没有相对优劣可学。<code>group_size=1</code> 必然如此。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L615-L676">主循环</a>跳过这种组。整批都退化时，这一步也不会执行参数更新。</p>
+<p>而<strong>优势之和为零</strong>在正常组中也成立。回顾练习，两个优势是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">+0.5</annotation></semantics></math></span> 和 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">-0.5</annotation></semantics></math></span>，对某个参数的两个 logprob 梯度分别为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.8</mn></mrow><annotation encoding="application/x-tex">0.8</annotation></semantics></math></span> 和 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">-0.3</annotation></semantics></math></span>。按求和损失计算，概率比为 1 时得到</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>−</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">[</mo><mn>0.5</mn><mo>×</mo><mn>0.8</mn><mo>+</mo><mo stretchy="false">(</mo><mo>−</mo><mn>0.5</mn><mo stretchy="false">)</mo><mo>×</mo><mo stretchy="false">(</mo><mo>−</mo><mn>0.3</mn><mo stretchy="false">)</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">]</mo><mo>=</mo><mo>−</mo><mn>0.55</mn></mrow><annotation encoding="application/x-tex">-\big[0.5\times0.8+(-0.5)\times(-0.3)\big]=-0.55</annotation></semantics></math></span></div>
+<p>梯度没有抵消。如果两条回答的 logprob 梯度相同，才可以把这个共同因子提出，乘上为零的优势之和。</p>
+<aside class="aside tip"><strong>读日志时同时看两个数</strong>
+<p><code>frac_degenerate</code> 是退化组数除以总组数。假如平均奖励升至 0.95，退化组比例也升至 0.90，就只有 10% 的组参与训练。要分开统计全对和全错的组，才能判断是题目太容易、题目太难，还是判分规则出了问题。这组数是练习情境。</p>
+</aside>
+<h2 id="section-7">2.4 把一条回答装进 Datum</h2>
+<p>取 A 组唯一答对的那条回答，优势为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>+</mo><mn>0.75</mn></mrow><annotation encoding="application/x-tex">+0.75</annotation></semantics></math></span>。用模拟 ID 表示 prompt <code>[10, 20, 30]</code> 和回答 <code>[41, 42, 43, 44]</code>。按<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L416-L446">构造函数</a>对齐后，每列都是一次“根据已有前缀预测下一个 token”。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th style="text-align:right">0</th>
+<th style="text-align:right">1</th>
+<th style="text-align:right"><strong>2</strong></th>
+<th style="text-align:right">3</th>
+<th style="text-align:right">4</th>
+<th style="text-align:right">5</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>输入 ID</td>
+<td style="text-align:right">10</td>
+<td style="text-align:right">20</td>
+<td style="text-align:right"><strong>30</strong></td>
+<td style="text-align:right">41</td>
+<td style="text-align:right">42</td>
+<td style="text-align:right">43</td>
+</tr>
+<tr>
+<td>目标 ID</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right"><strong>41</strong></td>
+<td style="text-align:right">42</td>
+<td style="text-align:right">43</td>
+<td style="text-align:right">44</td>
+</tr>
+<tr>
+<td>旧 logprob</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">−0.2</td>
+<td style="text-align:right">−0.5</td>
+<td style="text-align:right">−0.3</td>
+<td style="text-align:right">−0.1</td>
+</tr>
+<tr>
+<td>优势</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">+0.75</td>
+<td style="text-align:right">+0.75</td>
+<td style="text-align:right">+0.75</td>
+<td style="text-align:right">+0.75</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>从位置 2 开始读</strong>。模型看到完整的 prompt，最后一个输入 ID 是 30，此时预测的正是回答的第一个 token 41。把整段 prompt 都补零会漏掉这次预测。</p>
+<pre><code class="language-python">prompt = [10, 20, 30]
+tokens = [41, 42, 43, 44]
+old_logprobs = [-0.2, -0.5, -0.3, -0.1]
+pad = len(prompt) - 1
+
+input_ids = prompt + tokens[:-1]
+targets = [0] * pad + tokens
+logprobs = [0.0] * pad + old_logprobs
+advantages = [0.0] * pad + [0.75] * len(tokens)
+assert len(input_ids) == len(targets) == len(logprobs) == len(advantages) == 6
+assert (input_ids[pad], targets[pad]) == (30, 41)
+</code></pre>
+<p>四个字段长度都是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>P</mi><mo>+</mo><mi>C</mi><mo>−</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">P+C-1</annotation></semantics></math></span>。输入送入模型，另外三项交给损失函数。前两列的目标 ID 只是占位，零优势让它们不直接贡献这项策略损失。模型仍会利用 prompt 理解题目。</p>
+<p>回答中的所有 token 共用同一个优势。这也解释了苹果题 G 的风险，如果只看最终答案，写错乘法的那几个 token 也可能跟着得到正优势。</p>
+<h2 id="section-8">2.5 同一批回答的三种损失</h2>
+<p>固定同一段上下文和同一个已采样 token。令 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 为当前模型给它的 logprob，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span> 为采样时存下的旧 logprob，<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span> 为这条回答的优势。以下都在计算<strong>单个位置的损失对当前 logprob 的导数</strong>。负梯度倾向于提高它的概率，正梯度倾向于降低它的概率。共享参数更新后，实际变化也会受其他位置影响。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>ρ</mi><mo>=</mo><mfrac><msub><mi>p</mi><mrow><mi mathvariant="normal">n</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">w</mi></mrow></msub><msub><mi>p</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msub></mfrac><mo>=</mo><mi>exp</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>x</mi><mo>−</mo><mi>b</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\rho=\frac{p_{\mathrm{new}}}{p_{\mathrm{old}}}=\exp(x-b)</annotation></semantics></math></span></div>
+<h3 id="section-9">IS：概率比等于 1 仍然能学</h3>
+<p>重要性采样用概率比给旧策略采到的 token 加权。旧值 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span> 固定，当前值 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 连着计算图。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>L</mi><mrow><mi mathvariant="normal">I</mi><mi mathvariant="normal">S</mi></mrow></msub><mo>=</mo><mo>−</mo><mi>ρ</mi><mi>A</mi><mo separator="true">,</mo><mspace width="2em"/><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi>L</mi><mrow><mi mathvariant="normal">I</mi><mi mathvariant="normal">S</mi></mrow></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mi>ρ</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">L_{\mathrm{IS}}=-\rho A,\qquad \frac{\partial L_{\mathrm{IS}}}{\partial x}=-\rho A</annotation></semantics></math></span></div>
+<p>我第一次把负优势的梯度符号选反了。假设 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>=</mo><mi>b</mi></mrow><annotation encoding="application/x-tex">x=b</annotation></semantics></math></span>，则 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\rho=1</annotation></semantics></math></span>。代入 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mo>−</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">A=-0.5</annotation></semantics></math></span>，梯度为 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mn>1</mn><mo>×</mo><mo stretchy="false">(</mo><mo>−</mo><mn>0.5</mn><mo stretchy="false">)</mo><mo>=</mo><mo>+</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">-1\times(-0.5)=+0.5</annotation></semantics></math></span>。按梯度下降的方向，当前 logprob 倾向于减小。<strong>两个值在这一刻相等，仍可以有不同的求导路径。</strong></p>
+<h3 id="section-10">我卡住的地方：为什么还要取较小值</h3>
+<p>PPO 先算两个候选目标，取较小值，再加负号交给最小化损失的优化器。以下用 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0.8</mn><mo separator="true">,</mo><mn>1.2</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0.8,1.2]</annotation></semantics></math></span> 演示。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>c</mi><mo>=</mo><mi mathvariant="normal">clip</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>ρ</mi><mo separator="true">,</mo><mn>0.8</mn><mo separator="true">,</mo><mn>1.2</mn><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="2em"/><msub><mi>L</mi><mrow><mi mathvariant="normal">P</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">O</mi></mrow></msub><mo>=</mo><mo>−</mo><mi>min</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>ρ</mi><mi>A</mi><mo separator="true">,</mo><mi>c</mi><mi>A</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">c=\operatorname{clip}(\rho,0.8,1.2),\qquad
+L_{\mathrm{PPO}}=-\min(\rho A,cA)</annotation></semantics></math></span></div>
+<p>我最初把注意力放在 <code>clip</code> 上。更有用的办法是固定 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>0.4</mn></mrow><annotation encoding="application/x-tex">\rho=0.4</annotation></semantics></math></span>，只改变优势的正负，看哪条路径被选中。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>优势</th>
+<th style="text-align:right">原始目标</th>
+<th style="text-align:right">裁剪目标</th>
+<th>选中哪项</th>
+<th style="text-align:right">Loss</th>
+<th style="text-align:right">对 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 的梯度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>−1</td>
+<td style="text-align:right">−0.4</td>
+<td style="text-align:right">−0.8</td>
+<td>裁剪</td>
+<td style="text-align:right">0.8</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>+1</td>
+<td style="text-align:right">+0.4</td>
+<td style="text-align:right">+0.8</td>
+<td>原始</td>
+<td style="text-align:right">−0.4</td>
+<td style="text-align:right">−0.4</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>第一行就是我答错的题。</strong> 负优势要求降低概率，当前概率已经降到原来的 40%。两个负数中，−0.8 更小。把概率比从 0.40 微调到 0.41，选中的目标仍为 −0.8。所以 Loss 是 0.8，斜率却为 0。</p>
+<p><strong>第二行解释了为什么不能只用 <code>clamp</code>。</strong> 正优势要求提高概率，当前概率却降了。如果只看裁剪后的 0.8，这一项也会失去梯度。<code>min</code> 选回原始的 0.4，保留了纠正方向的能力。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>优势</th>
+<th>比值低于下限</th>
+<th>比值在区间内</th>
+<th>比值高于上限</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正，希望概率升高</td>
+<td>继续鼓励</td>
+<td>继续鼓励</td>
+<td>该项梯度为零</td>
+</tr>
+<tr>
+<td>负，希望概率降低</td>
+<td>该项梯度为零</td>
+<td>继续抑制</td>
+<td>继续抑制</td>
+</tr>
+</tbody>
+</table></div>
+<p>PPO 限制的是继续沿有利方向改变时的收益。它并没有把更新后的真实概率比锁在区间里。</p>
+<h3 id="section-11">CISPO：裁剪权重，保留梯度路径</h3>
+<p><a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L187-L258">自定义损失源码</a>先裁剪概率比，再对这个权重调用 <code>detach()</code>。前向保留数值，反向只沿显式的 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 求导。</p>
+<div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>w</mi><mo>=</mo><mi mathvariant="normal">stopgrad</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>c</mi><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="1em"/><msub><mi>L</mi><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">O</mi></mrow></msub><mo>=</mo><mo>−</mo><mi>w</mi><mi>A</mi><mi>x</mi><mo separator="true">,</mo><mspace width="1em"/><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi>L</mi><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">O</mi></mrow></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mi>w</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">w=\operatorname{stopgrad}(c),\quad
+L_{\mathrm{CISPO}}=-wAx,\quad
+\frac{\partial L_{\mathrm{CISPO}}}{\partial x}=-wA</annotation></semantics></math></span></div>
+<p>当 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mo>=</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">\rho=2</annotation></semantics></math></span>、<span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi><mo>=</mo><mn>0.5</mn></mrow><annotation encoding="application/x-tex">A=0.5</annotation></semantics></math></span> 时，演示区间下的 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>w</mi><mo>=</mo><mn>1.2</mn></mrow><annotation encoding="application/x-tex">w=1.2</annotation></semantics></math></span>。对 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 的梯度为 −0.6。PPO 此时选中了常数分支，而 CISPO 仍有一条经过 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 的梯度路径。</p>
+<aside class="aside warning"><strong>区分演示参数和训练参数</strong>
+<p>为了横向对比，下面让 PPO 和 CISPO 共用 <code>[0.8, 1.2]</code>。这份<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L120-L132">同步脚本的 CISPO 参数</a>默认是 <code>[0, 4]</code>。用默认值重算刚才的例子，权重是 2，梯度会变成 −1.0。记录实验时要写明实际阈值。</p>
+</aside>
+<h3 id="section-12">用自动微分复核</h3>
+<p>把五个位置放进同一个张量，前三个给正优势，后两个给负优势。用求和聚合，便于逐项核对梯度。这里直接把当前 logprob 当成可求导变量，不需要加载模型。</p>
+<pre><code class="language-python">import torch
+
+old = torch.full((5,), 0.1).log()
+x = torch.tensor([0.04, 0.10, 0.20, 0.04, 0.20]).log().requires_grad_()
+A = torch.tensor([1., 1., 0.5, -1., -1.])
+r = (x - old).exp()
+c = r.clamp(0.8, 1.2)
+
+losses = {
+    &quot;IS&quot;: -(r * A).sum(),
+    &quot;PPO&quot;: -torch.minimum(r * A, c * A).sum(),
+    &quot;CISPO&quot;: -(c.detach() * x * A).sum(),
+}
+for name, loss in losses.items():
+    grad, = torch.autograd.grad(loss, x, retain_graph=True)
+    print(name, grad)
+</code></pre>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:right">概率比</th>
+<th style="text-align:right">优势</th>
+<th style="text-align:right">IS 梯度</th>
+<th style="text-align:right">PPO 梯度</th>
+<th style="text-align:right">CISPO 梯度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0.4</td>
+<td style="text-align:right">+1</td>
+<td style="text-align:right">−0.4</td>
+<td style="text-align:right">−0.4</td>
+<td style="text-align:right">−0.8</td>
+</tr>
+<tr>
+<td style="text-align:right">1.0</td>
+<td style="text-align:right">+1</td>
+<td style="text-align:right">−1.0</td>
+<td style="text-align:right">−1.0</td>
+<td style="text-align:right">−1.0</td>
+</tr>
+<tr>
+<td style="text-align:right">2.0</td>
+<td style="text-align:right">+0.5</td>
+<td style="text-align:right">−1.0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">−0.6</td>
+</tr>
+<tr>
+<td style="text-align:right">0.4</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">+0.4</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">+0.8</td>
+</tr>
+<tr>
+<td style="text-align:right">2.0</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">+2.0</td>
+<td style="text-align:right">+2.0</td>
+<td style="text-align:right">+1.2</td>
+</tr>
+</tbody>
+</table></div>
+<p>看第二行。如果采样和训练用同一份权重，计算概率的方式也完全一致，概率比就等于 1。在相同聚合方式下，三种损失此时的局部梯度相同。以后比较实验，先看概率比是否偏离 1，再看裁剪有没有实际生效。直接比较三种 Loss 的绝对值无法判断哪个模型更好。</p>
+
+<h2 id="section-13">复习卡片</h2>
+<details class="aside question"><summary>一组优势之和为零，能否断定没有梯度？</summary>
+<p>不能。要看每条优势乘上各自的 logprob 梯度后是否抵消。整组每条优势都为零时，本实验才会按退化组跳过。</p>
+</details>
+<details class="aside question"><summary>Prompt 长度 4，回答长度 3，优势 −0.5，怎样对齐？</summary>
+<p><code>[0, 0, 0, -0.5, -0.5, -0.5]</code>。最后一个 prompt 位置预测第一个回答 token，所以前面补 3 个零。</p>
+</details>
+<details class="aside question"><summary>PPO 的概率比为 2，一定没有梯度吗？</summary>
+<p>在演示范围内，正优势时选裁剪目标，负优势时选原始目标。只知道概率比还不够，必须知道优势的符号。</p>
+</details>
+<p><strong>进度</strong>　已完成 2.1～2.5。下一节从 2.6 策略更新与权重同步开始。2.7 远端训练与 2.8 评测尚未开展。上面的数字来自课堂手算和本地张量示例，不代表 GSM8K 实测成绩。</p>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#agentic-rl">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
