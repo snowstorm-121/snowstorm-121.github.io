@@ -13,6 +13,15 @@ const styles = homepageStyles;
 const script = homepageScript;
 const page = `${html}\n${styles}\n${script}`;
 
+test("coastal cover leaves the horizon clear and keeps a visible search focus", () => {
+  const backdrop = styles.match(/\.page-backdrop\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(backdrop, /linear-gradient\(90deg/);
+  assert.match(backdrop, /url\("\.\/coast-background.png"\)/);
+  assert.match(styles, /\.origin-content\s*\{[^}]*justify-items:\s*start/);
+  assert.match(styles, /\.origin-title-line:last-child\s*\{[^}]*font-style:\s*italic/);
+  assert.match(styles, /\.hero-search:focus-within\s*\{[^}]*outline:/);
+});
+
 test("living journal presents one non-navigable semantic four-entry directory", async () => {
   const [living, directoryStyles] = await Promise.all([
     readFile(new URL("../living/index.html", import.meta.url), "utf8"),
