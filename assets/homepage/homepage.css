@@ -493,6 +493,7 @@ a:active, button:active { transform: translateY(1px); }
 
 @media (max-width: 480px) {
   .site-header .brand { font-size: 9px; letter-spacing: .06em; line-height: 1.5; text-wrap: balance; }
+  .site-header .site-nav { flex: 0 0 46%; }
 }
 
 @media (max-width: 720px) and (max-height: 700px) {

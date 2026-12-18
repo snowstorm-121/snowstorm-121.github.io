@@ -32,6 +32,7 @@ test("cover separates serif letters and outlines chapter numbers against the sun
 
 test("phone masthead reserves enough space to keep the slash with the brand", () => {
   assert.match(styles, /@media \(max-width: 480px\)\s*\{\s*\.site-header \.brand\s*\{[^}]*font-size: 9px;[^}]*text-wrap: balance/);
+  assert.match(styles, /\.site-header \.site-nav\s*\{[^}]*flex: 0 0 46%/);
 });
 
 test("living journal presents one non-navigable semantic four-entry directory", async () => {
