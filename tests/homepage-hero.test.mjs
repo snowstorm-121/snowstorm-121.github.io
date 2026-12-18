@@ -22,6 +22,18 @@ test("coastal cover leaves the horizon clear and keeps a visible search focus", 
   assert.match(styles, /\.hero-search:focus-within\s*\{[^}]*outline:/);
 });
 
+test("cover separates serif letters and outlines chapter numbers against the sunset", () => {
+  const title = styles.match(/^h1\s*\{[^}]*\}/m)?.[0] ?? "";
+  const rail = styles.match(/\.section-rail a\s*\{[^}]*\}/)?.[0] ?? "";
+  assert.match(title, /letter-spacing:\s*\.005em/);
+  assert.match(title, /word-spacing:\s*\.055em/);
+  assert.match(rail, /text-shadow:\s*0 0 2px #07101c,\s*0 1px 4px #07101c/);
+});
+
+test("phone masthead reserves enough space to keep the slash with the brand", () => {
+  assert.match(styles, /@media \(max-width: 480px\)\s*\{\s*\.site-header \.brand\s*\{[^}]*font-size: 9px;[^}]*text-wrap: balance/);
+});
+
 test("living journal presents one non-navigable semantic four-entry directory", async () => {
   const [living, directoryStyles] = await Promise.all([
     readFile(new URL("../living/index.html", import.meta.url), "utf8"),
