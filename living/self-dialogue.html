@@ -2,25 +2,41 @@
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="robots" content="noindex">
   <meta name="theme-color" content="#f4f0e9">
   <script src="../assets/reading-theme.js"></script>
   <title>人间照影</title>
   <link rel="stylesheet" href="../assets/library.css">
   <link rel="stylesheet" href="../assets/reading-theme.css">
   <link rel="stylesheet" href="../assets/archive-directory.css">
+  <link rel="stylesheet" href="./journal.css">
+  <script type="module" src="./reader.mjs"></script>
 </head>
 <body class="archive-page archive-living">
   <header class="archive-header">
     <a href="../index.html">← 返回主页</a>
+    <a id="back" href="#directory" hidden>目录</a>
+    <button id="lock" type="button" hidden>上锁</button>
     <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
   </header>
-  <main class="archive-shell">
-    <section class="archive-photo">
-      <h1>人间照影</h1>
-      <p class="archive-intro">人间照影暂时关闭。</p>
+  <main>
+    <section id="cover" class="archive-shell" aria-labelledby="title" tabindex="-1">
+      <div class="archive-photo">
+        <h1 id="title">人间照影</h1>
+        <form id="unlock" autocomplete="off">
+          <label for="passphrase">口令</label>
+          <div class="journal-gate">
+            <input id="passphrase" type="password" autocomplete="off" required disabled>
+            <button id="submit" type="submit" disabled>解锁</button>
+          </div>
+          <p id="error" role="alert">解锁需要 JavaScript，请启用后刷新页面。</p>
+        </form>
+      </div>
     </section>
+    <div id="content" tabindex="-1"></div>
   </main>
 </body>
 </html>

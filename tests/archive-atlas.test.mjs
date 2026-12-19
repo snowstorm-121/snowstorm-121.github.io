@@ -28,6 +28,8 @@ const directoryChecks=[
  ["editorial body", /class="archive-layout"/]
 ];
 for(const [page,html] of Object.entries(pages)) for(const [name,pattern] of page==="living"?sharedChecks:[...sharedChecks,...directoryChecks]) test(page+": "+name,()=>{
+ if(page==="living" && name==="semantic main") return assert.match(html,/<main>\s*<section id="cover" class="archive-shell"/);
+ if(page==="living" && name==="photo strip") return assert.match(html,/<div class="archive-photo">\s*<h1 id="title">人间照影<\/h1>/);
  if(pattern) assert.match(html,pattern); else assert.doesNotMatch(html,/archive-atlas\.(?:css|js)|cursor-shoal\.(?:css|js)|<svg\b|data-orbit-role|data-atlas-|data-moon-scale-shoal/);
  if(name==="early theme") assert.ok(html.indexOf("reading-theme.js")<html.indexOf('rel="stylesheet"'));
  if(name==="current page") assert.equal((html.match(/aria-current="page"/g)??[]).length,1);
