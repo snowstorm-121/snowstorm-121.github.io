@@ -1339,3 +1339,14 @@ test("a tall archive activates on crossing the reading line even below ten perce
   notify([{ target: contact, isIntersecting: false }]);
   assert.equal(runtime.document.documentElement.dataset.activeSection, "archive");
 });
+
+test("hero picks link to the LoRA note and ToolTune experiment", async () => {
+  const picks = html.match(/<nav class="origin-picks" lang="en" aria-label="Selected work">([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  assert.match(picks, /<p class="eyebrow">On my desk<\/p>/);
+  const links = [...picks.matchAll(/<a href="([^"]+)">\s*<small>([^<]+)<\/small>\s*<span>([^<]+)<\/span>\s*<\/a>/g)];
+  assert.deepEqual(links.map(match => match.slice(1)), [
+    ["./learning/datawhale/hugging-infra/task-02/", "Study note", "LoRA"],
+    ["./research/tooltune/", "Experiment", "ToolTune"],
+  ]);
+  for (const [, href] of links) await access(new URL("../" + href + "index.html", import.meta.url));
+});
