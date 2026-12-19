@@ -1322,7 +1322,7 @@ test("identity presents an English profile and the original Chinese motto", () =
   assert.match(entries[1][1], /2026—Present[\s\S]*<strong>Huazhong University of Science and Technology<\/strong>\s*<span>School of Artificial Intelligence and Automation<\/span>/);
 });
 
-test("a tall archive activates on crossing the viewport midpoint even below ten percent visibility", () => {
+test("a tall archive activates on crossing the reading line even below ten percent visibility", () => {
   const runtime = createMusicRuntime();
   let notify, options;
   class IntersectionObserver {
@@ -1331,6 +1331,11 @@ test("a tall archive activates on crossing the viewport midpoint even below ten 
   }
   vm.runInNewContext(script, { ...runtime, IntersectionObserver, fetch: async () => ({ ok: false }), navigator: {} });
   assert.equal(options.threshold, 0);
+  const contact = { id: "connection" };
   notify([{ target: { id: "archive" }, isIntersecting: true, intersectionRatio: 0.04 }]);
+  assert.equal(runtime.document.documentElement.dataset.activeSection, "archive");
+  notify([{ target: contact, isIntersecting: true }]);
+  assert.equal(runtime.document.documentElement.dataset.activeSection, "connection");
+  notify([{ target: contact, isIntersecting: false }]);
   assert.equal(runtime.document.documentElement.dataset.activeSection, "archive");
 });

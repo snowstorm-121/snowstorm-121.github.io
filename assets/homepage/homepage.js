@@ -199,11 +199,15 @@ function setActiveSection(id) {
 function setupSectionObserver() {
   if (typeof IntersectionObserver !== "function") return;
   setActiveSection(storySections[0]?.id ?? "origin");
+  const visible = new Set();
   const observer = new IntersectionObserver((entries) => {
-    const activeEntry = entries.filter((entry) => entry.isIntersecting)
-      .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0];
-    if (activeEntry) setActiveSection(activeEntry.target.id);
-  }, { rootMargin: "-49% 0px -49%", threshold: 0 });
+    for (const entry of entries) {
+      if (entry.isIntersecting) visible.add(entry.target);
+      else visible.delete(entry.target);
+    }
+    const active = [...visible].at(-1);
+    if (active) setActiveSection(active.id);
+  }, { rootMargin: "-54% 0px -44%", threshold: 0 });
   storySections.forEach((section) => observer.observe(section));
 }
 
