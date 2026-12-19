@@ -1,0 +1,13 @@
+.journal-list { display: grid; }
+.journal-list a { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--reading-line); }
+.journal-list a::after { content: "→"; color: var(--archive-accent-text); }
+.journal-list a:hover, .archive-living .archive-category-index a:hover { color: var(--archive-accent-text); }
+.journal-page { width: min(44rem, calc(100% - 40px)); margin: clamp(40px, 7vw, 90px) auto; overflow-wrap: anywhere; }
+.journal-page h1 { font-size: clamp(32px, 5vw, 52px); line-height: 1.3; letter-spacing: normal; }
+.journal-page h2 { margin-top: 2em; font-size: clamp(24px, 3vw, 32px); }
+.journal-page article { margin: 32px 0; padding: 20px 0; border-block: 1px solid var(--reading-line); font-size: clamp(16px, 1.5vw, 18px); line-height: 1.95; }
+.journal-page article a { color: var(--archive-accent-text); text-decoration: underline; text-underline-offset: 4px; }
+.journal-page blockquote, .journal-entry { margin: 1.8em 0; padding-left: 1em; border-left: 2px solid var(--reading-line); }
+.journal-page img { display: block; max-width: 100%; height: auto; margin: 1em auto; }
+.journal-page img:not([height]) { aspect-ratio: auto 4 / 3; }
+.journal-page hr { border: 0; border-top: 1px solid var(--reading-line); margin: 2em 0; }

@@ -36,9 +36,24 @@ for(const [i,stage] of data.stages.entries()){
  test(stage.key+": real static destination",async()=>{const href=attr(anchors[i],"href");assert.ok(href);await access(new URL("../learning/"+href+"index.html",import.meta.url));});
  test(stage.key+": published stage label",()=>assert.ok(anchors[i]?.includes(stage.label)));
 }
-for(const [page,names] of Object.entries({living:["长夜微澜","纸上星河","山河来信","岁序留痕"]})) names.forEach((name,i)=>test(page+": unpublished "+name,()=>{
+for(const [page,names] of Object.entries({living:["长夜微澜","纸上星河","山河来信","岁序留痕"]})) names.forEach((name,i)=>test(page+": "+name,async()=>{
  const items=[...pages[page].matchAll(/<li class="archive-category">([\s\S]*?)<\/li>/g)].map(m=>m[1]);
- assert.equal(items.length,4);assert.match(items[i],new RegExp("<h2>"+name+"</h2>"));assert.match(items[i],/<span class="archive-status">尚未发布<\/span>/);assert.doesNotMatch(items[i],/<a\b|<button\b|href=/);
+ assert.equal(items.length,4);assert.match(items[i],new RegExp("<h2>"+name+"</h2>"));
+ if(i===1||i===2){
+   assert.match(items[i],/<span class="archive-status">尚未发布<\/span>/);assert.doesNotMatch(items[i],/<a\b|<button\b|href=/);
+   return;
+ }
+ const links=[...items[i].matchAll(/<a href="\.\/([a-z0-9-]+\.html)">([^<]+)<\/a>/g)];
+ assert.deepEqual(links.map(m=>m[2]),i===0?["二十二岁，尚无答案","开学典礼","毕业","知乎","考研后的迷茫","拨开迷雾","人生的抉择","与自己的对话","大二的短暂迷茫","蓝桥杯滑铁卢反思"]:["2025年度总结","2024年度总结","2023年度总结"]);
+ for(const [,file,title] of links){
+   const html=await read("../living/"+file);
+   assert.ok(html.includes("<h1>"+title+"</h1>"));
+   assert.match(html,/<article>[\s\S]*?<p>[\s\S]+<\/p>[\s\S]*?<\/article>/);
+   assert.match(html,/data-reading-theme-toggle/);
+   assert.doesNotMatch(html,/:::info|&lt;img|<iframe|<script(?! src="\.\.\/assets\/reading-theme.js")/);
+   assert.equal((html.match(/<img /g)??[]).length,({"2025年度总结":6,"2024年度总结":115,"2023年度总结":309})[title]??0);
+   if(title==="知乎")assert.match(html,/作者：风生年华[\s\S]*著作权归作者所有/);
+ }
 }));
 const projects=["scholarlens","retailflow","tooltune"].map((slug,index,slugs)=>{
  const start=research.indexOf('id="'+slug+'"');const end=index<2?research.indexOf('id="'+slugs[index+1]+'"',start):research.indexOf('</ol>\n    </section>',start);

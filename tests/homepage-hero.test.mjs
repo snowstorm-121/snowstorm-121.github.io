@@ -35,7 +35,7 @@ test("phone masthead reserves enough space to keep the slash with the brand", ()
   assert.match(styles, /\.site-header \.site-nav\s*\{[^}]*flex: 0 0 46%/);
 });
 
-test("living journal presents one non-navigable semantic four-entry directory", async () => {
+test("living journal presents four categories and thirteen published articles", async () => {
   const [living, directoryStyles] = await Promise.all([
     readFile(new URL("../living/index.html", import.meta.url), "utf8"),
     readFile(new URL("../assets/archive-directory.css", import.meta.url), "utf8"),
@@ -52,11 +52,12 @@ test("living journal presents one non-navigable semantic four-entry directory", 
   assert.ok(directory, "living journal exposes one semantic directory list");
   assert.equal((living.match(/<ol class="archive-categories"/g) ?? []).length, 1);
   assert.equal((directory.match(/<li\b/g) ?? []).length, 4);
-  assert.doesNotMatch(directory, /<a\b|<button\b/);
+  assert.equal((directory.match(/<a href="\.\/[^"]+\.html">/g) ?? []).length, 13);
+  assert.doesNotMatch(living, /目前没有已发布条目/);
   for (const [title, description] of entries) {
-    assert.match(directory, new RegExp('<p class="archive-label">' + description + '</p>[\\s\\S]*?<h2>' + title + '</h2>'));
+    assert.match(directory, new RegExp('<p class="archive-label"(?: id="(?:essays|years)")?>' + description + '</p>[\\s\\S]*?<h2>' + title + '</h2>'));
   }
-  assert.equal((directory.match(/<span class="archive-status">尚未发布<\/span>/g) ?? []).length, 4);
+  assert.equal((directory.match(/<span class="archive-status">尚未发布<\/span>/g) ?? []).length, 2);
   assert.match(directoryStyles, /\.archive-category\s*\{[^}]*border-bottom:/);
 });
 
