@@ -1,3 +1,6 @@
+.archive-category summary { padding: 10px 0; color: var(--archive-accent-text); cursor: pointer; }
+.archive-category details:not([open]) .journal-collapse,
+.archive-category details[open] .journal-expand { display: none; }
 .journal-list { display: grid; }
 .journal-list a { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--reading-line); }
 .journal-list a::after { content: "→"; color: var(--archive-accent-text); }

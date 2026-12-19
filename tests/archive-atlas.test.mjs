@@ -40,10 +40,18 @@ for(const [page,names] of Object.entries({living:["长夜微澜","纸上星河",
  const items=[...pages[page].matchAll(/<li class="archive-category">([\s\S]*?)<\/li>/g)].map(m=>m[1]);
  assert.equal(items.length,4);assert.match(items[i],new RegExp("<h2>"+name+"</h2>"));
  if(i===1||i===2){
-   assert.match(items[i],/<span class="archive-status">尚未发布<\/span>/);assert.doesNotMatch(items[i],/<a\b|<button\b|href=/);
+   assert.match(items[i],/<span class="archive-status">尚未发布<\/span>/);assert.doesNotMatch(items[i],/<a\b|<button\b|<details\b|href=/);
    return;
  }
  const links=[...items[i].matchAll(/<a href="\.\/([a-z0-9-]+\.html)">([^<]+)<\/a>/g)];
+ const directory=items[i].match(/<details>\s*<summary>(.*?)<\/summary>\s*<nav class="journal-list" aria-label="([^"]+)">([\s\S]*?)<\/nav>\s*<\/details>/);
+ assert.ok(directory,"each published list starts closed and opens independently");
+ assert.equal(directory[2],name);
+ assert.ok(directory[1].includes(links.length+" 篇"));
+ assert.match(directory[1],/展开.*收起/);
+ assert.equal((directory[3].match(/<a /g)??[]).length,links.length);
+ const id=i===0?"essays":"years";
+ assert.ok(items[i].includes('id="'+id+'"') && living.includes('href="#'+id+'"'));
  assert.deepEqual(links.map(m=>m[2]),i===0?["二十二岁，尚无答案","开学典礼","毕业","知乎","考研后的迷茫","拨开迷雾","人生的抉择","与自己的对话","大二的短暂迷茫","蓝桥杯滑铁卢反思"]:["2025年度总结","2024年度总结","2023年度总结"]);
  for(const [,file,title] of links){
    const html=await read("../living/"+file);
