@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 2 学习笔记：LoRA 为什么先更新 B，再更新 A · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 2 · LoRA 为什么先更新 B，再更新 A">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../../agentic-rl/task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 2　LoRA 为什么先更新 B，再更新 A</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">2.1 冻结的权重还在做什么</a></li>
+<li class="toc-level-2"><a href="#section-2">2.2 从第一次前向推到第二次反向</a></li>
+<li class="toc-level-2"><a href="#section-3">2.3 用 CPU 看两次更新</a></li>
+<li class="toc-level-2"><a href="#section-4">2.4 我卡住的地方：DoRA 到底调了什么</a></li>
+<li class="toc-level-2"><a href="#section-5">2.5 同样的 rank 和同样的预算</a></li>
+<li class="toc-level-2"><a href="#section-6">2.6 QLoRA 省的是哪块内存</a></li>
+<li class="toc-level-2"><a href="#section-7">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/352">Task 2｜LoRA 为什么先更新 B，再更新 A</a></strong><br />
+<a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/14_LoRA_Tutorial.ipynb">第 14 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/31_LoRA_Variants_Theory.ipynb">第 31 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/63_LoRA_Variants_Benchmark.ipynb">第 63 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/26_QLoRA_and_4bit_Quantization.ipynb">第 26 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/65_QLoRA_Selection_Project.ipynb">第 65 节</a></p>
+</aside>
+<h1>LoRA 为什么先更新 B，再更新 A</h1>
+<p><em>Task 2　·　从 BERT 的参数量到两步 SGD，再看 rsLoRA、DoRA 和 QLoRA</em></p>
+<p>我之前在 SST-2 上对比过 BERT 全参微调和 LoRA。这次最值得记的是第一轮反传里同时出现的两个结果。<strong>W.grad 是 None，A.grad 却是一整个零矩阵。</strong> 两个参数这一步都没动，原因完全不同。</p>
+<p><strong>回看</strong>　<a href="#section-1">冻结与参数量</a>　→　<a href="#section-2">两步推导</a>　→　<a href="#section-3">CPU验证</a>　→　<a href="#section-4">DoRA</a>　→　<a href="#section-5">预算对比</a>　→　<a href="#section-6">QLoRA</a>　→　<a href="#section-7">自测</a></p>
+<hr />
+<h2 id="section-1">2.1 冻结的权重还在做什么</h2>
+<p>先只看一个不带偏置的线性层。PyTorch 里我给的输入形状是 <code>[1, 768]</code>，权重是 <code>[768, 768]</code>。让输入 x 成为需要梯度的叶子张量，便于直接观察 <code>x.grad</code>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>观察位置</th>
+<th>全参微调</th>
+<th>LoRA</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>前向</td>
+<td>用 W 计算输出</td>
+<td>保留 W 的输出，加上低秩分支</td>
+</tr>
+<tr>
+<td>反向看权重</td>
+<td>W.grad 形状为 [768, 768]</td>
+<td>冻结的 W.grad 为 None，A、B 参与求导</td>
+</tr>
+<tr>
+<td>反向看输入</td>
+<td>x.grad 形状为 [1, 768]</td>
+<td>形状相同，基座和旁路都能传回梯度</td>
+</tr>
+<tr>
+<td>优化器</td>
+<td>更新 W</td>
+<td>只把 A、B 交给优化器</td>
+</tr>
+</tbody>
+</table></div>
+<p>每个线性层有自己的权重，只要旁路输出和原层输出形状相同，就能在选中的模块上加起来。我可以只改 Q、V，K 那一层的权重保持原样。上游输出变了，K 收到的输入也可能变，所以固定权重不保证中间结果不变。</p>
+<p>当 rank 为 8，A 先降维，B 再升维。下面是我用 BERT 的尺寸算的账。</p>
+<pre><code class="language-text">A [8, 768]       B [768, 8]
+一个投影         8 × (768 + 768) = 12,288
+每层 Q 和 V      2 × 12,288 = 24,576
+12 层            12 × 24,576 = 294,912
+若另训二分类头   294,912 + 768 × 2 + 2 = 296,450
+</code></pre>
+<h2 id="section-2">2.2 从第一次前向推到第二次反向</h2>
+<p>为了让公式和代码一样好读，下面用列向量，<code>@</code> 表示矩阵乘法，<code>.T</code> 表示转置。设 g 是 loss 对输出 h 的梯度，s 是缩放系数。忽略偏置和 dropout。这里的列向量保留第二维，实际用一维张量时，两列向量相乘的外积用 <code>torch.outer</code> 表示。</p>
+<pre><code class="language-text">z = A @ x
+h = W @ x + s * B @ z
+
+grad_B = s * g @ z.T
+grad_A = s * (B.T @ g) @ x.T
+grad_x = W.T @ g + s * A.T @ (B.T @ g)
+</code></pre>
+<p>我把旁路拆成两层以后，更新顺序就好理解了。算 B 的梯度需要看它的输入 z，算 A 的梯度则要先把 g 穿过 B 传回来。</p>
+<p><strong>第一轮。</strong> A₀ 随机，B₀ 全零。旁路输出为零，但旁路中间的 A₀x 通常有值。用学习率 η 的普通 SGD，不加动量和权重衰减。</p>
+<pre><code class="language-text">h₁ = W @ x
+grad_A₁ = 0
+grad_B₁ = s * g₁ @ (A₀ @ x).T
+A₁ = A₀
+B₁ = -η * grad_B₁
+</code></pre>
+<p><strong>第二轮。</strong> 重新前向，用新输出计算 g₂。只要上一轮 B 更新了，梯度就有机会经过 B₁ 传给 A。</p>
+<pre><code class="language-text">h₂ = W @ x + s * B₁ @ A₁ @ x
+grad_A₂ = s * (B₁.T @ g₂) @ x.T
+grad_B₂ = s * g₂ @ (A₁ @ x).T
+A₂ = A₁ - η * grad_A₂
+B₂ = B₁ - η * grad_B₂
+</code></pre>
+<p>这解释了为什么 A 通常晚一步开始更新。要是把 A、B 都初始化为零，一边拿不到输入，另一边传不回梯度，两边就都动不了。</p>
+<h2 id="section-3">2.3 用 CPU 看两次更新</h2>
+<p>本地 <code>Task2_CPU.ipynb</code> 用 PyTorch 2.12.0 在 CPU 上跑了这个小实验。固定随机种子 42，随机生成一个 4 维输入和一个 3 维目标，两步重复使用。rank 为 2，alpha 为 4，学习率为 0.05，loss 取误差平方和的一半。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>步数</th>
+<th style="text-align:right">A 梯度范数</th>
+<th style="text-align:right">B 梯度范数</th>
+<th style="text-align:right">A 变化量范数</th>
+<th style="text-align:right">B 变化量范数</th>
+<th>W.grad</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.998750</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.049937</td>
+<td>None</td>
+</tr>
+<tr>
+<td>2</td>
+<td style="text-align:right">0.168954</td>
+<td style="text-align:right">0.943373</td>
+<td style="text-align:right">0.008448</td>
+<td style="text-align:right">0.047169</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p>为什么同时看梯度和变化量？前者在 <code>backward()</code> 后读，后者要等 <code>step()</code> 之后比较。第二步 A 的梯度范数乘学习率，<code>0.168954 × 0.05 ≈ 0.008448</code>，和实际更新对得上。Notebook 还逐项核对了输入梯度和基座权重。</p>
+<p>这个实验能验证两步推导。输入和目标都是随机数，没有拿 SST-2 做评测，也算不出哪种方法在真实任务上更好。</p>
+<h2 id="section-4">2.4 我卡住的地方：DoRA 到底调了什么</h2>
+<p>我第一次算 <code>(3, 4)</code>，知道把长度从 5 调到 10，结果是 <code>(6, 8)</code>。但这和 LoRA 有什么关系？把线性层里一个输出对应的权重行单独拿出来看，就能接起来了。</p>
+<pre><code class="language-text">原权重 w = (3, 4)
+原长度 m = 5
+单位方向 = (3/5, 4/5) = (0.6, 0.8)
+</code></pre>
+<p>假设低秩分支给这一行加了 <code>(1, 0)</code>，暂时得到 <code>(4, 4)</code>。普通 LoRA 到这里就得到了有效权重。DoRA 还会把这个向量除以自身长度，再乘单独训练的幅值 m。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>怎么改</th>
+<th>有效权重</th>
+<th style="text-align:right">长度</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>只把原来的幅值调到 10</td>
+<td>(6, 8)</td>
+<td style="text-align:right">10</td>
+</tr>
+<tr>
+<td>用 (4, 4) 的方向，幅值留在 5</td>
+<td>约 (3.54, 3.54)</td>
+<td style="text-align:right">5</td>
+</tr>
+<tr>
+<td>用同一个新方向，幅值调到 10</td>
+<td>约 (7.07, 7.07)</td>
+<td style="text-align:right">10</td>
+</tr>
+</tbody>
+</table></div>
+<p>我还答过 <code>(4, 3)</code>。它和 <code>(3, 4)</code> 长度都是 5，方向却变了。这个例子正好说明，<strong>长度相同的权重，对同一个输入也能给出不同的输出</strong>。拿 <code>(1, 0)</code> 做点积，结果一个是 4，一个是 3。</p>
+<h2 id="section-5">2.5 同样的 rank 和同样的预算</h2>
+<p>设一个投影是 768 进、768 出，每个输出配一个 DoRA 幅值。令 <code>alpha = 16</code>、<code>r = 16</code>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>改的地方</th>
+<th style="text-align:right">单个投影可训练参数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LoRA</td>
+<td>缩放 alpha / r = 1</td>
+<td style="text-align:right">24,576</td>
+</tr>
+<tr>
+<td>rsLoRA</td>
+<td>缩放 alpha / √r = 4</td>
+<td style="text-align:right">24,576</td>
+</tr>
+<tr>
+<td>DoRA</td>
+<td>归一化更新后的方向，单独训练幅值</td>
+<td style="text-align:right">25,344</td>
+</tr>
+</tbody>
+</table></div>
+<p>我当时答的「1 和 4」指缩放系数。rsLoRA 没增加矩阵，也不能从系数大四倍直接推出训练效果好四倍。</p>
+<p><strong>固定总预算 24,576，先问这笔预算分给几个投影。</strong> 假设所有挂载点用相同整数 rank。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>挂载范围</th>
+<th style="text-align:right">LoRA 最大 r</th>
+<th style="text-align:right">rsLoRA 最大 r</th>
+<th style="text-align:right">DoRA 最大 r</th>
+<th style="text-align:right">DoRA 实际用量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>一个投影</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">15</td>
+<td style="text-align:right">23,808</td>
+</tr>
+<tr>
+<td>Q、V 两个投影</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">7</td>
+<td style="text-align:right">23,040</td>
+</tr>
+</tbody>
+</table></div>
+<p>第二行是 CPU Notebook 核对的设置。每个投影分到 12,288，扣掉 768 个幅值，剩 11,520。每增加一阶要 1,536 个参数，最多放 7 阶。</p>
+<p>我会先用 LoRA 跑基线。想加大 rank 时，用相同挂载点比较 rsLoRA。想知道分开调幅值有没有帮助，再给 DoRA 留出幅值预算。它还要计算范数，可能增加临时显存和耗时。要在同一验证集、相同训练 token 数下比较任务得分、峰值显存和吞吐，才能判断值不值。</p>
+<h2 id="section-6">2.6 QLoRA 省的是哪块内存</h2>
+<p>LoRA 已经冻结了 W，为什么还要量化？冻结之后前向还得用 W，基座权重本身仍然占空间。QLoRA 把基座以低比特形式保存，计算时按需反量化到计算精度，A、B 用较高精度训练。</p>
+<p><strong>NF4 的 16 个数怎么摆？</strong> 我当时选了靠近零更密的一组。假如归一化后的权重大量集中在零附近，把更多可表示的值放在这里，很多权重就能找到更近的近似值。代价是尾部间距会变大。所以对这类分布，平均误差有机会下降，不能保证每个权重都更准。</p>
+<p><strong>双重量化又压缩了谁？</strong> 我第一次答的是基座权重。漏掉的是每一组权重还要存缩放因子。拿每组 64 个权重、每组一个 32 位缩放因子举例。</p>
+<pre><code class="language-text">权重编码       64 × 4 = 256 bit
+缩放因子       32 bit
+平均每个权重   (256 + 32) / 64 = 4.5 bit
+</code></pre>
+<p>双重量化进一步压缩这些<strong>缩放因子</strong>。如果把每组的因子暂按 8 位算，第一层开销就从每个权重 0.5 位降到 0.125 位，还要另外计入第二层的缩放信息。</p>
+<p>同理，改成 2 bit 也不能断言总显存减半。还要算量化元数据、激活、适配器、梯度和优化器状态。真要选型，我会先量同一层的权重重建误差，再看相同数据上的验证损失、峰值显存、每秒处理的 token 数和训练是否稳定。本次只做了 CPU 机制验证，没有实测 2 bit 和 4 bit 的训练表现。</p>
+<h2 id="section-7">复习卡片</h2>
+<details class="aside question"><summary>第一步 A 没动，怎么区分冻结和零梯度？</summary>
+<p>在反传后、清空梯度前检查。这里 A 参与计算，有形状正确的全零梯度。冻结的 W 没有累计梯度，W.grad 为 None。</p>
+</details>
+<details class="aside question"><summary>DoRA 能不能在不改变方向的情况下让输出翻倍？</summary>
+<p>对不带偏置的单个输出，把幅值从 5 调到 10，方向和输入固定，点积就翻倍。</p>
+</details>
+<details class="aside question"><summary>有了 QLoRA，输入梯度还要经过基座吗？</summary>
+<p>要。用反量化后的基座权重计算传给输入的梯度，优化器更新的是旁路参数。</p>
+</details>
+<p><strong>我的复述</strong>　看 LoRA，我先沿着 B 往回找 A 的梯度。看 DoRA，我把一行权重画成向量。看 QLoRA，我把权重编码和每组缩放因子分开算。</p>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#hugging-infra">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>

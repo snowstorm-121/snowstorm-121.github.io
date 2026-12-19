@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 0 学习笔记：模型总漏填字段，什么时候值得做 SFT · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 0 · 模型总漏填字段，什么时候值得做 SFT">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../../agentic-rl/task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 0　模型总漏填字段，什么时候值得做 SFT</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">0.1 同一个问题能提供哪种训练信号</a></li>
+<li class="toc-level-2"><a href="#section-2">0.2 我会先复测什么</a></li>
+<li class="toc-level-2"><a href="#section-3">0.3 第 33 节的三个判断</a></li>
+<li class="toc-level-2"><a href="#section-4">0.4 魔搭 Notebook 的内核记录</a></li>
+<li class="toc-level-2"><a href="#section-5">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/350">Task 0｜模型总漏填字段，什么时候值得做 SFT</a></strong><br />
+<a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/33_Fine_Tuning_Readiness.ipynb">第 33 节</a></p>
+</aside>
+<h1>模型总漏填字段，什么时候值得做 SFT</h1>
+<p><em>Task 0　·　从政策问答到第 33 节 Notebook</em></p>
+<p>如果模型把退款政策说对了，却总漏掉「办理时限」，我会拿什么数据去微调它？我一开始只想到写一条示范，把输入和期望输出列清楚。追问下去才发现，还有个问题得先回答。<strong>我怎么知道漏填是个反复出现的问题？</strong></p>
+<p><strong>回看</strong>　<a href="#section-1">训练信号</a>　→　<a href="#section-2">复测</a>　→　<a href="#section-3">筛选与验收</a>　→　<a href="#section-4">内核排查</a>　→　<a href="#section-5">自测</a></p>
+<hr />
+<h2 id="section-1">0.1 同一个问题能提供哪种训练信号</h2>
+<p>拿「收到货后多久能退？」举例。下面的 7 天只是假设，方便比较训练数据的区别。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>手里的数据</th>
+<th>模型能从中学什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>网页、书籍里的连续文本</td>
+<td>预训练时根据前文预测下一个 token，积累语言规律和通用知识</td>
+</tr>
+<tr>
+<td>问题和一份完整的客服答复</td>
+<td>SFT 时给定问题，逐个预测示范回答里的 token</td>
+</tr>
+<tr>
+<td>同一问题的两份回答，一份完整，一份漏了时限</td>
+<td>DPO 利用偏好对，让模型相对参考模型更偏向完整回答</td>
+</tr>
+<tr>
+<td>同一问题采样多份答复，再按政策和字段打分</td>
+<td>GRPO 用组内奖励差异判断哪些回答值得提高生成概率</td>
+</tr>
+</tbody>
+</table></div>
+<p>这几类数据可以来自同一份政策。真正要看的是训练时拿什么当目标。比如只有一份标准答案，我可以直接做 SFT。做偏好对还得有另一份回答，以及偏好哪一份的依据。</p>
+<h2 id="section-2">0.2 我会先复测什么</h2>
+<p>我给第二题补的回答是这个。</p>
+<blockquote>
+<p>用几条同类政策问答复测，如果政策正确、提示也明确，模型还是反复漏掉必填字段，而且手头有包含完整字段的正确示范，就值得用这些样本试一轮 SFT。</p>
+</blockquote>
+<p>复测时每次只改一个条件。先把最新政策原文放进上下文，看看模型能不能答对。加了原文就能答对，优先检查知识库和检索。再把必填字段写进提示，看看漏填能不能解决。如果缺的是订单的实际签收时间，还得查订单系统。</p>
+<p>一个容易漏掉的细节是评分。要求「只输出整数」时，<code>(8−3)×4</code> 的回答是「答案是 20。」。数学上答对了，严格匹配却得 0 分。所以我会分开记<strong>政策正确率、字段完整率和两项都通过的比例</strong>。只看最后一项，分不清模型学错了政策还是少写了一个字段。</p>
+<h2 id="section-3">0.3 第 33 节的三个判断</h2>
+<p>用一组手算数据复盘 Notebook 的筛选逻辑。约定同一类至少测 4 次，失败率达到 50% 才进入候选。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>类别</th>
+<th style="text-align:right">测试次数</th>
+<th style="text-align:right">失败次数</th>
+<th>是否入选</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>退款</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">2</td>
+<td>是，刚好到线</td>
+</tr>
+<tr>
+<td>换货</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">3</td>
+<td>是，失败率 60%</td>
+</tr>
+<tr>
+<td>开票</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">3</td>
+<td>否，先补测试</td>
+</tr>
+<tr>
+<td>物流</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">1</td>
+<td>否，暂时观察</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li><strong>筛选反复出现的问题。</strong> 按失败率从高到低排，先看换货，再看退款。开票的 100% 最显眼，但只有 3 次记录。</li>
+<li><strong>检查基线有没有覆盖。</strong> 假设现有评测集只覆盖退款，那换货要补进评测。单独留一批没拿去做示范的问法，才能判断模型能不能处理新问题。</li>
+<li><strong>复测后决定下一步。</strong> 先定好达标线，用同一套评测比较修改前后。原问题达标了，还要看以前能答对的物流题有没有变差。政策过期的样本交给知识库维护，持续漏字段的样本再整理成示范。</li>
+</ol>
+<h2 id="section-4">0.4 魔搭 Notebook 的内核记录</h2>
+<p>我用 <code>git clone</code> 拉下仓库，打开第 33 节，写完代码后卡在运行环境。终端可以打印 Python 路径和版本，也写入了内核配置，但运行时依然弹出 <code>There is no Pip installer available in the selected environment.</code></p>
+<pre><code class="language-bash">python3 -c &quot;import sys, ipykernel; print(sys.executable, ipykernel.__version__)&quot;
+python3 -m ipykernel install --user --name task0-cpu --display-name &quot;Python (Task 0 CPU)&quot;
+</code></pre>
+<p>注册成功只说明内核配置写进去了。下次先核对右上角选中的内核，能运行单元格后再用 <code>import sys; print(sys.executable)</code> 对照终端路径。这里保留排查进度，第 33 节没有确认整本跑通。</p>
+<h2 id="section-5">复习卡片</h2>
+<details class="aside question"><summary>一道题答错三次，够不够开始微调？</summary>
+<p>先看是不是同一输入重复了三次，再换几种问法复测。还要排除政策缺失、提示不清和评分规则出错。</p>
+</details>
+<details class="aside question"><summary>微调后字段完整率从 80% 涨到 98%，能直接上线吗？</summary>
+<p>先核对政策正确率，再看独立测试集和原来答得好的题。把时限填错也能得字段完整分。</p>
+</details>
+<p><strong>我的复述</strong>　我要让模型学会稳定地按要求回答。开始做示范之前，先把它在哪些题上、因为什么丢分说清楚。</p>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#hugging-infra">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>

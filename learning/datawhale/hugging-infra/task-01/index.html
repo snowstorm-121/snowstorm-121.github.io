@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 1 学习笔记：从重复样本到 SFT 的监督位置 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 1 · 从重复样本到 SFT 的监督位置">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../../agentic-rl/task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 1　从重复样本到 SFT 的监督位置</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">1.1 回答换个说法还算泄漏吗</a></li>
+<li class="toc-level-2"><a href="#section-2">1.2 重复数据怎么改变梯度</a></li>
+<li class="toc-level-2"><a href="#section-3">1.3 我卡住的地方：为什么两边各切掉一个</a></li>
+<li class="toc-level-2"><a href="#section-4">1.4 北京由哪个位置预测</a></li>
+<li class="toc-level-2"><a href="#section-5">1.5 复盘打卡里的数据检查</a></li>
+<li class="toc-level-2"><a href="#section-6">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/351">Task 1｜从重复样本到 SFT 的监督位置</a></strong><br />
+<a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/32_Data_Engineering_for_SFT.ipynb">第 32 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/13_SFT_Training_Loop.ipynb">第 13 节</a></p>
+</aside>
+<h1>从重复样本到 SFT 的监督位置</h1>
+<p><em>Task 1　·　数据去重、采样权重与因果语言模型</em></p>
+<p>做 SST-2 时，我习惯了一条影评对应一个分类标签。把它改成生成「正面评价」以后，我得先数清楚两件事。<strong>同一道题会被训练多少次？每次又有几个位置真的在算 loss？</strong></p>
+<p><strong>回看</strong>　<a href="#section-1">两种指纹</a>　→　<a href="#section-2">采样与梯度</a>　→　<a href="#section-3">错位预测</a>　→　<a href="#section-4">监督位置</a>　→　<a href="#section-5">数据检查</a>　→　<a href="#section-6">自测</a></p>
+<hr />
+<h2 id="section-1">1.1 回答换个说法还算泄漏吗</h2>
+<p>三条数据的 instruction 都是「判断情感倾向」，input 都是 <code>I love this movie.</code>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>样本</th>
+<th>划分</th>
+<th>response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>训练</td>
+<td>正面评价</td>
+</tr>
+<tr>
+<td>B</td>
+<td>训练</td>
+<td>正面评价</td>
+</tr>
+<tr>
+<td>C</td>
+<td>测试</td>
+<td>这是一条积极的评价</td>
+</tr>
+</tbody>
+</table></div>
+<p>我当时把 A、B 判为训练集内部重复，A、C 判为数据泄漏。把这个判断写成代码，就有了两种指纹。</p>
+<pre><code class="language-python">task_fingerprint = (instruction, input)
+example_fingerprint = (instruction, input, response)
+</code></pre>
+<p>用完整样本指纹能找出 A、B。如果用它检查训练集和测试集的交集，C 会因为换了措辞被放过去。评测想看模型能不能判断一条新影评，所以同一道题的不同答案要按题分组，再划分数据集。</p>
+<p>指纹也有边界。<code>7 × 8 = 54</code> 就算只出现一次，答案照样错。相同问题对应相反标签时，要回头查标注。换个问法表达同一件事，精确匹配也可能漏掉。</p>
+<h2 id="section-2">1.2 重复数据怎么改变梯度</h2>
+<p>换一组独立的例子。A、B 是简单题，C、D 是困难题，分别出现 6、2、1、1 次。每次从 10 行里等概率抽一行，抽完放回。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>抽样方式</th>
+<th style="text-align:right">抽到 A</th>
+<th style="text-align:right">简单题</th>
+<th style="text-align:right">困难题</th>
+<th style="text-align:right">1000 次中困难题的期望次数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>保留重复</td>
+<td style="text-align:right">60%</td>
+<td style="text-align:right">80%</td>
+<td style="text-align:right">20%</td>
+<td style="text-align:right">200</td>
+</tr>
+<tr>
+<td>每题保留一行</td>
+<td style="text-align:right">25%</td>
+<td style="text-align:right">50%</td>
+<td style="text-align:right">50%</td>
+<td style="text-align:right">500</td>
+</tr>
+</tbody>
+</table></div>
+<p>训练步数没变，只去掉重复的简单题，困难题平均就多了 300 次训练机会。若每条样本的损失等权取平均，我写出的期望损失是</p>
+<pre><code class="language-text">L = 0.6 L_A + 0.2 L_B + 0.1 L_C + 0.1 L_D
+∇L = 0.6 ∇L_A + 0.2 ∇L_B + 0.1 ∇L_C + 0.1 ∇L_D
+</code></pre>
+<p>我当时说「A 的梯度在总梯度里的占比会变大」。准确些说，<strong>A 的梯度前面乘了 0.6</strong>。假如某个参数上 A 的梯度是 0.1，B 的梯度是 1，加权后分别是 0.06 和 0.2。B 在这个参数上的影响还更大。方向相反时，贡献还会相互抵消。</p>
+<p>生成式 SFT 还要看 loss 怎么平均。如果整个 batch 按有效 token 取平均，同样出现一次，回答有 20 个有效 token 的样本就比只有 2 个的样本多提供 18 项损失。</p>
+<h2 id="section-3">1.3 我卡住的地方：为什么两边各切掉一个</h2>
+<p>我能马上写出 logits 的形状 <code>[4, 10, 50000]</code>。卡住的是下一步，拿哪个位置去和哪个标签算交叉熵？</p>
+<p>把序列缩到 <code>[我, 喜欢, 电影]</code>。读到「我」预测「喜欢」，读到「喜欢」预测「电影」。最后一份 logits 在这条序列里找不到下一个目标，第一个 token 也没有更早的 logits 来预测它。</p>
+<pre><code class="language-python">shift_logits = logits[:, :-1, :]  # [4, 9, 50000]
+shift_labels = input_ids[:, 1:]   # [4, 9]
+</code></pre>
+<p>logits 存的是词表上的未归一化分数。没有 padding 和其他屏蔽时，4 条序列共有 <code>4 × 9 = 36</code> 个目标。训练时整段一起输入，因果掩码让未来位置的注意力分数在 softmax 前变成负无穷，所以预测「电影」时看不到「电影」。</p>
+<h2 id="section-4">1.4 北京由哪个位置预测</h2>
+<p>假设下面每格恰好是一个 token，编号给的是<strong>预测对</strong>。实际分词要看 tokenizer 和聊天模板。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>编号</th>
+<th>当前位置</th>
+<th>下一个 token</th>
+<th>只监督回答时算 loss 吗</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>①</td>
+<td><code>&lt;user&gt;</code></td>
+<td>中国</td>
+<td>否</td>
+</tr>
+<tr>
+<td>②</td>
+<td>中国</td>
+<td>的</td>
+<td>否</td>
+</tr>
+<tr>
+<td>③</td>
+<td>的</td>
+<td>首都</td>
+<td>否</td>
+</tr>
+<tr>
+<td>④</td>
+<td>首都</td>
+<td>是</td>
+<td>否</td>
+</tr>
+<tr>
+<td>⑤</td>
+<td>是</td>
+<td>哪里</td>
+<td>否</td>
+</tr>
+<tr>
+<td>⑥</td>
+<td>哪里</td>
+<td>？</td>
+<td>否</td>
+</tr>
+<tr>
+<td>⑦</td>
+<td>？</td>
+<td><code>&lt;assistant&gt;</code></td>
+<td>否</td>
+</tr>
+<tr>
+<td>⑧</td>
+<td><code>&lt;assistant&gt;</code></td>
+<td>北京</td>
+<td>是</td>
+</tr>
+<tr>
+<td>⑨</td>
+<td>北京</td>
+<td>。</td>
+<td>是</td>
+</tr>
+<tr>
+<td>⑩</td>
+<td>。</td>
+<td><code>&lt;eos&gt;</code></td>
+<td>是</td>
+</tr>
+</tbody>
+</table></div>
+<p>我的答案是预训练算 10 项，只监督回答的 SFT 算 ⑧⑨⑩。最容易写错的是第 ⑧ 项。「北京」是第 9 个 token，预测它用的是第 8 个位置的 logits。</p>
+<pre><code class="language-python">labels = input_ids.clone()   # 这里每行都是上面的 11 个 token
+labels[:, :8] = -100         # 题目和角色标记不作为目标
+shift_labels = labels[:, 1:]
+assert (shift_labels[0] != -100).sum().item() == 3
+</code></pre>
+<p>这里按 PyTorch 交叉熵默认的 <code>ignore_index=-100</code> 手动对齐。若模型内部会做 shift，传给模型的仍是原长度的 <code>labels</code>。再切一次就会错一位。</p>
+<p>我没有把问题从输入中删掉。回答位置仍然要读问题，回答的损失也能沿注意力路径传回处理问题的参数。因果掩码管能看到什么，标签掩码管哪些目标要计分。</p>
+<h2 id="section-5">1.5 复盘打卡里的数据检查</h2>
+<p>按这个顺序检查一条样本，能把数据问题和训练代码的问题分开。</p>
+<ol>
+<li><strong>先看题和答案。</strong> 字段完整、答案可核验的保留。模板错位的修好再测。答案错误又无法纠正的先剔除，跨集合撞题的重新划分。</li>
+<li><strong>再看分词结果。</strong> 打印实际输入和所有未被屏蔽的目标。右截断后若整段回答都没了，这条样本就没有监督信号。若只剩半句话，也不能顺手在句中补一个结束符。</li>
+<li><strong>最后看评测记录。</strong> 留下样本 ID、模型版本、提示模板、候选回答 ID、截断标记和判分结果。比较两个版本时用同一批题，检查有效目标数、答案正确率和格式通过率。</li>
+</ol>
+<h2 id="section-6">复习卡片</h2>
+<details class="aside question"><summary>屏蔽了 assistant 标记的标签，会不会连「北京」也学不到？</summary>
+<p>不会。被忽略的是用问号预测角色标记这一项。角色标记所在位置仍然输出预测「北京」的 logits。</p>
+</details>
+<details class="aside question"><summary>从 36 个目标变成每条只算回答，logits 的词表维度变吗？</summary>
+<p>词表维度不变。变化的是进入损失平均值的目标集合。</p>
+</details>
+<p><strong>我的复述</strong>　采样决定一道题出现几次，标签决定每次要学哪些 token。下一次手算整段回答的 log probability，就从表里最后三个目标各自的条件概率开始。</p>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#hugging-infra">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
