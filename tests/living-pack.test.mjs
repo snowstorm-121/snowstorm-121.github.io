@@ -161,3 +161,12 @@ test('LV01 index interoperates with fixed Web Crypto parameters and binds plaint
     assert.equal(digests[objectId], Buffer.from(hash).toString('hex'));
   }
 });
+
+test('accepts ten Unicode characters and rejects nine', async t => {
+  const output = await workspace(t);
+  await assert.rejects(packLiving({ source, output, passphrase: '月'.repeat(9) }));
+  const secret = '月'.repeat(10);
+  await packLiving({ source, output, passphrase: secret });
+  const { index } = await unlockIndex(await readFile(path.join(output, 'index.bin')), secret);
+  assert.equal(index.groups[0].entries[0].title, entry.title);
+});

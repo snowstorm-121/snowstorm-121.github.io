@@ -46,7 +46,7 @@ async function encodeNodes(nodes, saveImage) {
 }
 
 export async function packLiving({ source, output, passphrase }) {
-  if (typeof passphrase !== 'string' || !/^[A-Za-z0-9]{24,}$/.test(passphrase)) throw Error('Invalid passphrase');
+  if (typeof passphrase !== 'string' || Array.from(passphrase).length < 10) throw Error('Invalid passphrase');
   const header = newHeader();
   const key = await deriveKey(header, passphrase, 'encrypt');
   const ivs = new Set();
