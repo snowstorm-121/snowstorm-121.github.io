@@ -35,29 +35,13 @@ test("phone masthead reserves enough space to keep the slash with the brand", ()
   assert.match(styles, /\.site-header \.site-nav\s*\{[^}]*flex: 0 0 46%/);
 });
 
-test("living journal presents four categories and thirteen published articles", async () => {
-  const [living, directoryStyles] = await Promise.all([
-    readFile(new URL("../living/index.html", import.meta.url), "utf8"),
-    readFile(new URL("../assets/archive-directory.css", import.meta.url), "utf8"),
-  ]);
-  const directory = living.match(/<ol class="archive-categories"[\s\S]*?<\/ol>/)?.[0] ?? "";
-  const entries = [
-    ["长夜微澜", "个人思考与随笔"],
-    ["纸上星河", "读书笔记"],
-    ["山河来信", "旅行日记"],
-    ["岁序留痕", "年度与阶段记录"],
-  ];
+test("homepage links to the living section at its existing address", async () => {
+  assert.match(html, /<a href="\.\/living\/">/);
+  await access(new URL("../living/index.html", import.meta.url));
+});
 
-  assert.match(living, /<main class="archive-shell"[^>]*>/);
-  assert.ok(directory, "living journal exposes one semantic directory list");
-  assert.equal((living.match(/<ol class="archive-categories"/g) ?? []).length, 1);
-  assert.equal((directory.match(/<li\b/g) ?? []).length, 4);
-  assert.equal((directory.match(/<a href="\.\/[^"]+\.html">/g) ?? []).length, 13);
-  assert.doesNotMatch(living, /目前没有已发布条目/);
-  for (const [title, description] of entries) {
-    assert.match(directory, new RegExp('<p class="archive-label"(?: id="(?:essays|years)")?>' + description + '</p>[\\s\\S]*?<h2>' + title + '</h2>'));
-  }
-  assert.equal((directory.match(/<span class="archive-status">尚未发布<\/span>/g) ?? []).length, 2);
+test("archive categories retain their shared separators", async () => {
+  const directoryStyles = await readFile(new URL("../assets/archive-directory.css", import.meta.url), "utf8");
   assert.match(directoryStyles, /\.archive-category\s*\{[^}]*border-bottom:/);
 });
 

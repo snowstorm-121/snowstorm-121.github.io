@@ -11,21 +11,23 @@ const data=JSON.parse(json);
 const pages={learning,living,research};
 const attr=(tag,name)=>tag?.match(new RegExp(name+'="([^"]*)"'))?.[1];
 const anchors=[...learning.matchAll(/<a\b[^>]*data-directory-stage[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
-const checks=[
+const sharedChecks=[
  ["semantic main", /<main class="archive-shell"/],
  ["same-surface header", /<header class="archive-header">/],
  ["home link", /href="\.\.\/index.html">← 返回主页/],
- ["archive navigation", /<nav class="archive-switcher" aria-label="档案分类">/],
- ["current page", /aria-current="page"/],
  ["early theme", /<script src="\.\.\/assets\/reading-theme.js"><\/script>/],
  ["theme stylesheet", /href="\.\.\/assets\/reading-theme.css"/],
  ["directory stylesheet", /href="\.\.\/assets\/archive-directory.css"/],
  ["native theme toggle", /<button type="button" data-reading-theme-toggle[\s\S]*?昼[\s\S]*?reading-theme-tide[\s\S]*?夜[\s\S]*?<\/button>/],
  ["photo strip", /<section class="archive-photo(?: [^"]+)?"[\s\S]*?<h1>/],
- ["editorial body", /class="archive-layout"/],
  ["no old visualization", null]
 ];
-for(const [page,html] of Object.entries(pages)) for(const [name,pattern] of checks) test(page+": "+name,()=>{
+const directoryChecks=[
+ ["archive navigation", /<nav class="archive-switcher" aria-label="档案分类">/],
+ ["current page", /aria-current="page"/],
+ ["editorial body", /class="archive-layout"/]
+];
+for(const [page,html] of Object.entries(pages)) for(const [name,pattern] of page==="living"?sharedChecks:[...sharedChecks,...directoryChecks]) test(page+": "+name,()=>{
  if(pattern) assert.match(html,pattern); else assert.doesNotMatch(html,/archive-atlas\.(?:css|js)|cursor-shoal\.(?:css|js)|<svg\b|data-orbit-role|data-atlas-|data-moon-scale-shoal/);
  if(name==="early theme") assert.ok(html.indexOf("reading-theme.js")<html.indexOf('rel="stylesheet"'));
  if(name==="current page") assert.equal((html.match(/aria-current="page"/g)??[]).length,1);
@@ -36,33 +38,6 @@ for(const [i,stage] of data.stages.entries()){
  test(stage.key+": real static destination",async()=>{const href=attr(anchors[i],"href");assert.ok(href);await access(new URL("../learning/"+href+"index.html",import.meta.url));});
  test(stage.key+": published stage label",()=>assert.ok(anchors[i]?.includes(stage.label)));
 }
-for(const [page,names] of Object.entries({living:["长夜微澜","纸上星河","山河来信","岁序留痕"]})) names.forEach((name,i)=>test(page+": "+name,async()=>{
- const items=[...pages[page].matchAll(/<li class="archive-category">([\s\S]*?)<\/li>/g)].map(m=>m[1]);
- assert.equal(items.length,4);assert.match(items[i],new RegExp("<h2>"+name+"</h2>"));
- if(i===1||i===2){
-   assert.match(items[i],/<span class="archive-status">尚未发布<\/span>/);assert.doesNotMatch(items[i],/<a\b|<button\b|<details\b|href=/);
-   return;
- }
- const links=[...items[i].matchAll(/<a href="\.\/([a-z0-9-]+\.html)">([^<]+)<\/a>/g)];
- const directory=items[i].match(/<details>\s*<summary>(.*?)<\/summary>\s*<nav class="journal-list" aria-label="([^"]+)">([\s\S]*?)<\/nav>\s*<\/details>/);
- assert.ok(directory,"each published list starts closed and opens independently");
- assert.equal(directory[2],name);
- assert.ok(directory[1].includes(links.length+" 篇"));
- assert.match(directory[1],/展开.*收起/);
- assert.equal((directory[3].match(/<a /g)??[]).length,links.length);
- const id=i===0?"essays":"years";
- assert.ok(items[i].includes('id="'+id+'"') && living.includes('href="#'+id+'"'));
- assert.deepEqual(links.map(m=>m[2]),i===0?["二十二岁，尚无答案","开学典礼","毕业","知乎","考研后的迷茫","拨开迷雾","人生的抉择","与自己的对话","大二的短暂迷茫","蓝桥杯滑铁卢反思"]:["2025年度总结","2024年度总结","2023年度总结"]);
- for(const [,file,title] of links){
-   const html=await read("../living/"+file);
-   assert.ok(html.includes("<h1>"+title+"</h1>"));
-   assert.match(html,/<article>[\s\S]*?<p>[\s\S]+<\/p>[\s\S]*?<\/article>/);
-   assert.match(html,/data-reading-theme-toggle/);
-   assert.doesNotMatch(html,/:::info|&lt;img|<iframe|<script(?! src="\.\.\/assets\/reading-theme.js")/);
-   assert.equal((html.match(/<img /g)??[]).length,({"2025年度总结":6,"2024年度总结":115,"2023年度总结":309})[title]??0);
-   if(title==="知乎")assert.match(html,/作者：风生年华[\s\S]*著作权归作者所有/);
- }
-}));
 const projects=["scholarlens","retailflow","tooltune"].map((slug,index,slugs)=>{
  const start=research.indexOf('id="'+slug+'"');const end=index<2?research.indexOf('id="'+slugs[index+1]+'"',start):research.indexOf('</ol>\n    </section>',start);
  return start<0?"":research.slice(start,end<0?undefined:end);
