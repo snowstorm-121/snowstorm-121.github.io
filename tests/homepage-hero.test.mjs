@@ -1285,16 +1285,16 @@ test("idle only slows and weakens an existing ambient animation", () => {
   assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*transform:\s*none !important/);
 });
 
-test("identity presents the portrait, interests and bilingual education history", () => {
+test("identity presents an English profile and the original Chinese motto", () => {
   const identity = html.match(/<section[^>]+id="identity"[\s\S]*?<\/section>/)?.[0] ?? "";
-  assert.match(identity, /<figure class="profile-panel">\s*<img [^>]*profile-coast-backview\.png" alt="SNOWSTORM 在海岸的背影">\s*<figcaption>SNOWSTORM<\/figcaption>\s*<\/figure>/);
-  assert.match(identity, /<div class="profile-copy">\s*<p class="eyebrow">02 \/ ABOUT ME<\/p>\s*<h2 id="identity-title">靡不有初，鲜克有终<\/h2>/);
-  assert.match(identity, /<dl class="identity-notes">\s*<dt>学习与研究<\/dt>\s*<dd>[^<]*大语言模型[^<]*智能体[^<]*强化学习[^<]*<\/dd>\s*<dt>生活<\/dt>\s*<dd>[^<]*羽毛球[^<]*旅行[^<]*<\/dd>\s*<\/dl>/);
-  assert.match(identity, /<h3 class="education-heading">教育经历<\/h3>\s*<div class="education-list">/);
+  assert.match(identity, /<section[^>]+lang="en"/);
+  assert.match(identity, /<figure class="profile-panel">[\s\S]*profile-coast-backview\.png" alt="[^"]+">\s*<figcaption>SNOWSTORM<\/figcaption>/);
+  assert.match(identity, /<h2 id="identity-title" lang="zh-CN">靡不有初，鲜克有终<\/h2>/);
+  assert.match(identity, /<dt>Research<\/dt>\s*<dd>[^<]*language models[^<]*agents[^<]*reinforcement learning/i);
+  assert.match(identity, /<dt>Life<\/dt>\s*<dd>[^<]*badminton[^<]*travel/i);
+  assert.match(identity, /<h3 class="education-heading">Education<\/h3>/);
   const entries = [...identity.matchAll(/<article class="education-entry">([\s\S]*?)<\/article>/g)];
   assert.equal(entries.length, 2);
-  assert.match(entries[0][1], /class="education-period">2022—2026<\/span>\s*<strong>中国石油大学（北京）<\/strong>\s*<span>人工智能学院<\/span>/);
-  assert.match(entries[1][1], /class="education-period">2026—至今<\/span>\s*<strong>华中科技大学<\/strong>\s*<span>人工智能与自动化学院<\/span>/);
-  assert.match(entries[0][1], /class="sr-only" lang="en">School of Artificial Intelligence, China University of Petroleum \(Beijing\)</);
-  assert.match(entries[1][1], /class="sr-only" lang="en">School of Artificial Intelligence and Automation, Huazhong University of Science and Technology</);
+  assert.match(entries[0][1], /2022—2026[\s\S]*<strong>China University of Petroleum \(Beijing\)<\/strong>\s*<span>School of Artificial Intelligence<\/span>/);
+  assert.match(entries[1][1], /2026—Present[\s\S]*<strong>Huazhong University of Science and Technology<\/strong>\s*<span>School of Artificial Intelligence and Automation<\/span>/);
 });

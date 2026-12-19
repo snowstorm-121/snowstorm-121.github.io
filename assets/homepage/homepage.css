@@ -283,13 +283,13 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card)::after { opac
 .profile-copy .eyebrow::before { display: inline-block; width: 38px; vertical-align: middle; margin-right: 14px; }
 .profile-copy { text-shadow: 0 2px 12px #061321; }
 #identity-title { line-height: 1.4; letter-spacing: .055em; font-weight: 500; text-wrap: balance; }
-.identity-notes { display: grid; grid-template-columns: max-content 1fr; gap: 16px 28px; margin: 32px 0 38px; line-height: 1.9; }
+.identity-notes { display: grid; grid-template-columns: max-content 1fr; gap: 16px 28px; margin: 28px 0 32px; line-height: 1.7; }
 .identity-notes dt, .education-heading { color: var(--accent); font-family: inherit; font-size: 14px; font-weight: 600; line-height: 2.1; letter-spacing: .09em; }
 .identity-notes dd { margin: 0; color: var(--muted); text-wrap: pretty; }
 .education-heading { margin: 0 0 10px; }
 .education-entry { border-top: 1px solid var(--line); display: grid; grid-template-columns: 104px 1fr; gap: 5px 14px; padding: 15px 0; align-items: baseline; }
-.education-entry strong { font-weight: 500; }
-.education-entry span:not(.education-period, .sr-only) { grid-column: 2; font-size: 14px; color: var(--muted); }
+.education-entry strong { font-weight: 500; text-wrap: balance; }
+.education-entry span:last-child { grid-column: 2; font-size: 14px; color: var(--muted); }
 .education-period { color: var(--accent); font: 15px Georgia, serif; font-variant-numeric: tabular-nums; }
 
 .section-note { max-width: 690px; margin: 26px 0 0; color: var(--muted); line-height: 1.8; }
@@ -462,6 +462,12 @@ a:active, button:active { transform: translateY(1px); }
   .origin-scroll-cue i { height: 12px; }
 }
 
+@media (min-width: 721px) and (max-width: 980px) {
+  .identity-notes, .education-entry { display: block; }
+  .identity-notes dd { margin-bottom: 12px; }
+  .education-entry > * { display: block; margin-block: 4px; }
+}
+
 @media (min-width: 721px) {
   #identity-title { font-size: clamp(30px, 3.3vw, 48px); white-space: nowrap; }
 }
@@ -495,7 +501,7 @@ a:active, button:active { transform: translateY(1px); }
   .identity-notes { display: block; margin: 24px 0; }
   .identity-notes dd { margin: 3px 0 16px; }
   .education-entry { grid-template-columns: 1fr; }
-  .education-entry span:not(.education-period, .sr-only) { grid-column: 1; }
+  .education-entry span:last-child { grid-column: 1; }
   .identity { background: rgba(4, 17, 31, .54); }
   .hero-search { grid-template-columns: 1fr auto; }
   .hero-search-label { display: none; }
