@@ -203,7 +203,7 @@ function setupSectionObserver() {
     const activeEntry = entries.filter((entry) => entry.isIntersecting)
       .sort((left, right) => right.intersectionRatio - left.intersectionRatio)[0];
     if (activeEntry) setActiveSection(activeEntry.target.id);
-  }, { rootMargin: "-35% 0px -45%", threshold: [0.1, 0.5, 0.9] });
+  }, { rootMargin: "-49% 0px -49%", threshold: 0 });
   storySections.forEach((section) => observer.observe(section));
 }
 
