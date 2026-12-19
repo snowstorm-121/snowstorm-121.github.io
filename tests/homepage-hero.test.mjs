@@ -1341,7 +1341,7 @@ test("a tall archive activates on crossing the reading line even below ten perce
 });
 
 test("hero picks link to the LoRA note and ToolTune experiment", async () => {
-  const picks = html.match(/<nav class="origin-picks" lang="en" aria-label="Selected work">([\s\S]*?)<\/nav>/)?.[1] ?? "";
+  const picks = html.match(/<nav class="origin-picks pointer-glass" lang="en" aria-label="Selected work">([\s\S]*?)<\/nav>/)?.[1] ?? "";
   assert.match(picks, /<p class="eyebrow">On my desk<\/p>/);
   const links = [...picks.matchAll(/<a href="([^"]+)">\s*<small>([^<]+)<\/small>\s*<span>([^<]+)<\/span>\s*<\/a>/g)];
   assert.deepEqual(links.map(match => match.slice(1)), [
