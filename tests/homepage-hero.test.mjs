@@ -36,7 +36,7 @@ test("phone masthead reserves enough space to keep the slash with the brand", ()
 });
 
 test("homepage links to the living section at its existing address", async () => {
-  assert.match(html, /<a href="\.\/living\/">/);
+  assert.match(html, /<a href="\.\/living\/" aria-label="进入此卷 · 人间照影">/);
   await access(new URL("../living/index.html", import.meta.url));
 });
 
@@ -788,6 +788,29 @@ test("archive has one expandable preview at a time and keeps direct destinations
   assert.match(styles, /\.archive-card\.is-expanded\s*\{/);
 });
 
+test("archives pair one bilingual heading with a preview and a named destination", () => {
+  const section = html.match(/<section [^>]*id="archive"[\s\S]*?<\/section>/)[0];
+  assert.match(section, /<p class="eyebrow" lang="en">03 \/ ARCHIVES<\/p>\s*<h2 id="archive-title">山海辽阔，求索未止<\/h2>/);
+  assert.doesNotMatch(section, /section-note|archive-label/);
+  const cards = [...section.matchAll(/<article class="archive-card" id="([^"]+)" data-preview>([\s\S]*?)<\/article>/g)];
+  const entries = [
+    ["learning", "01 / LEARNING", "星野问津", /PyTorch.*post-training/],
+    ["living", "02 / JOURNAL", "人间照影", /^This journal is password-protected\.$/],
+    ["research", "03 / RESEARCH", "烛微观澜", /ScholarLens.*RetailFlow.*ToolTune/],
+  ];
+  assert.equal(cards.length, entries.length);
+  entries.forEach(([id, index, title, preview], i) => {
+    const [, cardId, card] = cards[i];
+    assert.equal(cardId, id);
+    assert.equal((card.match(/class="card-index"/g) ?? []).length, 1);
+    assert.match(card, new RegExp(`</figure>\\s*<p class="card-index" lang="en">${index}</p>\\s*<h3>${title}</h3>`));
+    assert.match(card.match(/<p lang="en">([^<]+)<\/p>/)[1], preview);
+    const actions = card.match(/<div class="archive-actions">([\s\S]*?)<\/div>/)[1];
+    assert.ok(actions.includes(`aria-controls="${id}-preview" aria-expanded="false">展开预览</button>`));
+    assert.ok(actions.includes(`<a href="./${id}/" aria-label="进入此卷 · ${title}">进入此卷 <span aria-hidden="true">↗</span></a>`));
+  });
+});
+
 test("every archive card keeps its summary and preview in one fixed copy stage", () => {
   const cards = [...html.matchAll(/<article class="archive-card"[\s\S]*?<\/article>/g)].map(([card]) => card);
 
@@ -795,8 +818,8 @@ test("every archive card keeps its summary and preview in one fixed copy stage",
   for (const card of cards) {
     const stages = card.match(/<div class="archive-copy-stage">[\s\S]*?<\/div>\s*<\/div>/g) ?? [];
     assert.equal(stages.length, 1, "each archive card has exactly one copy stage");
-    assert.match(stages[0], /<p class="archive-summary">[^<]+<\/p>/);
-    assert.match(stages[0], /<div class="archive-preview" id="[^"]+-preview">[\s\S]*?<p>[^<]+<\/p>/);
+    assert.match(stages[0], /<p class="archive-summary" lang="en">[^<]+<\/p>/);
+    assert.match(stages[0], /<div class="archive-preview" id="[^"]+-preview">[\s\S]*?<p lang="en">[^<]+<\/p>/);
   }
 });
 
