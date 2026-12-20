@@ -202,7 +202,7 @@ h2 { font-size: 34px; }
 }
 #stage-diagram {
   position: absolute;
-  top: 44%;
+  top: 42%;
   left: 50%;
   width: min(272px, 46%);
   transform: translateX(-50%) scale(calc(.88 + .12 * var(--intensity, 0)));
@@ -650,7 +650,7 @@ a:active, button:active { transform: translateY(1px); }
   .story-section, .biography { scroll-margin-top: 114px; }
   .origin-content { grid-template-areas: "content" "entries" "experiment" "story" "cue"; grid-template-columns: minmax(0,1fr); row-gap: 24px; }
   .descent > svg { height: 148px; }
-  #stage-diagram { top: 40%; width: min(254px, 48%); }
+  #stage-diagram { top: 40%; width: min(254px, 60.5%); }
   #swarm { opacity: .6; }
   #descent-star { width: 16px; height: 16px; }
   .descent-buttons button { padding-inline: 15px; }
