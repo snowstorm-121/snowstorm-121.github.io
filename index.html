@@ -15,11 +15,11 @@
   <div class="page-backdrop" aria-hidden="true"></div>
 
   <header class="site-header">
-    <a class="brand" href="#origin" data-section-link>SNOWSTORM / PERSONAL ARCHIVE</a>
+    <a class="brand" href="#origin" data-section-link>Snowstorm</a>
     <nav class="site-nav" aria-label="主页分区">
-      <a href="#identity" data-section-link>身份</a>
-      <a href="#archive" data-section-link>归档</a>
-      <a href="#connection" data-section-link>联系</a>
+      <a href="#identity" data-section-link>About</a>
+      <a href="#archive" data-section-link>Archives</a>
+      <a href="#connection" data-section-link>Contact</a>
       <button type="button" data-reading-theme-toggle aria-pressed="false" aria-label="阅读模式：日间，切换为夜间">
         <span class="reading-theme-label">阅读模式</span>
         <span aria-hidden="true">昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span aria-hidden="true">夜</span>
@@ -37,10 +37,32 @@
   <main>
     <section class="story-section origin" id="origin" aria-labelledby="origin-title">
       <div class="section-inner origin-content">
-        <div class="origin-declaration">
+        <div class="origin-declaration" lang="en">
           <p class="eyebrow">PERSONAL ARCHIVE / 121</p>
-          <h1 id="origin-title" aria-label="STILL, I GO ON"><span class="origin-title-line">STILL,</span><span class="origin-title-line">I GO ON</span></h1>
-          <p class="origin-supporting-copy">把每一段迟疑与抵达，收进<span class="origin-closing-phrase">这一页安静的记录。</span></p>
+          <h1 id="origin-title" aria-label="Still, I go on."><span class="origin-title-line">Still,</span> <span class="origin-title-line">I go on.</span></h1>
+          <p class="origin-supporting-copy">I study how language models learn from feedback and <span class="origin-closing-phrase">when they choose to use tools.</span></p>
+        </div>
+        <div class="dispatches" lang="en">
+          <a href="./research/scholarlens/">
+            <small>A / Retrieval</small>
+            <strong>ScholarLens</strong>
+            <span>Can I trace an answer to <em>the exact passage</em> in a paper?</span>
+          </a>
+          <a href="./research/retailflow/">
+            <small>B / Agents</small>
+            <strong>RetailFlow</strong>
+            <span>When should a retail agent <em>ask for confirmation</em>?</span>
+          </a>
+          <a href="./research/tooltune/">
+            <small>C / Fine-tuning</small>
+            <strong>ToolTune</strong>
+            <span>Which <em>tool decisions</em> change after fine-tuning?</span>
+          </a>
+          <a href="./learning/datawhale/hugging-infra/task-02/">
+            <small>D / Training</small>
+            <strong>LoRA notes</strong>
+            <span>Why does LoRA update <em>matrix B before A</em>?</span>
+          </a>
         </div>
         <div class="origin-story">
           <div id="origin-search-slot">
@@ -87,121 +109,130 @@
       </div>
     </section>
 
-    <section class="story-section identity" id="identity" lang="en" aria-labelledby="identity-title">
-      <div class="section-inner identity-grid">
+    <div class="biography">
+      <aside class="bio-side" lang="en">
         <figure class="profile-panel">
           <img class="profile-image" src="./assets/homepage/profile-coast-backview.png" alt="SNOWSTORM facing the sea">
           <figcaption>SNOWSTORM</figcaption>
         </figure>
-        <div class="profile-copy">
-          <p class="eyebrow">02 / ABOUT ME</p>
-          <h2 id="identity-title" lang="zh-CN">靡不有初，鲜克有终</h2>
-          <dl class="identity-notes">
-            <dt>Research</dt>
-            <dd>I’m drawn to how language models and AI agents learn from experience through reinforcement learning.</dd>
-            <dt>Life</dt>
-            <dd>I love fast badminton rallies and slow travel.</dd>
-          </dl>
-          <h3 class="education-heading">Education</h3>
-          <div class="education-list">
-            <article class="education-entry">
-              <span class="education-period">2022—2026</span>
-              <strong>China University of Petroleum (Beijing)</strong>
-              <span>School of Artificial Intelligence</span>
+        <p class="bio-role">AI student &amp; developer</p>
+        <p>I study AI at Huazhong University of Science and Technology and build tools for reading papers.</p>
+        <p lang="zh-CN">靡不有初，鲜克有终</p>
+        <a href="https://github.com/snowstorm-121">GitHub ↗</a>
+      </aside>
+
+      <section class="story-section identity" id="identity" lang="en" aria-labelledby="identity-title">
+        <div class="section-inner identity-grid">
+          <div class="profile-copy">
+            <p class="eyebrow">01 / PROFILE</p>
+            <h2 id="identity-title">About me</h2>
+            <dl class="identity-notes">
+              <dt>Research</dt>
+              <dd>I’m drawn to how language models and AI agents learn from experience through reinforcement learning.</dd>
+              <dt>Life</dt>
+              <dd>I love fast badminton rallies and slow travel.</dd>
+            </dl>
+            <h3 class="education-heading">Education</h3>
+            <div class="education-list">
+              <article class="education-entry">
+                <span class="education-period">2022—2026</span>
+                <strong>China University of Petroleum (Beijing)</strong>
+                <span>School of Artificial Intelligence</span>
+              </article>
+              <article class="education-entry">
+                <span class="education-period">2026—Present</span>
+                <strong>Huazhong University of Science and Technology</strong>
+                <span>School of Artificial Intelligence and Automation</span>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="story-section archive" id="archive" aria-labelledby="archive-title">
+        <div class="section-inner">
+          <p class="eyebrow" lang="en">02 / ARCHIVES</p>
+          <h2 id="archive-title" lang="en">Archives</h2>
+          <div class="archive-grid">
+            <article class="archive-card" id="learning" data-preview>
+              <figure class="archive-media">
+                <img src="./assets/homepage/archive-learning.jpg" alt="灯下摆放着研究笔记、实验设备和电脑的工作台">
+              </figure>
+              <p class="card-index" lang="en">01 / LEARNING</p>
+              <h3>星野问津</h3>
+              <div class="archive-copy-stage">
+                <p class="archive-summary" lang="en">Study notes and coding exercises.</p>
+                <div class="archive-preview" id="learning-preview">
+                  <p lang="en">Seven stages of PyTorch and notes on post-training.</p>
+                </div>
+              </div>
+              <div class="archive-actions">
+                <button class="archive-preview-toggle" type="button" aria-controls="learning-preview" aria-expanded="false">展开预览</button>
+                <a href="./learning/" aria-label="进入此卷 · 星野问津">进入此卷 <span aria-hidden="true">↗</span></a>
+              </div>
             </article>
-            <article class="education-entry">
-              <span class="education-period">2026—Present</span>
-              <strong>Huazhong University of Science and Technology</strong>
-              <span>School of Artificial Intelligence and Automation</span>
+            <article class="archive-card" id="living" data-preview>
+              <figure class="archive-media">
+                <img src="./assets/homepage/archive-living.jpg" alt="黄昏海岸列车窗边的手账、书与相机">
+              </figure>
+              <p class="card-index" lang="en">02 / JOURNAL</p>
+              <h3>人间照影</h3>
+              <div class="archive-copy-stage">
+                <p class="archive-summary" lang="en">Private essays and reflections.</p>
+                <div class="archive-preview" id="living-preview">
+                  <p lang="en">This journal is password-protected.</p>
+                </div>
+              </div>
+              <div class="archive-actions">
+                <button class="archive-preview-toggle" type="button" aria-controls="living-preview" aria-expanded="false">展开预览</button>
+                <a href="./living/" aria-label="进入此卷 · 人间照影">进入此卷 <span aria-hidden="true">↗</span></a>
+              </div>
+            </article>
+            <article class="archive-card" id="research" data-preview>
+              <figure class="archive-media">
+                <img src="./assets/homepage/archive-research.jpg" alt="黎明前在海岸进行实地观测与数据采集">
+              </figure>
+              <p class="card-index" lang="en">03 / RESEARCH</p>
+              <h3>烛微观澜</h3>
+              <div class="archive-copy-stage">
+                <p class="archive-summary" lang="en">Experimental AI projects.</p>
+                <div class="archive-preview" id="research-preview">
+                  <p lang="en">ScholarLens, RetailFlow and ToolTune.</p>
+                </div>
+              </div>
+              <div class="archive-actions">
+                <button class="archive-preview-toggle" type="button" aria-controls="research-preview" aria-expanded="false">展开预览</button>
+                <a href="./research/" aria-label="进入此卷 · 烛微观澜">进入此卷 <span aria-hidden="true">↗</span></a>
+              </div>
             </article>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <section class="story-section archive" id="archive" aria-labelledby="archive-title">
-      <div class="section-inner">
-        <p class="eyebrow" lang="en">03 / ARCHIVES</p>
-        <h2 id="archive-title">山海辽阔，求索未止</h2>
-        <div class="archive-grid">
-          <article class="archive-card" id="learning" data-preview>
-            <figure class="archive-media">
-              <img src="./assets/homepage/archive-learning.jpg" alt="灯下摆放着研究笔记、实验设备和电脑的工作台">
-            </figure>
-            <p class="card-index" lang="en">01 / LEARNING</p>
-            <h3>星野问津</h3>
-            <div class="archive-copy-stage">
-              <p class="archive-summary" lang="en">Study notes and coding exercises.</p>
-              <div class="archive-preview" id="learning-preview">
-                <p lang="en">Seven stages of PyTorch and notes on post-training.</p>
-              </div>
-            </div>
-            <div class="archive-actions">
-              <button class="archive-preview-toggle" type="button" aria-controls="learning-preview" aria-expanded="false">展开预览</button>
-              <a href="./learning/" aria-label="进入此卷 · 星野问津">进入此卷 <span aria-hidden="true">↗</span></a>
-            </div>
-          </article>
-          <article class="archive-card" id="living" data-preview>
-            <figure class="archive-media">
-              <img src="./assets/homepage/archive-living.jpg" alt="黄昏海岸列车窗边的手账、书与相机">
-            </figure>
-            <p class="card-index" lang="en">02 / JOURNAL</p>
-            <h3>人间照影</h3>
-            <div class="archive-copy-stage">
-              <p class="archive-summary" lang="en">Private essays and reflections.</p>
-              <div class="archive-preview" id="living-preview">
-                <p lang="en">This journal is password-protected.</p>
-              </div>
-            </div>
-            <div class="archive-actions">
-              <button class="archive-preview-toggle" type="button" aria-controls="living-preview" aria-expanded="false">展开预览</button>
-              <a href="./living/" aria-label="进入此卷 · 人间照影">进入此卷 <span aria-hidden="true">↗</span></a>
-            </div>
-          </article>
-          <article class="archive-card" id="research" data-preview>
-            <figure class="archive-media">
-              <img src="./assets/homepage/archive-research.jpg" alt="黎明前在海岸进行实地观测与数据采集">
-            </figure>
-            <p class="card-index" lang="en">03 / RESEARCH</p>
-            <h3>烛微观澜</h3>
-            <div class="archive-copy-stage">
-              <p class="archive-summary" lang="en">Experimental AI projects.</p>
-              <div class="archive-preview" id="research-preview">
-                <p lang="en">ScholarLens, RetailFlow and ToolTune.</p>
-              </div>
-            </div>
-            <div class="archive-actions">
-              <button class="archive-preview-toggle" type="button" aria-controls="research-preview" aria-expanded="false">展开预览</button>
-              <a href="./research/" aria-label="进入此卷 · 烛微观澜">进入此卷 <span aria-hidden="true">↗</span></a>
-            </div>
-          </article>
+      <section class="story-section connection" id="connection" aria-labelledby="connection-title">
+        <div class="section-inner connection-content">
+          <p class="eyebrow" lang="en">03 / CONTACT</p>
+          <h2 id="connection-title" lang="en">Contact</h2>
+          <nav class="social-links" aria-label="联系方式">
+            <a href="https://github.com/snowstorm-121" target="_blank" rel="noreferrer" aria-label="GitHub"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.52 1.02 1.52 1.02.89 1.52 2.33 1.08 2.9.83.09-.64.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.02-2.68-.1-.25-.44-1.27.1-2.65 0 0 .84-.27 2.75 1.02A9.5 9.5 0 0 1 12 6.46c.85 0 1.7.11 2.5.34 1.91-1.29 2.75-1.02 2.75-1.02.54 1.38.2 2.4.1 2.65.63.7 1.02 1.59 1.02 2.68 0 3.84-2.35 4.68-4.58 4.93.36.31.68.91.68 1.84v2.73c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg></a>
+            <a href="mailto:2971234387@qq.com" aria-label="发送邮件"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3V5Zm2 2v.51l7 4.67 7-4.67V7l-7 4.67L5 7Z"/></svg></a>
+            <button id="wechat-trigger" type="button" aria-label="查看微信号" aria-controls="wechat-popover" aria-expanded="false"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12.05 4C7.63 4 4 6.96 4 10.59c0 2.04 1.14 3.88 3.05 5.11L6.3 18.3l2.84-1.5c.9.25 1.88.38 2.91.38 4.45 0 8.05-2.96 8.05-6.59C20.1 6.96 16.5 4 12.05 4Zm-2.7 6.84a1.03 1.03 0 1 1 0-2.06 1.03 1.03 0 0 1 0 2.06Zm5.4 0a1.03 1.03 0 1 1 0-2.06 1.03 1.03 0 0 1 0 2.06ZM20.1 11.2c-.3 3.17-3.69 5.63-7.86 5.63-.48 0-.95-.03-1.4-.1.87 1.9 3.06 3.27 5.67 3.27.69 0 1.35-.1 1.95-.28l2.18 1.15-.59-1.96c1.31-.91 2.12-2.22 2.12-3.67 0-1.51-.88-2.88-2.28-3.8Z"/></svg></button>
+            <a href="https://wpa.qq.com/msgrd?v=3&uin=2971234387&site=qq&menu=yes" target="_blank" rel="noreferrer" aria-label="QQ 2971234387"><svg class="social-icon" data-icon="qq-penguin" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path data-part="head-body" d="M12 2.5a4.2 4.2 0 0 0-4.2 4.2v1.1c-1.15 1.35-1.8 3.15-1.8 5.1 0 4.2 2.65 7.6 6 7.6s6-3.4 6-7.6c0-1.95-.65-3.75-1.8-5.1V6.7A4.2 4.2 0 0 0 12 2.5Z"/><path data-part="left-wing" d="M7.2 10.2C4.65 10.6 3.4 12.7 3.5 15.7c1.55-.35 2.85-1.35 3.8-3.05Z"/><path data-part="right-wing" d="M16.8 10.2c2.55.4 3.8 2.5 3.7 5.5-1.55-.35-2.85-1.35-3.8-3.05Z"/><path data-part="feet" d="M8.2 20.1c-.95.35-1.6.95-1.8 1.4h4.1c-.25-.7-1.15-1.3-2.3-1.4Zm7.6 0c-.95.1-2.05.7-2.3 1.4h4.1c-.2-.45-.85-1.05-1.8-1.4Z"/></svg></a>
+            <a href="https://www.youtube.com/@yongyiyan" target="_blank" rel="noreferrer" aria-label="YouTube"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.58 7.19a2.99 2.99 0 0 0-2.1-2.12C17.63 4.57 12 4.57 12 4.57s-5.63 0-7.48.5a3 3 0 0 0-2.1 2.12C1.92 9.06 1.92 12 1.92 12s0 2.94.5 4.81a3 3 0 0 0 2.1 2.12c1.85.5 7.48.5 7.48.5s5.63 0 7.48-.5a2.99 2.99 0 0 0 2.1-2.12c.5-1.87.5-4.81.5-4.81s0-2.94-.5-4.81ZM10.16 15.04V8.96L15.5 12l-5.34 3.04Z"/></svg></a>
+            <a href="https://x.com/yongyi_121" target="_blank" rel="noreferrer" aria-label="X"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4.8 3h3.83l3.72 5.1L16.7 3h2.5l-5.7 6.55L20 21h-3.83l-4.13-5.67L7.1 21H4.6l6.31-7.25L4.8 3Zm2.73 1.75 8.79 14.5h1.95L9.48 4.75H7.53Z"/></svg></a>
+          </nav>
+          <aside class="visitor-counter" aria-labelledby="visitor-counter-title" aria-busy="true">
+            <h3 id="visitor-counter-title" class="visitor-counter-label">VISITOR LOG</h3>
+            <dl class="visitor-counter-stats">
+              <div><dt>总访客</dt><dd><output id="visitor-total">—</output></dd></div>
+              <div><dt>今日</dt><dd><output id="visitor-today">—</output></dd></div>
+            </dl>
+            <p id="visitor-counter-status" class="sr-only" role="status" aria-live="polite">正在同步匿名访客统计</p>
+            <p class="visitor-counter-privacy">仅作匿名统计，不记录 IP</p>
+          </aside>
         </div>
-      </div>
-    </section>
-
-    <section class="story-section connection" id="connection" aria-labelledby="connection-title">
-      <div class="section-inner connection-content">
-        <p class="eyebrow">KEEP THE DIRECTION · KEEP THE LIGHT</p>
-        <h2 id="connection-title">在路上相见</h2>
-        <nav class="social-links" aria-label="联系方式">
-          <a href="https://github.com/snowstorm-121" target="_blank" rel="noreferrer" aria-label="GitHub"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.18-3.37-1.18-.46-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.61.07-.61 1 .07 1.52 1.02 1.52 1.02.89 1.52 2.33 1.08 2.9.83.09-.64.35-1.08.63-1.33-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.02-2.68-.1-.25-.44-1.27.1-2.65 0 0 .84-.27 2.75 1.02A9.5 9.5 0 0 1 12 6.46c.85 0 1.7.11 2.5.34 1.91-1.29 2.75-1.02 2.75-1.02.54 1.38.2 2.4.1 2.65.63.7 1.02 1.59 1.02 2.68 0 3.84-2.35 4.68-4.58 4.93.36.31.68.91.68 1.84v2.73c0 .27.18.58.69.48A10 10 0 0 0 12 2Z"/></svg></a>
-          <a href="mailto:2971234387@qq.com" aria-label="发送邮件"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18v14H3V5Zm2 2v.51l7 4.67 7-4.67V7l-7 4.67L5 7Z"/></svg></a>
-          <button id="wechat-trigger" type="button" aria-label="查看微信号" aria-controls="wechat-popover" aria-expanded="false"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M12.05 4C7.63 4 4 6.96 4 10.59c0 2.04 1.14 3.88 3.05 5.11L6.3 18.3l2.84-1.5c.9.25 1.88.38 2.91.38 4.45 0 8.05-2.96 8.05-6.59C20.1 6.96 16.5 4 12.05 4Zm-2.7 6.84a1.03 1.03 0 1 1 0-2.06 1.03 1.03 0 0 1 0 2.06Zm5.4 0a1.03 1.03 0 1 1 0-2.06 1.03 1.03 0 0 1 0 2.06ZM20.1 11.2c-.3 3.17-3.69 5.63-7.86 5.63-.48 0-.95-.03-1.4-.1.87 1.9 3.06 3.27 5.67 3.27.69 0 1.35-.1 1.95-.28l2.18 1.15-.59-1.96c1.31-.91 2.12-2.22 2.12-3.67 0-1.51-.88-2.88-2.28-3.8Z"/></svg></button>
-          <a href="https://wpa.qq.com/msgrd?v=3&uin=2971234387&site=qq&menu=yes" target="_blank" rel="noreferrer" aria-label="QQ 2971234387"><svg class="social-icon" data-icon="qq-penguin" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path data-part="head-body" d="M12 2.5a4.2 4.2 0 0 0-4.2 4.2v1.1c-1.15 1.35-1.8 3.15-1.8 5.1 0 4.2 2.65 7.6 6 7.6s6-3.4 6-7.6c0-1.95-.65-3.75-1.8-5.1V6.7A4.2 4.2 0 0 0 12 2.5Z"/><path data-part="left-wing" d="M7.2 10.2C4.65 10.6 3.4 12.7 3.5 15.7c1.55-.35 2.85-1.35 3.8-3.05Z"/><path data-part="right-wing" d="M16.8 10.2c2.55.4 3.8 2.5 3.7 5.5-1.55-.35-2.85-1.35-3.8-3.05Z"/><path data-part="feet" d="M8.2 20.1c-.95.35-1.6.95-1.8 1.4h4.1c-.25-.7-1.15-1.3-2.3-1.4Zm7.6 0c-.95.1-2.05.7-2.3 1.4h4.1c-.2-.45-.85-1.05-1.8-1.4Z"/></svg></a>
-          <a href="https://www.youtube.com/@yongyiyan" target="_blank" rel="noreferrer" aria-label="YouTube"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.58 7.19a2.99 2.99 0 0 0-2.1-2.12C17.63 4.57 12 4.57 12 4.57s-5.63 0-7.48.5a3 3 0 0 0-2.1 2.12C1.92 9.06 1.92 12 1.92 12s0 2.94.5 4.81a3 3 0 0 0 2.1 2.12c1.85.5 7.48.5 7.48.5s5.63 0 7.48-.5a2.99 2.99 0 0 0 2.1-2.12c.5-1.87.5-4.81.5-4.81s0-2.94-.5-4.81ZM10.16 15.04V8.96L15.5 12l-5.34 3.04Z"/></svg></a>
-          <a href="https://x.com/yongyi_121" target="_blank" rel="noreferrer" aria-label="X"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4.8 3h3.83l3.72 5.1L16.7 3h2.5l-5.7 6.55L20 21h-3.83l-4.13-5.67L7.1 21H4.6l6.31-7.25L4.8 3Zm2.73 1.75 8.79 14.5h1.95L9.48 4.75H7.53Z"/></svg></a>
-        </nav>
-        <aside class="visitor-counter" aria-labelledby="visitor-counter-title" aria-busy="true">
-          <h3 id="visitor-counter-title" class="visitor-counter-label">VISITOR LOG</h3>
-          <dl class="visitor-counter-stats">
-            <div><dt>总访客</dt><dd><output id="visitor-total">—</output></dd></div>
-            <div><dt>今日</dt><dd><output id="visitor-today">—</output></dd></div>
-          </dl>
-          <p id="visitor-counter-status" class="sr-only" role="status" aria-live="polite">正在同步匿名访客统计</p>
-          <p class="visitor-counter-privacy">仅作匿名统计，不记录 IP</p>
-        </aside>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
   <audio id="profileAudio" preload="metadata"></audio>

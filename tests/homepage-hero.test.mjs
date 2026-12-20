@@ -57,14 +57,38 @@ test("homepage uses a semantic four-act shell and one local runtime", () => {
   assert.doesNotMatch(html, /<script>(?:.|\n)*?<\/script>/);
 });
 
+test("homepage navigation keeps its anchors and leads to the numbered sections", () => {
+  const header = html.match(/<header[\s\S]*?<\/header>/)[0];
+  const links = [...header.matchAll(/href="#(\w+)" data-section-link>([^<]+)/g)];
+  assert.deepEqual(links.map(link => link.slice(1)), [
+    ["origin", "Snowstorm"], ["identity", "About"], ["archive", "Archives"], ["connection", "Contact"],
+  ]);
+  assert.match(header, /data-reading-theme-toggle/);
+  assert.match(html, /03 \/ CONTACT<\/p>\s*<h2 id="connection-title" lang="en">Contact<\/h2>/);
+});
+
+test("four dispatches link research questions to their project and note pages", async () => {
+  const dispatches = html.match(/<div class="dispatches" lang="en">([\s\S]*?)<\/div>/)?.[1] ?? "";
+  const links = [...dispatches.matchAll(/<a href="([^"]+)">\s*<small>([A-D]) \/ [^<]+<\/small>\s*<strong>([^<]+)<\/strong>\s*<span>[^<]*<em>[^<]+<\/em>[^<]*\?<\/span>\s*<\/a>/g)];
+  assert.deepEqual(links.map(link => link.slice(1)), [
+    ["./research/scholarlens/", "A", "ScholarLens"],
+    ["./research/retailflow/", "B", "RetailFlow"],
+    ["./research/tooltune/", "C", "ToolTune"],
+    ["./learning/datawhale/hugging-infra/task-02/", "D", "LoRA notes"],
+  ]);
+  for (const [, href] of links) await access(new URL("../" + href + "index.html", import.meta.url));
+});
+
 test("homepage title uses ordered semantic lines and identity copy adapts its wrapping", () => {
   const originTitle = html.match(/<h1 id="origin-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "";
   const originLines = [...originTitle.matchAll(/<span class="origin-title-line">([^<]+)<\/span>/g)].map(([, text]) => text);
   const desktopIdentity = styles.match(/@media \(min-width: 721px\)\s*\{[\s\S]*?#identity-title\s*\{([^}]*)\}/)?.[1] ?? "";
   const mobileIdentity = styles.match(/@media \(max-width: 720px\)\s*\{[\s\S]*?#identity-title\s*\{([^}]*)\}/)?.[1] ?? "";
 
-  assert.deepEqual(originLines, ["STILL,", "I GO ON"]);
-  assert.match(html, /<h1 id="origin-title"[^>]*aria-label="STILL, I GO ON"/);
+  assert.equal(originTitle.replace(/<[^>]+>/g, ""), "Still, I go on.");
+  assert.match(html, /I study how language models learn from feedback and <span class="origin-closing-phrase">when they choose to use tools\.<\/span>/);
+  assert.deepEqual(originLines, ["Still,", "I go on."]);
+  assert.match(html, /<h1 id="origin-title"[^>]*aria-label="Still, I go on\."/);
   assert.match(styles, /#origin-title\s+\.origin-title-line\s*\{[^}]*display:\s*block/);
   assert.match(desktopIdentity, /font-size:\s*clamp\(/);
   assert.match(desktopIdentity, /white-space:\s*nowrap/);
@@ -788,9 +812,9 @@ test("archive has one expandable preview at a time and keeps direct destinations
   assert.match(styles, /\.archive-card\.is-expanded\s*\{/);
 });
 
-test("archives pair one bilingual heading with a preview and a named destination", () => {
+test("archives pair each bilingual card with a preview and a named destination", () => {
   const section = html.match(/<section [^>]*id="archive"[\s\S]*?<\/section>/)[0];
-  assert.match(section, /<p class="eyebrow" lang="en">03 \/ ARCHIVES<\/p>\s*<h2 id="archive-title">山海辽阔，求索未止<\/h2>/);
+  assert.match(section, /<p class="eyebrow" lang="en">02 \/ ARCHIVES<\/p>\s*<h2 id="archive-title" lang="en">Archives<\/h2>/);
   assert.doesNotMatch(section, /section-note|archive-label/);
   const cards = [...section.matchAll(/<article class="archive-card" id="([^"]+)" data-preview>([\s\S]*?)<\/article>/g)];
   const entries = [
@@ -955,7 +979,7 @@ test("homepage uses system cursors while preserving the night sea hero", () => {
   assert.match(html, /data-reading-home/);
   assert.doesNotMatch(html, /data-moon-scale-shoal|cursor-shoal\.(?:css|js)/);
   assert.doesNotMatch(homepageStyles, /cursor:\s*(?:url|none)/);
-  assert.match(html, /id="origin-title"[\s\S]*?STILL,/);
+  assert.match(html, /id="origin-title"[\s\S]*?Still,/);
   assert.match(html, /name="theme-color" content="#07101c"/);
 });
 
@@ -1311,8 +1335,12 @@ test("idle only slows and weakens an existing ambient animation", () => {
 test("identity presents an English profile and the original Chinese motto", () => {
   const identity = html.match(/<section[^>]+id="identity"[\s\S]*?<\/section>/)?.[0] ?? "";
   assert.match(identity, /<section[^>]+lang="en"/);
-  assert.match(identity, /<figure class="profile-panel">[\s\S]*profile-coast-backview\.png" alt="[^"]+">\s*<figcaption>SNOWSTORM<\/figcaption>/);
-  assert.match(identity, /<h2 id="identity-title" lang="zh-CN">靡不有初，鲜克有终<\/h2>/);
+  const sidebar = html.match(/<div class="biography">\s*<aside class="bio-side" lang="en">([\s\S]*?)<\/aside>/)?.[1] ?? "";
+  assert.match(sidebar, /<p class="bio-role">AI student &amp; developer<\/p>/);
+  assert.match(sidebar, /<p lang="zh-CN">靡不有初，鲜克有终<\/p>/);
+  assert.match(sidebar, /href="https:\/\/github\.com\/snowstorm-121"/);
+  assert.match(sidebar, /<figure class="profile-panel">[\s\S]*profile-coast-backview\.png" alt="[^"]+">\s*<figcaption>SNOWSTORM<\/figcaption>/);
+  assert.match(identity, /01 \/ PROFILE<\/p>\s*<h2 id="identity-title">About me<\/h2>/);
   assert.match(identity, /<dt>Research<\/dt>\s*<dd>[^<]*language models[^<]*agents[^<]*reinforcement learning/i);
   assert.match(identity, /<dt>Life<\/dt>\s*<dd>[^<]*badminton[^<]*travel/i);
   assert.match(identity, /<h3 class="education-heading">Education<\/h3>/);
