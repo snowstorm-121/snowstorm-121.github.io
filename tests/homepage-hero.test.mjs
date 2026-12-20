@@ -353,6 +353,7 @@ function createMusicRuntime({
     listeners: documentListeners,
     querySelector(selector) { return elements.get(selector) ?? new FakeElement(); },
     querySelectorAll(selector) {
+      if (selector === ".click-stars") return document.body.children.filter(child => child.className === "click-stars");
       if (selector === ".sentence-line") return [new FakeElement(), new FakeElement()];
       if (selector === ".archive-card[data-preview]") return archiveCards;
       return [];
@@ -1627,6 +1628,12 @@ test("irregular flakes scatter from the primary pointer and disappear after all 
   assert.ok(distances.every((distance, i) => delays[i] < 100 || distance < 55));
   assert.ok(values("--spin").some(spin => spin < 0) && values("--spin").some(spin => spin > 0));
   assert.ok(values("--drift").every(Number.isFinite));
+  const positions = ["123.5px", "0px"];
+  for (let x = 3; x <= 12; x++) {
+    press({ clientX: x });
+    positions.push(`${x}px`);
+    assert.deepEqual(document.body.children.map(group => group.style.left), positions.slice(-4));
+  }
   finishFlake();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(document.body.children.length, 0);

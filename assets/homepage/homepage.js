@@ -859,6 +859,8 @@ void syncVisitorCounter();
 window.addEventListener("pointerdown", (event) => {
   if (reduceMotionQuery.matches || event.button !== 0 || !event.isPrimary) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+  const activeSpills = document.querySelectorAll(".click-stars");
+  if (activeSpills.length >= 4) activeSpills[0].remove();
   const spill = document.createElement("span");
   spill.className = "click-stars";
   spill.setAttribute("aria-hidden", "true");
