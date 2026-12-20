@@ -630,6 +630,36 @@ function syncQuoteMotion() {
   void play(quoteRun);
 }
 
+function setupTrialPlot() {
+  const buttons = document.querySelectorAll(".trial-switch button");
+  const plot = document.querySelector(".trial-plot");
+  const result = document.querySelector(".trial-result");
+  if (!buttons.length || !plot || !result) return;
+
+  const changes = result.innerHTML;
+  const groups = [
+    { size: 83, states: ["hit", "hit", "hit"] },
+    { size: 17, states: ["miss", "hit", "gain"] },
+    { size: 6, states: ["hit", "miss", "loss"] },
+    { size: 84, states: ["miss", "miss", "miss"] },
+  ];
+  const cells = groups.flatMap(({ size, states }) =>
+    Array.from({ length: size }, () => ({ element: document.createElement("i"), states }))
+  );
+  plot.append(...cells.map(cell => cell.element));
+
+  function show(view) {
+    buttons.forEach((button, index) => button.setAttribute("aria-pressed", String(index === view)));
+    for (const { element, states } of cells) element.dataset.state = states[view];
+    const hits = cells.filter(cell => cell.states[view] === "hit").length;
+    result.innerHTML = view === 2 ? changes : `<span data-state="hit">${hits} / ${cells.length}</span>`;
+  }
+
+  buttons.forEach((button, index) => button.addEventListener("click", () => show(index)));
+  show(2);
+}
+
+setupTrialPlot();
 reduceMotionQuery.addEventListener("change", syncQuoteMotion);
 reduceMotionQuery.addEventListener("change", syncMotionPreferences);
 pointerQuery.addEventListener("change", syncMotionPreferences);

@@ -714,13 +714,13 @@ test("origin keeps search and quote in separate fixed story slots", () => {
 });
 
 test("origin story fills its grid row to keep search geometry stable", () => {
-  const originStoryRules = styles.match(/\.origin-story\s*\{[^}]*\}/)?.[0] ?? "";
+  const originStoryRules = styles.match(/^\.origin-story\s*\{[^}]*\}/m)?.[0] ?? "";
 
   assert.match(originStoryRules, /width:\s*100%/);
 });
 
 test("origin places its content, story, and desktop scroll cue in normal-flow rows", () => {
-  const originContent = html.match(/<div class="section-inner origin-content">[\s\S]*?<\/div>\s*<\/section>/)?.[0] ?? "";
+  const originContent = html.match(/<div class="section-inner origin-content">[\s\S]*?(?=<section class="story-section identity")/)?.[0] ?? "";
   const originRules = styles.match(/\.origin-content\s*\{[^}]*\}/)?.[0] ?? "";
   const scrollCueRules = styles.match(/\.origin-scroll-cue\s*\{[^}]*\}/)?.[0] ?? "";
 
@@ -1340,13 +1340,50 @@ test("a tall archive activates on crossing the reading line even below ten perce
   assert.equal(runtime.document.documentElement.dataset.activeSection, "archive");
 });
 
+const picks = html.match(/<section class="origin-picks" lang="en" aria-label="ToolTune experiment">([\s\S]*?)<\/section>/)?.[1] ?? "";
+
 test("hero picks link to the LoRA note and ToolTune experiment", async () => {
-  const picks = html.match(/<nav class="origin-picks pointer-glass" lang="en" aria-label="Selected work">([\s\S]*?)<\/nav>/)?.[1] ?? "";
-  assert.match(picks, /<p class="eyebrow">On my desk<\/p>/);
-  const links = [...picks.matchAll(/<a href="([^"]+)">\s*<small>([^<]+)<\/small>\s*<span>([^<]+)<\/span>\s*<\/a>/g)];
+  assert.match(picks, /<p class="eyebrow">ToolTune \/ Frozen test<\/p>/);
+  assert.match(picks, /<div class="trial-plot" aria-hidden="true"><\/div>/);
+  assert.match(picks, /<small>Strict decision match · 190 grouped cases<\/small>/);
+  const links = [...picks.matchAll(/<a href="([^"]+)">([^<]+)<\/a>/g)];
   assert.deepEqual(links.map(match => match.slice(1)), [
-    ["./learning/datawhale/hugging-infra/task-02/", "Study note", "LoRA"],
-    ["./research/tooltune/", "Experiment", "ToolTune"],
+    ["./learning/datawhale/hugging-infra/task-02/", "LoRA notes ↗"],
+    ["./research/tooltune/", "ToolTune ↗"],
   ]);
   for (const [, href] of links) await access(new URL("../" + href + "index.html", import.meta.url));
+});
+
+test("ToolTune switches views while preserving the paired case order", () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const plot = document.createElement("div");
+  const result = document.createElement("p");
+  result.innerHTML = picks.match(/<p class="trial-result" aria-live="polite">(.*?)<\/p>/)?.[1];
+  const buttons = [...picks.matchAll(/<button type="button" aria-pressed="(true|false)">([^<]+)<\/button>/g)].map(([, pressed, label]) => {
+    const button = document.createElement("button");
+    button.textContent = label;
+    button.setAttribute("aria-pressed", pressed);
+    return button;
+  });
+  assert.deepEqual(buttons.map(button => button.textContent), ["Baseline", "LoRA", "Changes"]);
+  const { querySelector, querySelectorAll } = document;
+  document.querySelector = selector => ({ ".trial-plot": plot, ".trial-result": result }[selector] ?? querySelector(selector));
+  document.querySelectorAll = selector => selector === ".trial-switch button" ? buttons : querySelectorAll(selector);
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+
+  function check(active, states, summary) {
+    assert.equal(result.innerHTML, summary);
+    buttons.forEach((button, index) => assert.equal(button.getAttribute("aria-pressed"), String(index === active)));
+    assert.deepEqual(plot.children.map(cell => cell.dataset.state),
+      [83, 17, 6, 84].flatMap((size, index) => Array(size).fill(states[index])));
+  }
+  const changes = () => check(2, ["hit", "gain", "loss", "miss"], '<span data-state="gain">17 improved</span> · <span data-state="loss">6 regressed</span>');
+  changes();
+  buttons[0].dispatch("click");
+  check(0, ["hit", "miss", "hit", "miss"], '<span data-state="hit">89 / 190</span>');
+  buttons[1].dispatch("click");
+  check(1, ["hit", "hit", "miss", "miss"], '<span data-state="hit">100 / 190</span>');
+  buttons[2].dispatch("click");
+  changes();
 });

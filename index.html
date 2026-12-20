@@ -63,17 +63,21 @@
             </p>
           </div>
         </div>
-        <nav class="origin-picks pointer-glass" lang="en" aria-label="Selected work">
-          <p class="eyebrow">On my desk</p>
-          <a href="./learning/datawhale/hugging-infra/task-02/">
-            <small>Study note</small>
-            <span>LoRA</span>
-          </a>
-          <a href="./research/tooltune/">
-            <small>Experiment</small>
-            <span>ToolTune</span>
-          </a>
-        </nav>
+        <section class="origin-picks" lang="en" aria-label="ToolTune experiment">
+          <p class="eyebrow">ToolTune / Frozen test</p>
+          <div class="trial-switch">
+            <button type="button" aria-pressed="false">Baseline</button>
+            <button type="button" aria-pressed="false">LoRA</button>
+            <button type="button" aria-pressed="true">Changes</button>
+          </div>
+          <div class="trial-plot" aria-hidden="true"></div>
+          <p class="trial-result" aria-live="polite"><span data-state="gain">17 improved</span> · <span data-state="loss">6 regressed</span></p>
+          <small>Strict decision match · 190 grouped cases</small>
+          <div class="trial-links">
+            <a href="./learning/datawhale/hugging-infra/task-02/">LoRA notes ↗</a>
+            <a href="./research/tooltune/">ToolTune ↗</a>
+          </div>
+        </section>
         <a class="origin-scroll-cue" href="#identity">
           <span>SCROLL TO EXPLORE</span>
           <i aria-hidden="true"></i>
