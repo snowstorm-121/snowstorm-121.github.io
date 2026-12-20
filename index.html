@@ -12,7 +12,7 @@
   <script src="./assets/homepage/homepage.js" defer></script>
 </head>
 <body>
-  <div class="page-backdrop" aria-hidden="true"></div>
+  <div class="page-backdrop" aria-hidden="true"><div class="sky-motion"><i></i></div></div>
 
   <header class="site-header">
     <a class="brand" href="#origin" data-section-link>Snowstorm</a>
@@ -33,7 +33,24 @@
         <div class="origin-declaration" lang="en">
           <p class="eyebrow">SNOWSTORM &nbsp; ─── &nbsp; AI &amp; AGENTS</p>
           <h1 id="origin-title" aria-label="Still, I go on."><span class="origin-title-line">Still,</span> <span class="origin-title-line">I go on.</span></h1>
-          <p class="origin-supporting-copy">I study how language models learn from feedback and <span class="origin-closing-phrase">when they choose to use tools.</span></p>
+          <div class="descent-copy" lang="zh-CN">
+            <p class="origin-supporting-copy">把人生当作一场<span class="origin-closing-phrase">梯度下降</span>。我也看不见整座山，只能凭脚下的坡度，走一步，调一次方向，慢慢靠近自己的最优解。</p>
+            <div class="descent-buttons">
+              <button type="button" id="descent-toggle" aria-controls="descent-plot">继续</button>
+              <button type="button" id="resample" aria-controls="descent-plot">重新采样</button>
+            </div>
+          </div>
+          <div class="descent" id="descent-plot">
+            <svg viewBox="0 0 920 160" preserveAspectRatio="none" fill="none" role="img" aria-label="Gradient descent on a loss curve">
+              <path d="M28 144H892M460 70V144" stroke="#b8d6ff35"/>
+              <path id="descent-curve"/>
+              <use href="#descent-curve" y="7" opacity=".35"/>
+              <use href="#descent-curve" y="14" opacity=".16"/>
+              <polyline id="descent-trail"/>
+            </svg>
+            <i id="descent-star" aria-hidden="true"></i>
+            <div id="descent-status"></div>
+          </div>
         </div>
         <div class="dispatches" lang="en">
           <a href="./research/scholarlens/">

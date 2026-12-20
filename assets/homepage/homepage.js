@@ -630,6 +630,89 @@ function syncQuoteMotion() {
   void play(quoteRun);
 }
 
+function setupDescent() {
+  const toggle = document.querySelector("#descent-toggle");
+  const sample = document.querySelector("#resample");
+  const status = document.querySelector("#descent-status");
+  const star = document.querySelector("#descent-star");
+  const trail = document.querySelector("#descent-trail");
+  const loss = x => x * x / 2 + .12 * (1 - Math.cos(3 * x));
+  const px = x => 460 + 144 * x;
+  const py = x => 144 - 26 * loss(x);
+  const point = x => `${px(x)} ${py(x)}`;
+  const curve = Array.from({ length: 241 }, (_, i) => point(i / 40 - 3));
+  document.querySelector("#descent-curve").setAttribute("d", "M" + curve.join(" L"));
+
+  let start = -2.85;
+  let path, step, frame, lastTime;
+
+  function draw(position) {
+    const index = Math.floor(position);
+    const a = path[index];
+    const x = a + ((path[index + 1] ?? a) - a) * (position - index);
+    star.style.left = `${px(x) / 920 * 100}%`;
+    star.style.top = `${py(x) / 160 * 100}%`;
+    trail.setAttribute("points", [...path.slice(0, index + 1), x].map(point).join(" "));
+    status.textContent = `STEP ${String(index).padStart(2, "0")}   /   LOSS ${loss(x).toFixed(4)}`;
+  }
+
+  function reset() {
+    path = [start];
+    // Gradient descent on f(x) = x²/2 + 0.12(1 − cos 3x).
+    while (Math.abs(path.at(-1)) > .005) {
+      const x = path.at(-1);
+      path.push(x - .095 * (x + .36 * Math.sin(3 * x)));
+    }
+    step = 0;
+    draw(step);
+  }
+
+  function pause() {
+    if (frame != null) window.cancelAnimationFrame(frame);
+    frame = null;
+    toggle.removeAttribute("data-playing");
+    toggle.textContent = step === path.length - 1 ? "重播" : "继续";
+  }
+
+  function advance(time) {
+    const end = path.length - 1;
+    step = reduceMotionQuery.matches ? end : Math.min(end, step + (time - lastTime) / 210);
+    lastTime = time;
+    draw(step);
+    if (step === end) pause();
+    else frame = window.requestAnimationFrame(advance);
+  }
+
+  function play() {
+    toggle.textContent = "暂停";
+    toggle.setAttribute("data-playing", "");
+    if (reduceMotionQuery.matches) advance(0);
+    else frame = window.requestAnimationFrame(time => { lastTime = time; advance(time); });
+  }
+
+  reset();
+  pause();
+  toggle.addEventListener("click", () => {
+    if (frame != null) return pause();
+    if (step === path.length - 1) reset();
+    play();
+  });
+  sample.addEventListener("click", () => {
+    pause();
+    start = -Math.sign(start) * (2.2 + .8 * Math.random());
+    reset();
+    play();
+  });
+  reduceMotionQuery.addEventListener("change", () => {
+    if (reduceMotionQuery.matches && frame != null) {
+      window.cancelAnimationFrame(frame);
+      advance(0);
+    }
+  });
+}
+
+setupDescent();
+
 function setupTrialPlot() {
   const buttons = document.querySelectorAll(".trial-switch button");
   const plot = document.querySelector(".trial-plot");
@@ -672,3 +755,20 @@ setupPointerGlass();
 setupSectionObserver();
 setupIdleTimer();
 void syncVisitorCounter();
+
+window.addEventListener("pointerdown", (event) => {
+  if (reduceMotionQuery.matches || event.button !== 0 || !event.isPrimary) return;
+  if (event.target.closest("input, textarea, select, [contenteditable]")) return;
+  const burst = document.createElement("span");
+  burst.className = "click-stars";
+  burst.setAttribute("aria-hidden", "true");
+  burst.style.left = `${event.clientX}px`;
+  burst.style.top = `${event.clientY}px`;
+  for (let i = 0; i < 8; i++) {
+    const star = document.createElement("i");
+    star.style.setProperty("--angle", `${i * 45}deg`);
+    burst.append(star);
+  }
+  document.body.append(burst);
+  Promise.allSettled(burst.getAnimations().map((animation) => animation.finished)).then(() => burst.remove());
+}, { passive: true });

@@ -96,7 +96,7 @@ test("homepage title uses ordered semantic lines and identity copy adapts its wr
   const originLines = [...originTitle.matchAll(/<span class="origin-title-line">([^<]+)<\/span>/g)].map(([, text]) => text);
 
   assert.equal(originTitle.replace(/<[^>]+>/g, ""), "Still, I go on.");
-  assert.match(html, /I study how language models learn from feedback and <span class="origin-closing-phrase">when they choose to use tools\.<\/span>/);
+  assert.match(html, /把人生当作一场<span class="origin-closing-phrase">梯度下降<\/span>/);
   assert.deepEqual(originLines, ["Still,", "I go on."]);
   assert.match(html, /<h1 id="origin-title"[^>]*aria-label="Still, I go on\."/);
   assert.match(styles, /^h1\s*\{[^}]*font-size:\s*clamp\(/m);
@@ -784,7 +784,8 @@ test("quote reserves two lines from the sentence line-height length", () => {
 test("supporting copy highlights the closing phrase and stacks beneath the title on phones", () => {
   assert.match(html, /class="origin-supporting-copy"[^<]+<span class="origin-closing-phrase"/);
   assert.match(styles, /\.origin-declaration\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*\d+% 1fr/);
-  assert.match(styles, /\.origin-supporting-copy\s*\{[^}]*grid-area:\s*1 \/ 2 \/ 3;[^}]*max-width:/);
+  assert.match(styles, /\.descent-copy\s*\{[^}]*grid-area:\s*1 \/ 2 \/ 3/);
+  assert.match(styles, /\.origin-supporting-copy\s*\{[^}]*max-width:/);
   assert.match(styles, /\.origin-closing-phrase\s*\{[^}]*background:[^}]*color:/);
   assert.doesNotMatch(styles, /\.origin-(?:supporting-copy|closing-phrase)\s*\{[^}]*white-space:\s*nowrap/);
   assert.match(phoneLayout, /\.origin-declaration\s*\{[^}]*display:\s*block/);
@@ -1434,4 +1435,47 @@ test("ToolTune switches views while preserving the paired case order", () => {
   check(1, ["hit", "hit", "miss", "miss"], '<span data-state="hit">100 / 190</span>');
   buttons[2].dispatch("click");
   changes();
+});
+
+test("descent pauses, resumes, resamples across the valley and converges without motion", () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const controls = ["descent-toggle", "resample", "descent-status", "descent-star"].map(id => {
+    assert.ok(html.includes('id="' + id + '"'));
+    return document.createElement("div");
+  });
+  const [toggle, sample, status, star] = controls;
+  const lookup = document.querySelector;
+  document.querySelector = selector => ({ "#descent-toggle": toggle, "#resample": sample,
+    "#descent-status": status, "#descent-star": star }[selector] ?? lookup(selector));
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  assert.equal(toggle.textContent, "继续");
+  const start = star.style.left;
+  toggle.dispatch("click");
+  runtime.runAnimationFrame(0);
+  runtime.runAnimationFrame(220);
+  assert.notEqual(star.style.left, start);
+  toggle.dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 0);
+  toggle.dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 1);
+  sample.dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 1);
+  assert.ok(parseFloat(star.style.left) > 80);
+  for (let i=0; i<120; i++) runtime.runAnimationFrame(i*200);
+  assert.match(status.textContent, /0\.0000/);
+  assert.equal(runtime.animationFrameCount(), 0);
+  sample.dispatch("click");
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  assert.equal(runtime.animationFrameCount(), 0);
+  sample.dispatch("click");
+  assert.match(status.textContent, /0\.0000/);
+  assert.equal(runtime.animationFrameCount(), 0);
+});
+
+test("sky motion and click stars respect user preferences and leave controls interactive", () => {
+  assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*sky-meteor/);
+  assert.match(styles, /\.click-stars\s*\{[^}]*pointer-events: none/);
+  assert.match(script, /pointerdown[^]*?reduceMotionQuery.matches[^]*?event.clientX[^]*?event.clientY/);
+  assert.match(script, /Promise\.allSettled\(burst\.getAnimations.*burst\.remove/);
 });
