@@ -637,6 +637,7 @@ function setupDescent() {
   const star = document.querySelector("#descent-star");
   const trail = document.querySelector("#descent-trail");
   const cards = [...document.querySelectorAll(".dispatches a")];
+  const stops = document.querySelectorAll("[data-ridge-stop]");
   const project = document.querySelector("#descent-project");
   const diagram = document.querySelector("#stage-diagram");
   const plot = document.querySelector("#descent-plot");
@@ -647,11 +648,12 @@ function setupDescent() {
 
   function measureTarget() {
     target = null;
-    if (current < 0 || reduceMotionQuery.matches) return;
-    const origin = plot.getBoundingClientRect();
-    const card = cards[current].getBoundingClientRect();
+    if (current < 0) return;
     const tone = getComputedStyle(cards[current]).getPropertyValue("--tone");
     plot.style.setProperty("--stage-color", tone);
+    if (reduceMotionQuery.matches) return;
+    const origin = plot.getBoundingClientRect();
+    const card = cards[current].getBoundingClientRect();
     target = { width: origin.width, height: origin.height,
       x: card.left - origin.left, y: card.top - origin.top };
   }
@@ -681,6 +683,7 @@ function setupDescent() {
     if (current !== active || fraction === 0 || fraction === 1) {
       current = active;
       cards.forEach((card, i) => card.classList.toggle("is-current", i === current));
+      stops.forEach((stop, i) => stop.setAttribute("aria-pressed", String(i === current)));
       if (current < 0) {
         beam.removeAttribute("d");
         plot.style.removeProperty("--stage-color");
@@ -731,7 +734,24 @@ function setupDescent() {
   const py = x => 144 - 22 * loss(x);
   const point = x => `${px(x)} ${py(x)}`;
   const curve = Array.from({ length: 241 }, (_, i) => point(i / 40 - 3));
-  document.querySelector("#descent-curve").setAttribute("d", "M" + curve.join(" L"));
+  const crest = "M" + curve.join(" L");
+  document.querySelector("#descent-curve").setAttribute("d", crest);
+  document.querySelector("#ridge-outline").setAttribute("d", crest + " L892 160 H28 Z");
+
+  // Break the snow into uneven spurs, each anchored to the sampled loss curve.
+  let snow = "", shadow = "";
+  for (let i = 0; i < 240; ) {
+    const end = Math.min(240, i + 3 + (i * 7 + 3) % 5);
+    const x = (i + end) / 80 - 3;
+    const depth = (160 - py(x)) * (.22 + .15 * Math.sin(71 * x));
+    const drift = -Math.sign(x) * depth;
+    const tip = `${px(x) + drift} ${py(x) + depth}`;
+    snow += `M${curve[i]} L${tip} l${-drift * .27} ${-depth * .56} L${point(x)} Z`;
+    shadow += `M${point(x)} L${px(x) + drift * 1.4} ${py(x) + depth * 1.8} L${curve[end]} Z`;
+    i = end;
+  }
+  document.querySelector("#ridge-snow").setAttribute("d", snow);
+  document.querySelector("#ridge-shadow").setAttribute("d", shadow);
 
   let start = -2.85;
   let path, elapsed, frame, lastTime;
@@ -797,6 +817,11 @@ function setupDescent() {
     if (elapsed === duration) reset();
     play();
   });
+  stops.forEach((stop, i) => stop.addEventListener("click", () => {
+    elapsed = duration * (i + .5) / cards.length;
+    pause();
+    draw();
+  }));
   sample.addEventListener("click", () => {
     pause();
     start = -Math.sign(start) * (2.7 + .3 * Math.random());

@@ -1693,3 +1693,30 @@ test("swarm stops before drawing when the motion preference changes between fram
   context.document.hidden = true;
   vm.runInNewContext(`(function tick(now) {${tick}})(100)`, context);
 });
+
+test("ridge flags seek and pause, track playback and remain selectable with reduced motion", () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const cards = Array.from({ length: 4 }, () => document.createElement("a"));
+  const stops = cards.map(() => document.createElement("button"));
+  const play = document.createElement("button");
+  const { querySelector, querySelectorAll } = document;
+  document.querySelector = s => s === "#descent-toggle" ? play : querySelector(s);
+  document.querySelectorAll = s => ({ ".dispatches a": cards, "[data-ridge-stop]": stops }[s] ?? querySelectorAll(s));
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  const pressed = () => stops.map(stop => stop.getAttribute("aria-pressed"));
+  stops[1].dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 0);
+  assert.equal(play.textContent, "继续");
+  assert.equal(Number(cards[1].style.getPropertyValue("--progress")), .5);
+  assert.deepEqual(pressed(), ["false", "true", "false", "false"]);
+  play.dispatch("click");
+  for (let t = 0; t <= 2000; t += 250) runtime.runAnimationFrame(t);
+  assert.deepEqual(pressed(), ["false", "false", "true", "false"]);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  stops[3].dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 0);
+  assert.equal(Number(cards[3].style.getPropertyValue("--progress")), .5);
+  assert.deepEqual(pressed(), ["false", "false", "false", "true"]);
+  assert.deepEqual([...html.matchAll(/<button [^>]*data-ridge-stop="(\d)"/g)].map(m => m[1]), ["0", "1", "2", "3"]);
+});

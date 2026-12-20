@@ -71,9 +71,22 @@
           <div class="descent" id="descent-plot">
             <svg viewBox="0 0 920 160" preserveAspectRatio="none" fill="none" role="img" aria-label="Gradient descent on a loss curve">
               <path d="M28 144H892M460 70V144" stroke="#b8d6ff35"/>
+              <defs>
+                <linearGradient id="ice" x2="0" y2="1">
+                  <stop stop-color="#bbdfff" stop-opacity=".78"/>
+                  <stop offset=".7" stop-color="#649ad2" stop-opacity=".48"/>
+                  <stop offset="1" stop-color="#38618f" stop-opacity="0"/>
+                </linearGradient>
+                <clipPath id="mountain"><path id="ridge-outline"/></clipPath>
+              </defs>
+              <g clip-path="url(#mountain)">
+                <rect width="920" height="160" fill="url(#ice)"/>
+                <path id="ridge-shadow" fill="#133661" opacity=".48"/>
+                <path id="ridge-snow" fill="#d9f4ff" opacity=".62"/>
+                <path fill="url(#ice)" d="M28 70l38 33 12-7 50 32 24-13 44 25 19-8 40 16 16-4 51 16H28Z
+                  M892 54l-43 48-13-6-39 32-19-14-48 25-15-6-62 20-21-5-44 12H892Z"/>
+              </g>
               <path id="descent-curve"/>
-              <use href="#descent-curve" y="7" opacity=".35"/>
-              <use href="#descent-curve" y="14" opacity=".16"/>
               <polyline id="descent-trail"/>
             </svg>
             <svg id="project-beam" aria-hidden="true" fill="none">
@@ -84,6 +97,12 @@
             <div id="descent-status"></div>
             <div id="descent-project" aria-live="polite"></div>
             <div id="stage-diagram" aria-hidden="true"></div>
+          </div>
+          <div class="ridge-stops" role="group" aria-label="Pause at a project">
+            <button type="button" data-ridge-stop="0" aria-pressed="false" aria-controls="descent-plot" aria-label="A ScholarLens">A<span>ScholarLens</span></button>
+            <button type="button" data-ridge-stop="1" aria-pressed="false" aria-controls="descent-plot" aria-label="B RetailFlow">B<span>RetailFlow</span></button>
+            <button type="button" data-ridge-stop="2" aria-pressed="false" aria-controls="descent-plot" aria-label="C ToolTune">C<span>ToolTune</span></button>
+            <button type="button" data-ridge-stop="3" aria-pressed="false" aria-controls="descent-plot" aria-label="D LoRA notes">D<span>LoRA notes</span></button>
           </div>
         </div>
         <div class="dispatches" lang="en">
