@@ -1559,3 +1559,13 @@ test("the active diagram follows the project and respects reduced motion on entr
   assert.equal(runtime.animationFrameCount(), 0);
   assert.equal(button.textContent, "继续");
 });
+
+test("swarm stops before drawing when the motion preference changes between frames", () => {
+  const tick = script.match(/function tick\(now\) \{([\s\S]*?)\n  \}/)[1];
+  const query = { matches: true };
+  const context = { reduceMotionQuery: query, document: { hidden: false }, syncMotionPreferences() {} };
+  vm.runInNewContext(`(function tick(now) {${tick}})(100)`, context);
+  query.matches = false;
+  context.document.hidden = true;
+  vm.runInNewContext(`(function tick(now) {${tick}})(100)`, context);
+});

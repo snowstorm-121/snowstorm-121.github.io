@@ -969,6 +969,11 @@ function setupSwarm() {
   }
 
   function tick(now) {
+    if (document.hidden) return;
+    if (reduceMotionQuery.matches) {
+      syncMotionPreferences();
+      return;
+    }
     const elapsed = now - previous;
     if (elapsed >= 1000 / 30 - .5) {
       time += Math.min(elapsed, 100) / 1000;
