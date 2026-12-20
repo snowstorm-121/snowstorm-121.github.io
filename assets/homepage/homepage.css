@@ -792,7 +792,7 @@ a:active, button:active { transform: translateY(1px); }
   background: var(--ice);
   clip-path: polygon(0 23%, 73% 0, 100% 60%, 39% 100%, 26% 66%);
   rotate: var(--angle);
-  animation: flake 260ms linear var(--delay) both;
+  animation: flake 225ms linear var(--delay) both;
 }
 .click-stars i:nth-child(2n) { clip-path: polygon(0 60%, 32% 0, 61% 28%, 100% 19%, 74% 85%, 17% 100%); }
 .click-stars i:nth-child(3n) { clip-path: polygon(0 19%, 100% 0, 57% 100%, 41% 68%); }

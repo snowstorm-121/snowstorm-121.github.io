@@ -1609,7 +1609,7 @@ test("irregular flakes scatter from the primary pointer and disappear after all 
   assert.equal(spill.getAttribute("aria-hidden"), "true");
   assert.deepEqual([spill.style.left, spill.style.top], ["123.5px", "87px"]);
   assert.deepEqual([corner.style.left, corner.style.top], ["0px", "0px"]);
-  assert.ok(spill.children.length >= 40 && spill.children.length <= 56);
+  assert.equal(spill.children.length, 96);
   const values = (key, burst = spill) => burst.children.map(flake => parseFloat(flake.style.getPropertyValue(key)));
   const angles = values("--angle");
   assert.equal(new Set(angles.map(angle => Math.floor((angle + 360) % 360 / 45))).size, 8);
@@ -1617,11 +1617,14 @@ test("irregular flakes scatter from the primary pointer and disappear after all 
   const distances = values("--distance");
   assert.ok(Math.max(...distances) >= 100 && Math.min(...distances) < 20);
   assert.ok(distances.filter(distance => distance < 55).length > distances.length / 2);
-  assert.ok(values("--size").every(size => size >= 2 && size <= 7));
+  assert.ok(values("--size").every(size => size >= 1.5 && size <= 4));
   const delays = values("--delay");
-  assert.equal(Math.min(...delays), 0);
-  assert.ok(new Set(delays.map(delay => Math.floor(delay / 10))).size >= 7);
-  assert.ok(Math.max(...delays) <= 90);
+  const first = angles.filter((_, i) => delays[i] === 0);
+  assert.equal(first.length, 8);
+  assert.equal(new Set(first.map(angle => Math.floor(angle / 45))).size, 8);
+  assert.ok(delays.every(delay => delay >= 0 && delay <= 125));
+  assert.ok(new Set(delays.map(delay => Math.floor(delay / 10))).size >= 12);
+  assert.ok(distances.every((distance, i) => delays[i] < 100 || distance < 55));
   assert.ok(values("--spin").some(spin => spin < 0) && values("--spin").some(spin => spin > 0));
   assert.ok(values("--drift").every(Number.isFinite));
   finishFlake();
@@ -1643,7 +1646,7 @@ test("small polygon flakes turn, drift down and fade within 350ms in both themes
   assert.match(spill, /\[data-reading-theme="light"\] \.click-stars/);
   assert.doesNotMatch(spill, /\.click-stars::|radial-gradient|box-shadow|border-radius|stars-scatter|star-ring/);
   assert.ok(new Set(spill.match(/clip-path: polygon\([^)]+\)/g)).size >= 3);
-  assert.match(spill, /animation: flake 260ms linear var\(--delay\) both/);
+  assert.match(spill, /animation: flake 225ms linear var\(--delay\) both/);
   assert.match(spill, /@keyframes flake[^]*translateX\(0\)[^]*translateX\(var\(--distance\)\) rotate\(var\(--spin\)\) scale\(\.\d+\)[^}]*opacity: 0/);
   assert.match(spill, /translate: var\(--drift\) \d+px/);
 });

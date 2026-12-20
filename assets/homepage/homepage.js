@@ -866,13 +866,14 @@ window.addEventListener("pointerdown", (event) => {
   spill.style.top = `${event.clientY}px`;
   for (let sector = 0; sector < 8; sector++) {
     const direction = (sector + Math.random()) * 45;
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < 12; i++) {
       const flake = document.createElement("i");
       const angle = i ? direction + (Math.random() - .5) * 40 : direction;
+      const delay = i ? i * 11 + Math.random() * 8 - 4 : 0;
       flake.style.setProperty("--angle", `${angle}deg`);
-      flake.style.setProperty("--distance", `${14 + Math.random() ** 1.8 * 100}px`);
-      flake.style.setProperty("--size", `${2 + Math.random() * 5}px`);
-      flake.style.setProperty("--delay", `${sector || i ? Math.random() ** 1.5 * 90 : 0}ms`);
+      flake.style.setProperty("--distance", `${14 + Math.random() ** 1.8 * (100 - delay * .6)}px`);
+      flake.style.setProperty("--size", `${1.5 + Math.random() * 2.5}px`);
+      flake.style.setProperty("--delay", `${delay}ms`);
       flake.style.setProperty("--spin", `${(Math.random() - .5) * 520}deg`);
       flake.style.setProperty("--drift", `${(Math.random() - .5) * 18}px`);
       spill.append(flake);
