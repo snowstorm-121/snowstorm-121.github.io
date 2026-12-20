@@ -638,7 +638,39 @@ function setupDescent() {
   const trail = document.querySelector("#descent-trail");
   const cards = [...document.querySelectorAll(".dispatches a")];
   const project = document.querySelector("#descent-project");
+  const plot = document.querySelector("#descent-plot");
+  const beam = document.querySelector("#beam-path");
   let current = -1;
+  let target;
+
+  function measureTarget() {
+    target = null;
+    if (current < 0 || reduceMotionQuery.matches) return;
+    const origin = plot.getBoundingClientRect();
+    const card = cards[current].getBoundingClientRect();
+    const tone = getComputedStyle(cards[current]).getPropertyValue("--tone");
+    plot.style.setProperty("--stage-color", tone);
+    target = { width: origin.width, height: origin.height,
+      x: card.left - origin.left, y: card.top - origin.top };
+  }
+
+  if (typeof ResizeObserver === "function") {
+    const observer = new ResizeObserver(() => {
+      measureTarget();
+      if (target) drawBeam(parseFloat(star.style.left) / 100, parseFloat(star.style.top) / 100);
+    });
+    observer.observe(plot);
+    cards.forEach(card => observer.observe(card));
+  }
+
+  function drawBeam(x, y) {
+    if (!target) return;
+    const sx = x * target.width, sy = y * target.height;
+    const { x: left, y: top, height } = target;
+    const lane = left - 13;
+    const bend = Math.min(height, top - 13);
+    beam.setAttribute("d", `M${sx} ${sy} C${sx} ${bend} ${lane} ${bend - 12} ${lane} ${bend + 6} C${lane} ${top - 6} ${lane} ${top} ${left} ${top}`);
+  }
 
   function syncProjects(fraction) {
     if (!cards.length) return;
@@ -647,11 +679,17 @@ function setupDescent() {
     if (current !== active || fraction === 0 || fraction === 1) {
       current = active;
       cards.forEach((card, i) => card.classList.toggle("is-current", i === current));
+      if (current < 0) {
+        beam.removeAttribute("d");
+        plot.style.removeProperty("--stage-color");
+      }
+      if (typeof ResizeObserver === "function") measureTarget();
       project.textContent = current < 0 ? (fraction ? "✦  Journey complete" : "")
         : cards[current].querySelector("small").textContent[0] + "  /  " + cards[current].querySelector("strong").textContent;
     }
     cards.forEach((card, i) => {
       const progress = Math.max(0, Math.min(1, stage - i));
+      if (i === current) plot.style.setProperty("--pulse", (progress * 3) % 1);
       card.style.setProperty("--progress", progress);
       card.classList.toggle("is-visited", progress === 1);
     });
@@ -672,6 +710,7 @@ function setupDescent() {
     const index = Math.floor(position);
     const a = path[index];
     const x = a + ((path[index + 1] ?? a) - a) * (position - index);
+    drawBeam(px(x) / 920, py(x) / 160);
     star.style.left = `${px(x) / 920 * 100}%`;
     star.style.top = `${py(x) / 160 * 100}%`;
     trail.setAttribute("points", [...path.slice(0, index + 1), x].map(point).join(" "));

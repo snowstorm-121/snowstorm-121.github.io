@@ -1530,3 +1530,18 @@ test("click feedback fans across a full circle with multiple travel distances", 
   assert.equal(new Set(values("--angle").map(x=>Math.floor(x/45))).size,8);
   assert.ok(Math.max(...values("--distance")) >= 100);
 });
+
+test("descent beam reaches the active project via the gutter without intercepting links", () => {
+  assert.match(html, /id="project-beam"[^>]*aria-hidden="true"/);
+  assert.match(styles, /#project-beam\s*\{[^}]*pointer-events: none/);
+  assert.match(styles, /\.dispatches \.is-current span[^}]*background-position:[^}]*var\(--progress\)/);
+  assert.match(script, /new ResizeObserver\(/);
+  assert.match(script, /beam\.setAttribute\("d",/);
+});
+
+test("the aurora has independent layers and click stars finish in half a second", () => {
+  assert.match(styles, /aurora-veil/);
+  assert.match(styles, /stars-fade \.5s/);
+  assert.match(styles, /stars-scatter \.5s/);
+  assert.match(styles, /star-ring \.32s/);
+});

@@ -23,12 +23,18 @@
             <stop offset=".77" stop-color="#7de7ff"/>
             <stop offset="1" stop-color="#be96ff"/>
           </linearGradient>
+          <linearGradient id="veil-color" x2="0" y2="1">
+            <stop stop-color="#619aff" stop-opacity="0"/>
+            <stop offset=".65" stop-color="#5ce7de" stop-opacity=".35"/>
+            <stop offset="1" stop-color="#818aff" stop-opacity="0"/>
+          </linearGradient>
           <path id="aurora-fold" d="M0 126 C230 360 398 62 564 199 S855 317 1022 194 S1270 98 1440 240"/>
         </defs>
+        <path class="aurora-veil" fill="url(#veil-color)" d="M0 -60H1440V190Q1330 40 1040 120T550 100T0 130Z"/>
         <g fill="none" stroke="url(#aurora-light)">
-          <use href="#aurora-fold" y="-50" stroke-width="108" opacity=".19" style="filter:blur(36px)"/>
-          <use href="#aurora-fold" y="-12" stroke-width="35" opacity=".26" style="filter:blur(14px)"/>
-          <use href="#aurora-fold" stroke-width="6" opacity=".4" style="filter:blur(4px)"/>
+          <use href="#aurora-fold" y="-50" stroke-width="108" opacity=".30" style="filter:blur(30px)"/>
+          <use href="#aurora-fold" y="-12" stroke-width="35" opacity=".36" style="filter:blur(14px)"/>
+          <use href="#aurora-fold" stroke-width="6" opacity=".5" style="filter:blur(4px)"/>
         </g>
       </svg>
       <i></i><i></i><i></i>
@@ -68,6 +74,10 @@
               <use href="#descent-curve" y="7" opacity=".35"/>
               <use href="#descent-curve" y="14" opacity=".16"/>
               <polyline id="descent-trail"/>
+            </svg>
+            <svg id="project-beam" aria-hidden="true" fill="none">
+              <path id="beam-path" pathLength="1"/>
+              <use href="#beam-path"/>
             </svg>
             <i id="descent-star" aria-hidden="true"></i>
             <div id="descent-status"></div>
