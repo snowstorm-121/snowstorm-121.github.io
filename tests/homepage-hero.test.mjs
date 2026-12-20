@@ -1056,7 +1056,7 @@ test("glass lift and tilt start neutral and respect pointer and motion preferenc
 });
 
 test("profile spans three readable sections and returns to normal flow on phones", () => {
-  const biography = html.split('<div class="biography">')[1].split("</main>")[0];
+  const biography = html.split('<section class="biography" id="identity" aria-labelledby="identity-title">')[1].split("</main>")[0];
   assert.deepEqual([...biography.matchAll(/<section class="story-section (\w+)"/g)].map(match => match[1]),
     ["identity", "archive", "connection"]);
   assert.match(styles, /\.biography\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*[\d.]+% minmax\(0,\s*1fr\)/);
@@ -1351,8 +1351,8 @@ test("idle only slows and weakens an existing ambient animation", () => {
 
 test("identity presents an English profile and the original Chinese motto", () => {
   const identity = html.match(/<section[^>]+id="identity"[\s\S]*?<\/section>/)?.[0] ?? "";
-  assert.match(identity, /<section[^>]+lang="en"/);
-  const sidebar = html.match(/<div class="biography">\s*<aside class="bio-side" lang="en">([\s\S]*?)<\/aside>/)?.[1] ?? "";
+  assert.match(identity, /<section class="story-section identity" lang="en"/);
+  const sidebar = html.match(/<section class="biography" id="identity" aria-labelledby="identity-title">\s*<aside class="bio-side" lang="en">([\s\S]*?)<\/aside>/)?.[1] ?? "";
   assert.match(sidebar, /<p class="bio-role">AI student &amp; developer<\/p>/);
   assert.match(sidebar, /<p lang="zh-CN">靡不有初，鲜克有终<\/p>/);
   assert.match(sidebar, /href="https:\/\/github\.com\/snowstorm-121"/);
@@ -1377,6 +1377,9 @@ test("a tall archive activates on crossing the reading line even below ten perce
   vm.runInNewContext(script, { ...runtime, IntersectionObserver, fetch: async () => ({ ok: false }), navigator: {} });
   assert.equal(options.threshold, 0);
   const contact = { id: "connection" };
+  const profile = { id: "identity" };
+  notify([{ target: profile, isIntersecting: true }]);
+  assert.equal(runtime.document.documentElement.dataset.activeSection, "identity");
   notify([{ target: { id: "archive" }, isIntersecting: true, intersectionRatio: 0.04 }]);
   assert.equal(runtime.document.documentElement.dataset.activeSection, "archive");
   notify([{ target: contact, isIntersecting: true }]);
