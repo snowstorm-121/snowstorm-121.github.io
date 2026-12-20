@@ -13,26 +13,34 @@ const styles = homepageStyles;
 const script = homepageScript;
 const page = `${html}\n${styles}\n${script}`;
 
-test("coastal cover leaves the horizon clear and keeps a visible search focus", () => {
+const phoneLayout = styles.match(/@media \(max-width: 720px\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+
+test("night sky follows pointer offsets and keeps a visible search focus", async () => {
   const backdrop = styles.match(/\.page-backdrop\s*\{[^}]*\}/)?.[0] ?? "";
-  assert.match(backdrop, /linear-gradient\(90deg/);
-  assert.match(backdrop, /url\("\.\/coast-background.png"\)/);
+  assert.match(backdrop, /radial-gradient\(/);
+  assert.match(backdrop, /url\("\.\/night-sky\.svg"\)/);
+  await access(new URL("../assets/homepage/night-sky.svg", import.meta.url));
+  assert.match(backdrop, /background-position:\s*var\(--scene-light-offset-x\) var\(--scene-light-offset-y\)/);
   assert.match(styles, /\.origin-content\s*\{[^}]*justify-items:\s*start/);
   assert.match(styles, /\.origin-title-line:last-child\s*\{[^}]*font-style:\s*italic/);
   assert.match(styles, /\.hero-search:focus-within\s*\{[^}]*outline:/);
 });
 
-test("cover separates serif letters and outlines chapter numbers against the sunset", () => {
-  const title = styles.match(/^h1\s*\{[^}]*\}/m)?.[0] ?? "";
-  const rail = styles.match(/\.section-rail a\s*\{[^}]*\}/)?.[0] ?? "";
-  assert.match(title, /letter-spacing:\s*\.005em/);
-  assert.match(title, /word-spacing:\s*\.055em/);
-  assert.match(rail, /text-shadow:\s*0 0 2px #07101c,\s*0 1px 4px #07101c/);
+test("serif masthead and research highlights use the same cues for mouse and keyboard", () => {
+  assert.match(styles, /h1, h2, h3\s*\{[^}]*font-family:[^;]*serif;/);
+  assert.match(styles, /#origin-title \.origin-title-line:last-child\s*\{[^}]*color:\s*var\(--accent\)/);
+  assert.match(styles, /\.dispatches small::before\s*\{[^}]*background:\s*var\(--tone\)/);
+  assert.match(styles, /\.dispatches em\s*\{[^}]*color:\s*var\(--tone\)/);
+  assert.match(styles, /\.dispatches a:is\(:hover,\s*:focus-visible\)\s*\{[^}]*border-color:\s*var\(--tone\)/);
 });
 
-test("phone masthead reserves enough space to keep the slash with the brand", () => {
-  assert.match(styles, /@media \(max-width: 480px\)\s*\{\s*\.site-header \.brand\s*\{[^}]*font-size: 9px;[^}]*text-wrap: balance/);
-  assert.match(styles, /\.site-header \.site-nav\s*\{[^}]*flex: 0 0 46%/);
+test("phone masthead keeps the brand and reading toggle above three navigation links", () => {
+  assert.match(phoneLayout, /\.site-header\s*\{[^}]*display:\s*grid/);
+  assert.match(phoneLayout, /\.site-header\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*1fr\)/);
+  assert.match(phoneLayout, /\.brand\s*\{[^}]*grid-column:\s*1 \/ 3/);
+  assert.match(phoneLayout, /\.site-nav\s*\{[^}]*display:\s*contents/);
+  assert.match(phoneLayout, /\.site-nav \[data-reading-theme-toggle\]\s*\{[^}]*grid-area:\s*1 \/ 3/);
+  assert.match(phoneLayout, /\.site-nav a\s*\{[^}]*grid-row:\s*2/);
 });
 
 test("homepage links to the living section at its existing address", async () => {
@@ -69,30 +77,33 @@ test("homepage navigation keeps its anchors and leads to the numbered sections",
 
 test("four dispatches link research questions to their project and note pages", async () => {
   const dispatches = html.match(/<div class="dispatches" lang="en">([\s\S]*?)<\/div>/)?.[1] ?? "";
-  const links = [...dispatches.matchAll(/<a href="([^"]+)">\s*<small>([A-D]) \/ [^<]+<\/small>\s*<strong>([^<]+)<\/strong>\s*<span>[^<]*<em>[^<]+<\/em>[^<]*\?<\/span>\s*<\/a>/g)];
-  assert.deepEqual(links.map(link => link.slice(1)), [
+  const links = [...dispatches.matchAll(/<a href="([^"]+)">([\s\S]*?)<\/a>/g)].map(([, href, body]) => {
+    const [, letter, title] = body.match(/<small>([A-D]) \/ [^<]+<\/small>\s*<strong>([^<]+)<\/strong>/);
+    assert.match(body, /<span>[^<]*<em>[^<]+<\/em>[^<]*\?<\/span>\s*<svg viewBox="0 0 254 36" aria-hidden="true">[\s\S]+<\/svg>\s*$/);
+    return [href, letter, title];
+  });
+  assert.deepEqual(links, [
     ["./research/scholarlens/", "A", "ScholarLens"],
     ["./research/retailflow/", "B", "RetailFlow"],
     ["./research/tooltune/", "C", "ToolTune"],
     ["./learning/datawhale/hugging-infra/task-02/", "D", "LoRA notes"],
   ]);
-  for (const [, href] of links) await access(new URL("../" + href + "index.html", import.meta.url));
+  for (const [href] of links) await access(new URL("../" + href + "index.html", import.meta.url));
 });
 
 test("homepage title uses ordered semantic lines and identity copy adapts its wrapping", () => {
   const originTitle = html.match(/<h1 id="origin-title"[^>]*>([\s\S]*?)<\/h1>/)?.[1] ?? "";
   const originLines = [...originTitle.matchAll(/<span class="origin-title-line">([^<]+)<\/span>/g)].map(([, text]) => text);
-  const desktopIdentity = styles.match(/@media \(min-width: 721px\)\s*\{[\s\S]*?#identity-title\s*\{([^}]*)\}/)?.[1] ?? "";
-  const mobileIdentity = styles.match(/@media \(max-width: 720px\)\s*\{[\s\S]*?#identity-title\s*\{([^}]*)\}/)?.[1] ?? "";
 
   assert.equal(originTitle.replace(/<[^>]+>/g, ""), "Still, I go on.");
   assert.match(html, /I study how language models learn from feedback and <span class="origin-closing-phrase">when they choose to use tools\.<\/span>/);
   assert.deepEqual(originLines, ["Still,", "I go on."]);
   assert.match(html, /<h1 id="origin-title"[^>]*aria-label="Still, I go on\."/);
-  assert.match(styles, /#origin-title\s+\.origin-title-line\s*\{[^}]*display:\s*block/);
-  assert.match(desktopIdentity, /font-size:\s*clamp\(/);
-  assert.match(desktopIdentity, /white-space:\s*nowrap/);
-  assert.match(mobileIdentity, /white-space:\s*normal/);
+  assert.match(styles, /^h1\s*\{[^}]*font-size:\s*clamp\(/m);
+  assert.match(phoneLayout, /\bh1\s*\{[^}]*font-size:\s*clamp\(/);
+  assert.match(styles, /\.identity-notes\s*\{[^}]*grid-template-columns:\s*max-content 1fr/);
+  assert.match(phoneLayout, /\.identity-notes\s*\{[^}]*display:\s*block/);
+  assert.match(phoneLayout, /\.education-entry\s*\{[^}]*display:\s*block/);
 });
 
 test("music panel retains all nine local tracks and native playback controls", () => {
@@ -726,14 +737,14 @@ test("origin keeps search and quote in separate fixed story slots", () => {
 
   assert.match(html, /id="origin-search-slot"[\s\S]*class="origin-quote-status"[\s\S]*id="origin-quote-slot"/);
   assert.match(html, /id="origin-quote-slot"[\s\S]*class="sentence-line"[\s\S]*class="sentence-line"/);
-  assert.match(styles, /--quote-status-slot-height:\s*52px/);
-  assert.match(styles, /\.origin-story\s*\{[\s\S]*grid-template-rows:\s*var\(--search-slot-height\) var\(--quote-status-slot-height\) var\(--quote-slot-height\)/);
-  assert.match(styles, /#origin-search-slot\s*\{[\s\S]*grid-row:\s*1/);
-  assert.match(quoteStatusRules, /grid-row:\s*2/);
+  assert.match(styles, /--quote-status-slot-height:\s*[1-9]\d*px/);
+  assert.match(styles, /\.origin-story\s*\{[^}]*grid-area:\s*story;[^}]*grid-template-columns:\s*\d+% 1fr/);
+  assert.match(styles, /#origin-search-slot\s*\{[^}]*grid-area:\s*1 \/ 2 \/ 3/);
+  assert.match(quoteStatusRules, /grid-row:\s*1/);
   assert.match(quoteStatusRules, /height:\s*var\(--quote-status-slot-height\)/);
-  assert.match(quoteStatusRules, /position:\s*static/);
-  assert.doesNotMatch(quoteStatusRules, /\btop:/);
-  assert.match(styles, /#origin-quote-slot\s*\{[\s\S]*grid-row:\s*3[\s\S]*height:\s*var\(--quote-slot-height\)/);
+  assert.doesNotMatch(quoteStatusRules, /position:\s*(absolute|fixed)|\btop:/);
+  assert.match(styles, /#origin-quote-slot\s*\{[^}]*grid-row:\s*2;[^}]*height:\s*var\(--quote-slot-height\)/);
+  assert.match(phoneLayout, /\.origin-story\s*\{[^}]*display:\s*block/);
   assert.match(styles, /--quote-slot-height:\s*calc\(2 \* var\(--quote-line-height\)\)/);
 });
 
@@ -743,14 +754,19 @@ test("origin story fills its grid row to keep search geometry stable", () => {
   assert.match(originStoryRules, /width:\s*100%/);
 });
 
-test("origin places its content, story, and desktop scroll cue in normal-flow rows", () => {
+test("hero pairs dispatches with the experiment before stacking them on phones", () => {
   const originContent = html.match(/<div class="section-inner origin-content">[\s\S]*?(?=<section class="story-section identity")/)?.[0] ?? "";
   const originRules = styles.match(/\.origin-content\s*\{[^}]*\}/)?.[0] ?? "";
   const scrollCueRules = styles.match(/\.origin-scroll-cue\s*\{[^}]*\}/)?.[0] ?? "";
 
-  assert.match(originContent, /class="origin-declaration"[\s\S]*class="origin-story"[\s\S]*class="origin-scroll-cue"/);
-  assert.match(originRules, /grid-template-areas:\s*"content"\s*"story"\s*"cue"/);
-  assert.match(originRules, /grid-template-rows:\s*auto auto auto/);
+  assert.match(originContent, /class="origin-declaration"[\s\S]*class="dispatches"[\s\S]*class="origin-story"[\s\S]*class="origin-picks"[\s\S]*class="origin-scroll-cue"/);
+  assert.match(originRules, /grid-template-areas:\s*"content content content"\s*"entries entries experiment"\s*"story story story"\s*"cue cue cue"/);
+  assert.match(styles, /\.dispatches\s*\{[^}]*grid-area:\s*entries;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  assert.match(styles, /\.origin-picks\s*\{[^}]*grid-area:\s*experiment/);
+  const tablet = styles.match(/@media \(max-width: 960px\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(tablet, /\.dispatches\s*\{[^}]*grid-template-columns:\s*1fr/);
+  assert.match(tablet, /"entries experiment"/);
+  assert.match(phoneLayout, /\.origin-content\s*\{[^}]*grid-template-areas:\s*"content" "entries" "experiment" "story" "cue"/);
   assert.match(scrollCueRules, /grid-area:\s*cue/);
   assert.doesNotMatch(scrollCueRules, /position:\s*absolute/);
 });
@@ -760,16 +776,18 @@ test("quote reserves two lines from the sentence line-height length", () => {
   assert.ok(lineHeight, "quote line-height is a parseable responsive length");
   assert.match(styles, /--quote-slot-height:\s*calc\(2 \* var\(--quote-line-height\)\)/);
   assert.match(styles, /\.sentence\s*\{[\s\S]*line-height:\s*var\(--quote-line-height\)/);
-  assert.ok(Number(lineHeight[1]) * 2 >= 2 * 18 * 1.6);
-  assert.ok(Number(lineHeight[2]) * 2 >= 2 * 30 * 1.6);
+  const font = styles.match(/\.sentence\s*\{[^}]*font-size:\s*clamp\(([\d.]+)px,\s*[\d.]+vw,\s*([\d.]+)px\)/);
+  assert.match(styles, /\.sentence-line\s*\{[^}]*min-height:\s*var\(--quote-line-height\)/);
+  for (const bound of [1, 2]) assert.ok(Number(lineHeight[bound]) >= Number(font[bound]) * 1.5);
 });
 
-test("origin supporting copy wraps responsively without orphaning its closing phrase", () => {
-  assert.match(html, /class="origin-supporting-copy"[\s\S]*class="origin-closing-phrase"/);
-  assert.match(styles, /\.origin-supporting-copy\s*\{[\s\S]*max-width:\s*100%[\s\S]*white-space:\s*nowrap/);
-  assert.match(styles, /\.origin-closing-phrase\s*\{[\s\S]*white-space:\s*nowrap/);
-  const narrowRules = styles.match(/@media \(max-width: 720px\)\s*\{[\s\S]*?\.origin-supporting-copy\s*\{[\s\S]*?\}[\s\S]*?\}/)?.[0] ?? "";
-  assert.match(narrowRules, /white-space:\s*normal/);
+test("supporting copy highlights the closing phrase and stacks beneath the title on phones", () => {
+  assert.match(html, /class="origin-supporting-copy"[^<]+<span class="origin-closing-phrase"/);
+  assert.match(styles, /\.origin-declaration\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*\d+% 1fr/);
+  assert.match(styles, /\.origin-supporting-copy\s*\{[^}]*grid-area:\s*1 \/ 2 \/ 3;[^}]*max-width:/);
+  assert.match(styles, /\.origin-closing-phrase\s*\{[^}]*background:[^}]*color:/);
+  assert.doesNotMatch(styles, /\.origin-(?:supporting-copy|closing-phrase)\s*\{[^}]*white-space:\s*nowrap/);
+  assert.match(phoneLayout, /\.origin-declaration\s*\{[^}]*display:\s*block/);
 });
 
 test("mobile quote keeps every logical phrase line on its assigned physical row", () => {
@@ -871,7 +889,11 @@ test("archive copy stage swaps summary and preview without a card-relative overl
   assert.match(expandedPreview, /visibility:\s*visible/);
   assert.match(expandedPreview, /pointer-events:\s*auto/);
   assert.match(toggleRules, /margin-top:\s*auto/);
-  assert.match(destinationRules, /margin-top:\s*12px/);
+  assert.match(styles, /\.archive-actions\s*\{[^}]*display:\s*flex;[^}]*justify-content:\s*space-between/);
+  assert.match(styles, /\.archive-actions :focus-visible\s*\{[^}]*outline:/);
+  for (const action of [toggleRules, destinationRules]) {
+    assert.ok(Number(action.match(/min-height:\s*(\d+)px/)?.[1]) >= 44);
+  }
   assert.match(reducedMotion, /\.archive-summary,\s*\.archive-preview\s*\{[^}]*transition:\s*none !important/);
 });
 
@@ -900,7 +922,7 @@ test("archive toggles update labels, keep one preview open, and Escape restores 
   assert.equal(runtime.document.activeElement, livingToggle);
 });
 
-test("archive cards keep three columns at 1024px before a direct narrow single-column fallback", async () => {
+test("archives pair each entry with a thumbnail that floats on narrow screens", async () => {
   const cards = [...html.matchAll(/<article class="archive-card"[\s\S]*?<\/article>/g)].map(([card]) => card);
   const imagePaths = [
     "../assets/homepage/archive-learning.jpg",
@@ -915,18 +937,19 @@ test("archive cards keep three columns at 1024px before a direct narrow single-c
   });
 
   const archiveGrid = styles.match(/\.archive-grid\s*\{[^}]*\}/)?.[0] ?? "";
-  const compactArchiveGrid = styles.match(/@media \(max-width:\s*(\d+)px\)\s*\{\s*\.archive-grid\s*\{[^}]*\}/);
   const card = styles.match(/\.archive-card\s*\{[^}]*\}/)?.[0] ?? "";
   const media = styles.match(/\.archive-media\s*\{[^}]*\}/)?.[0] ?? "";
 
-  assert.match(archiveGrid, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/);
-  assert.ok(compactArchiveGrid, "archive has a direct narrow-screen fallback");
-  assert.ok(Number(compactArchiveGrid[1]) <= 900, "archive remains three columns at 1024px");
-  assert.match(compactArchiveGrid[0], /grid-template-columns:\s*1fr/);
-  assert.doesNotMatch(archiveGrid, /grid-template-columns:\s*repeat\(2,/);
-  assert.match(card, /height:\s*100%/);
+  assert.match(archiveGrid, /display:\s*grid/);
+  assert.doesNotMatch(archiveGrid, /grid-template-columns:\s*repeat/);
+  assert.match(card, /display:\s*grid;[^}]*grid-template-columns:\s*[\d.]+% 1fr/);
   assert.doesNotMatch(styles, /\.archive-card:first-child/);
-  assert.match(media, /aspect-ratio:\s*16\s*\/\s*9/);
+  assert.match(media, /grid-row:\s*1 \/ 5/);
+  assert.match(media, /aspect-ratio:\s*4\s*\/\s*3/);
+  assert.match(styles, /\.archive-media img\s*\{[^}]*object-fit:\s*cover/);
+  const narrow = styles.match(/@media \(max-width: 480px\)\s*\{\s*\.archive-card[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(narrow, /\.archive-card\s*\{[^}]*display:\s*block/);
+  assert.match(narrow, /\.archive-media\s*\{[^}]*float:\s*right;[^}]*width:\s*\d+%/);
 });
 
 test("QQ remains a direct link while WeChat is a copyable dialog", () => {
@@ -1015,23 +1038,14 @@ test("homepage stops loading custom cursors and retains all three archive destin
   }
 });
 
-test("premium motion stages section copy and bounds glass lift and tilt", () => {
-  const stagedReveal = styles.match(/html\[data-motion="full"\]\[data-active-section\]\s+:where\([\s\S]*?\)\s*\{[^}]*\}/)?.[0] ?? "";
-  const activeReveal = styles.match(/html\[data-motion="full"\]\[data-active-section="archive"\]\s+#archive\s+:is\([^)]*\)\s*\{[^}]*\}/)?.[0] ?? "";
+test("glass lift and tilt start neutral and respect pointer and motion preferences", () => {
   const pointerTransform = styles.match(/html\[data-pointer-glass="true"\]\s+:is\(\.pointer-glass,\s*\.archive-card\)\s*\{[^}]*\}/)?.[0] ?? "";
   const finePointerHover = styles.match(/@media \(hover:\s*hover\) and \(pointer:\s*fine\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
 
-  assert.match(stagedReveal, /opacity:\s*\.18/);
-  assert.match(stagedReveal, /--reveal-y:\s*20px/);
-  assert.match(stagedReveal, /filter:\s*blur\(5px\)/);
-  assert.match(stagedReveal, /transition-delay:\s*var\(--reveal-delay\)/);
-  assert.match(styles, /:not\(\.pointer-glass\):not\(\.archive-card\)\s*\{[^}]*translateY\(var\(--reveal-y\)\)/);
-  assert.match(styles, /\.archive-card:nth-child\(2\)\s*\{[^}]*--reveal-delay:\s*80ms/);
-  assert.match(styles, /\.archive-card:nth-child\(3\)\s*\{[^}]*--reveal-delay:\s*160ms/);
-  assert.match(activeReveal, /opacity:\s*1/);
-  assert.match(activeReveal, /--reveal-y:\s*0px/);
-  assert.match(activeReveal, /filter:\s*none/);
-  assert.match(pointerTransform, /translateY\(calc\(var\(--reveal-y,\s*0px\) \+ var\(--glass-lift\)\)\)/);
+  assert.match(styles, /:is\(\.pointer-glass, \.archive-card\)\s*\{[^}]*--tilt-x:\s*0deg;[^}]*--tilt-y:\s*0deg;[^}]*--glass-lift:\s*0px/);
+  assert.match(styles, /:is\(\.pointer-glass, \.archive-card\)::after\s*\{[^}]*pointer-events:\s*none;[^}]*var\(--pointer-x\) var\(--pointer-y\)/);
+  assert.match(styles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.pointer-glass, \.archive-card,[^{]+\{ transform: none !important/);
+  assert.match(pointerTransform, /translateY\(var\(--glass-lift\)\)/);
   assert.match(pointerTransform, /rotateX\(var\(--tilt-x\)\)/);
   assert.match(pointerTransform, /rotateY\(var\(--tilt-y\)\)/);
   assert.match(finePointerHover, /--glass-lift:\s*-5px/);
@@ -1041,16 +1055,16 @@ test("premium motion stages section copy and bounds glass lift and tilt", () => 
   assert.match(script, /--tilt-y", `\$\{\(x - 0\.5\) \* 4\}deg`/);
 });
 
-test("active section reveal rules outrank the shared inactive reveal baseline", () => {
-  const sharedReveal = styles.match(/html\[data-motion="full"\]\[data-active-section\]\s+:where\([\s\S]*?\)\s*\{[^}]*\}/)?.[0] ?? "";
-  const sharedTranslation = styles.match(/html\[data-motion="full"\]\[data-active-section\]\s+:where\([\s\S]*?\):not\(\.pointer-glass\):not\(\.archive-card\)\s*\{[^}]*\}/)?.[0] ?? "";
-  const activeOrigin = styles.match(/html\[data-motion="full"\]\[data-active-section="origin"\]\s+#origin\s+:is\([^)]*\)\s*\{[^}]*\}/)?.[0] ?? "";
-
-  assert.match(sharedReveal, /opacity:\s*\.18/);
-  assert.match(sharedTranslation, /translateY\(var\(--reveal-y\)\)/);
-  assert.match(activeOrigin, /--reveal-y:\s*0px/);
-  assert.match(activeOrigin, /opacity:\s*1/);
-  assert.match(activeOrigin, /filter:\s*none/);
+test("profile spans three readable sections and returns to normal flow on phones", () => {
+  const biography = html.split('<div class="biography">')[1].split("</main>")[0];
+  assert.deepEqual([...biography.matchAll(/<section class="story-section (\w+)"/g)].map(match => match[1]),
+    ["identity", "archive", "connection"]);
+  assert.match(styles, /\.biography\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*[\d.]+% minmax\(0,\s*1fr\)/);
+  assert.match(styles, /\.bio-side\s*\{[^}]*position:\s*sticky;[^}]*top:\s*\d+px;[^}]*align-self:\s*start;[^}]*grid-row:\s*1 \/ 4/);
+  assert.match(styles, /\.biography \.story-section\s*\{[^}]*grid-column:\s*2/);
+  assert.match(phoneLayout, /\.biography\s*\{[^}]*display:\s*block/);
+  assert.match(phoneLayout, /\.bio-side\s*\{[^}]*position:\s*static/);
+  assert.doesNotMatch(styles, /--reveal-y|data-active-section[^\{]*\{[^}]*opacity:\s*0/);
 });
 
 test("scene-light pointer parallax is capped at twelve pixels and disabled with reduced motion", () => {
@@ -1074,7 +1088,8 @@ test("scene-light pointer parallax is capped at twelve pixels and disabled with 
   assert.equal(reduced.document.documentElement.style.getPropertyValue("--scene-light-offset-x"), "");
   assert.equal(reduced.document.documentElement.style.getPropertyValue("--scene-light-offset-y"), "");
   const reducedMotion = styles.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
-  assert.match(reducedMotion, /filter:\s*none !important/);
+  assert.match(reducedMotion, /\.page-backdrop::before, \.page-backdrop::after,[^{]+\{[^}]*transform:\s*none !important/);
+  assert.match(reducedMotion, /\*, \*::before, \*::after\s*\{[^}]*transition:\s*none !important/);
 });
 
 test("navigation, idle state, and close controls remain keyboard reachable", () => {
@@ -1082,26 +1097,28 @@ test("navigation, idle state, and close controls remain keyboard reachable", () 
   assert.match(script, /document\.documentElement\.dataset\.activeSection/);
   assert.match(script, /window\.setTimeout\([\s\S]*20000/);
   assert.match(script, /event\.key === "Escape"/);
-  assert.match(styles, /:focus-visible\s*\{/);
-  assert.match(styles, /@media \(max-width: 720px\)[\s\S]*\.section-rail\s*\{[\s\S]*display:\s*none/);
+  assert.match(styles, /a:focus-visible, button:focus-visible, input:focus-visible\s*\{[^}]*outline:\s*\d+px solid/);
+  assert.match(styles, /\.site-nav a:focus-visible\s*\{[^}]*color:/);
+  assert.match(styles, /\.site-nav \[aria-current\]\s*\{[^}]*color:\s*var\(--accent\)/);
+  assert.match(script, /link\.setAttribute\("aria-current", "page"\)/);
+  assert.doesNotMatch(html, /class="section-rail"/);
 });
 
-test("active section state drives reveal, light direction, and the bright Archive environment", () => {
+test("active section changes the sky lighting and brightens the archive", () => {
   assert.match(html, /class="origin-scroll-cue"[^>]*href="#identity"/);
-  const defaultSection = styles.match(/\.story-section > \.section-inner\s*\{[^}]*\}/)?.[0] ?? "";
   const activeArchive = styles.match(/html\[data-active-section="archive"\]\s*\{[^}]*\}/)?.[0] ?? "";
-  const archiveReveal = styles.match(/html\[data-motion="full"\]\[data-active-section="archive"\]\s+#archive > \.section-inner\s*\{[^}]*\}/)?.[0] ?? "";
   const backdrop = styles.match(/\.page-backdrop\s*\{[^}]*\}/)?.[0] ?? "";
   const mainLight = styles.match(/\.page-backdrop::before\s*\{[^}]*\}/)?.[0] ?? "";
   const scrollCue = styles.match(/\.origin-scroll-cue\s*\{[^}]*\}/)?.[0] ?? "";
 
-  assert.match(defaultSection, /opacity:\s*1/);
-  assert.match(defaultSection, /transform:\s*none/);
+  const sections = [...styles.matchAll(/html\[data-active-section="(\w+)"\]\s*\{[^}]*--main-light-x:\s*([^;]+);[^}]*--main-light-y:\s*([^;]+);/g)];
+  assert.deepEqual(sections.map(match => match[1]).sort(), ["archive", "connection", "identity", "origin"]);
+  assert.equal(new Set(sections.map(match => match.slice(2).join(","))).size, 4);
   assert.match(activeArchive, /--section-wash:\s*rgba\([^)]*\)/);
   assert.match(activeArchive, /--main-light-x:/);
   assert.match(activeArchive, /--backdrop-brightness:\s*1\.[1-9]/);
-  assert.match(archiveReveal, /opacity:\s*1/);
-  assert.match(archiveReveal, /transform:\s*none/);
+  assert.match(activeArchive, /--main-light-y:/);
+  assert.match(backdrop, /filter:\s*brightness\(var\(--backdrop-brightness\)\)/);
   assert.match(backdrop, /background-color:\s*var\(--section-wash\)/);
   assert.match(mainLight, /var\(--main-light-x\)/);
   assert.match(mainLight, /var\(--main-light-y\)/);
