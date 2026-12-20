@@ -1514,6 +1514,63 @@ test("one descent clock drives four project diagrams and resets on sampling", ()
   assert.deepEqual(progress(), [1, 1, 1, 1]);
 });
 
+test("the star crosses local rises on both slopes and reaches the minimum with the fourth project", () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const cards = Array.from({ length: 4 }, () => document.createElement("a"));
+  const { querySelector, querySelectorAll } = document;
+  const elements = new Map();
+  document.querySelector = selector => {
+    if (!elements.has(selector)) elements.set(selector, querySelector(selector));
+    return elements.get(selector);
+  };
+  document.querySelectorAll = selector => selector === ".dispatches a" ? cards : querySelectorAll(selector);
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  const star = document.querySelector("#descent-star");
+  const status = document.querySelector("#descent-status");
+  const trail = document.querySelector("#descent-trail");
+  const play = document.querySelector("#descent-toggle");
+  const offset = () => parseFloat(star.style.left) - 50;
+  const loss = () => Number(status.textContent.split("LOSS ")[1]);
+
+  for (const side of [-1, 1]) {
+    if (side === 1) document.querySelector("#resample").dispatch("click");
+    const start = offset();
+    assert.equal(Math.sign(start), side);
+    let previous = loss(), rising = false, climbs = 0;
+    for (let t = 0; t <= 14000; t += 100) {
+      if (t === 14000) {
+        runtime.runAnimationFrame(13999);
+        assert.ok(loss() > 0 && offset() !== 0 && cards[3].classList.contains("is-current"));
+      }
+      runtime.runAnimationFrame(t);
+      const fraction = t / 14000;
+      const progress = cards.map(card => Number(card.style.getPropertyValue("--progress")));
+      assert.ok(Math.abs(progress.reduce((a, b) => a + b) / 4 - fraction) < .01);
+      assert.ok(Math.abs(offset() / start - (1 - fraction)) < .03, `star at ${t}ms`);
+      const [x, y] = trail.getAttribute("points").split(" ").slice(-2).map(Number);
+      assert.ok(Math.abs(x / 920 * 100 - parseFloat(star.style.left)) < .01);
+      assert.ok(Math.abs(y / 160 * 100 - parseFloat(star.style.top)) < .01);
+      if (t < 14000) {
+        assert.ok(loss() > 0 && y < 144 && progress[3] < 1);
+        if (t > 0) assert.ok(cards[Math.floor(4 * fraction)].classList.contains("is-current"));
+      }
+      if (loss() > previous && !rising) climbs++;
+      rising = loss() > previous;
+      previous = loss();
+    }
+    assert.ok(climbs >= 2);
+    assert.equal(star.style.left, "50%");
+    assert.equal(star.style.top, "90%");
+    assert.equal(loss(), 0);
+    assert.equal(play.textContent, "重播");
+    assert.equal(runtime.animationFrameCount(), 0);
+  }
+  play.dispatch("click");
+  assert.ok(offset() > 0);
+  assert.equal(runtime.animationFrameCount(), 1);
+});
+
 test("click feedback fans across a full circle with multiple travel distances", () => {
   const runtime = createMusicRuntime();
   const { document } = runtime;

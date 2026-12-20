@@ -724,52 +724,61 @@ function setupDescent() {
     });
   }
 
-  const loss = x => x * x / 2 + .12 * (1 - Math.cos(3 * x));
+  const duration = 14000;
+  const loss = x => x * x / 2 + .4 * (1 - Math.cos(9.6 * x));
+  const gradient = x => x + .4 * 9.6 * Math.sin(9.6 * x);
   const px = x => 460 + 144 * x;
-  const py = x => 144 - 26 * loss(x);
+  const py = x => 144 - 22 * loss(x);
   const point = x => `${px(x)} ${py(x)}`;
   const curve = Array.from({ length: 241 }, (_, i) => point(i / 40 - 3));
   document.querySelector("#descent-curve").setAttribute("d", "M" + curve.join(" L"));
 
   let start = -2.85;
-  let path, step, frame, lastTime;
+  let path, elapsed, frame, lastTime;
 
-  function draw(position) {
-    syncProjects(position / (path.length - 1));
-    const index = Math.floor(position);
-    const a = path[index];
-    const x = a + ((path[index + 1] ?? a) - a) * (position - index);
+  function draw() {
+    // Retime the momentum steps by horizontal distance, one quarter per project.
+    const fraction = elapsed / duration;
+    syncProjects(fraction);
+    const x = start * (1 - fraction);
+    const index = path.findLastIndex(value => Math.abs(value) >= Math.abs(x));
     drawBeam(px(x) / 920, py(x) / 160);
     star.style.left = `${px(x) / 920 * 100}%`;
     star.style.top = `${py(x) / 160 * 100}%`;
     trail.setAttribute("points", [...path.slice(0, index + 1), x].map(point).join(" "));
-    status.textContent = `STEP ${String(index).padStart(2, "0")}   /   LOSS ${loss(x).toFixed(4)}`;
+    const value = loss(x);
+    const label = value > 0 && value < .00005 ? value.toExponential(1) : value.toFixed(4);
+    status.textContent = `STEP ${String(index).padStart(2, "0")}   /   LOSS ${label}`;
   }
 
   function reset() {
     path = [start];
-    // Gradient descent on f(x) = x²/2 + 0.12(1 − cos 3x).
-    while (Math.abs(path.at(-1)) > .005) {
-      const x = path.at(-1);
-      path.push(x - .095 * (x + .36 * Math.sin(3 * x)));
+    // Momentum carries the descent over local peaks. Stop at the first crossing of zero.
+    let velocity = 0;
+    let x = start;
+    while (path.length < 200) {
+      velocity = .99 * velocity - .00025 * gradient(x);
+      x += velocity;
+      if (x * start <= 0) break;
+      path.push(x);
     }
-    step = 0;
-    draw(step);
+    path.push(0);
+    elapsed = 0;
+    draw();
   }
 
   function pause() {
     if (frame != null) window.cancelAnimationFrame(frame);
     frame = null;
     toggle.removeAttribute("data-playing");
-    toggle.textContent = step === path.length - 1 ? "重播" : "继续";
+    toggle.textContent = elapsed === duration ? "重播" : "继续";
   }
 
   function advance(time) {
-    const end = path.length - 1;
-    step = reduceMotionQuery.matches ? end : Math.min(end, step + Math.min(time - lastTime, 250) / 310);
+    elapsed = reduceMotionQuery.matches ? duration : Math.min(duration, elapsed + Math.min(time - lastTime, 250));
     lastTime = time;
-    draw(step);
-    if (step === end) pause();
+    draw();
+    if (elapsed === duration) pause();
     else frame = window.requestAnimationFrame(advance);
   }
 
@@ -785,12 +794,12 @@ function setupDescent() {
   else play();
   toggle.addEventListener("click", () => {
     if (frame != null) return pause();
-    if (step === path.length - 1) reset();
+    if (elapsed === duration) reset();
     play();
   });
   sample.addEventListener("click", () => {
     pause();
-    start = -Math.sign(start) * (2.2 + .8 * Math.random());
+    start = -Math.sign(start) * (2.7 + .3 * Math.random());
     reset();
     play();
   });
