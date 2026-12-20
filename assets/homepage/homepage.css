@@ -174,9 +174,17 @@ h2 { font-size: 34px; }
   clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
 }
 #descent-status { position: absolute; top: 18%; width: 100%; text-align: center; color: var(--muted); font: 12px ui-monospace, Menlo, monospace; }
+#descent-project {
+  position: absolute;
+  top: 36%;
+  width: 100%;
+  text-align: center;
+  color: var(--accent);
+  font: italic clamp(16px, 1.65vw, 24px) Georgia, serif;
+}
 .origin-closing-phrase { background: #fd99472b; color: #ffb788; }
 .dispatches { grid-area: entries; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 32px; width: 100%; }
-.dispatches a { border-top: 1px solid var(--line); padding: 12px 0; --tone: #ffac83; }
+.dispatches a { position: relative; border-top: 1px solid var(--line); padding: 12px 0; --tone: #ffac83; }
 .dispatches a:nth-child(2) { --tone: #84d7c6; }
 .dispatches a:nth-child(3) { --tone: #cdb6f5; }
 .dispatches a:nth-child(4) { --tone: var(--accent); }
@@ -191,9 +199,31 @@ h2 { font-size: 34px; }
 }
 .dispatches text { font: 11px ui-monospace, Menlo, monospace; stroke: none; fill: currentColor; }
 .dispatches .signal { stroke-width: 2; stroke-opacity: .92; }
+.dispatches a::before {
+  content: "";
+  position: absolute;
+  inset: -1px 0 auto;
+  height: 2px;
+  background: var(--tone);
+  box-shadow: 0 0 10px var(--tone);
+  transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+.dispatches a.is-current {
+  background: linear-gradient(160deg, color-mix(in srgb, var(--tone) 16%, transparent), transparent 78%);
+}
+.dispatches .is-current strong, .dispatches .is-visited strong { color: var(--tone); }
+.dispatches .is-current small::before { box-shadow: 0 0 12px 2px var(--tone); }
+.dispatches .is-current em {
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 38%, transparent) calc(100% * var(--progress)), transparent 0);
+}
 @media (prefers-reduced-motion: no-preference) {
-  .dispatches a:is(:hover, :focus-visible) .signal { animation: trace .7s ease-out; filter: drop-shadow(0 0 3px currentColor); }
-  @keyframes trace { from { stroke-dasharray: 0 240; } to { stroke-dasharray: 240 0; } }
+  .dispatches .is-current .signal {
+    stroke-dasharray: var(--progress) 1;
+    filter: drop-shadow(0 0 4px currentColor);
+  }
+  .dispatches a:not(.is-current):is(:hover, :focus-visible) .signal { animation: trace .7s ease-out; filter: drop-shadow(0 0 3px currentColor); }
+  @keyframes trace { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 1; } }
 }
 .dispatches small { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
 .dispatches small::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); margin-right: 10px; }
@@ -595,6 +625,7 @@ a:active, button:active { transform: translateY(1px); }
 }
 
 .sky-motion, .click-stars { pointer-events: none; }
+.sky-motion svg { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   .sky-motion::before, .sky-motion::after {
     content: "";
@@ -611,17 +642,52 @@ a:active, button:active { transform: translateY(1px); }
     animation-duration: 41s, 4.3s;
     animation-delay: -19s, -3s;
   }
+  .sky-motion svg {
+    display: block;
+    position: absolute;
+    bottom: -4%;
+    left: -18%;
+    width: 136%;
+    height: min(46vh, 34vw + 120px);
+    overflow: visible;
+    animation: aurora-drift 9s ease-in-out infinite alternate;
+  }
+  .sky-motion g {
+    animation: aurora-sway 6s -3s ease-in-out infinite alternate;
+    transform-origin: center;
+  }
   .sky-motion i {
     position: absolute;
-    top: 9%;
-    left: 78%;
-    width: clamp(80px, 12vw, 168px);
+    top: 7%;
+    left: 87%;
+    width: clamp(84px, 13vw, 190px);
     height: 2px;
     opacity: 0;
-    background: linear-gradient(90deg, #ffe1a5, #a3dcff 9%, transparent);
-    filter: drop-shadow(0 0 3px #8edbff);
-    animation: sky-meteor 15s 2s linear infinite;
+    background: linear-gradient(90deg, #ffe7b6, #b5e6ff99 22%, transparent);
+    filter: drop-shadow(0 0 4px #8edbff);
+    transform-origin: left;
+    animation: sky-meteor 12s -.45s linear infinite;
   }
+  .sky-motion i::before {
+    content: "";
+    position: absolute;
+    inset: -1px auto auto -2px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: #fffbea;
+    box-shadow: 0 0 7px 2px #ffdfa2;
+  }
+  .sky-motion i:nth-of-type(2) { top: 25%; left: 37%; animation-delay: -8s; width: 8vw; }
+  .sky-motion i:nth-of-type(3) { top: 48%; left: 102%; animation-delay: -4s; }
+}
+@keyframes aurora-drift {
+  from { transform: translate(-9%, 6%) skewY(3deg); opacity: .62; }
+  to { transform: translate(9%, -5%) skewY(-3deg); opacity: .95; }
+}
+@keyframes aurora-sway {
+  from { transform: scaleY(.74); }
+  to { transform: scaleY(1.18); }
 }
 @keyframes sky-drift {
   from { transform: translate(54px, -24px); }
@@ -629,22 +695,36 @@ a:active, button:active { transform: translateY(1px); }
 }
 @keyframes sky-twinkle { from { opacity: .18; } to { opacity: .92; } }
 @keyframes sky-meteor {
-  0% { transform: rotate(-28deg); }
-  2% { opacity: .9; }
-  9%, 100% { transform: rotate(-28deg) translateX(-52vw); opacity: 0; }
+  0% { transform: rotate(-28deg) scaleX(.12); }
+  2%, 6% { opacity: .96; }
+  5% { transform: rotate(-28deg) translateX(-23vw) scaleX(1); }
+  12%, 100% { transform: rotate(-28deg) translateX(-55vw) scaleX(.15); opacity: 0; }
 }
 
-.click-stars { position: fixed; z-index: 100; animation: stars-fade .55s ease-in forwards; }
+.click-stars { position: fixed; z-index: 100; animation: stars-fade .85s ease-in forwards; }
+.click-stars::before {
+  content: "";
+  position: absolute;
+  inset: -22px;
+  border-radius: 50%;
+  border: 1px solid #fff4be;
+  box-shadow: 0 0 14px #ffc457aa, inset 0 0 12px #94cfff;
+  animation: star-ring .55s ease-out both;
+}
 .click-stars i {
   position: absolute;
-  inset: -5px;
-  background: #ffe099;
+  inset: -7px;
+  background: #ffda79;
   clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 63%, 50% 100%, 38% 63%, 0 50%, 38% 37%);
-  animation: stars-scatter .55s ease-out forwards;
+  animation: stars-scatter .85s cubic-bezier(.1,.63,.29,1) both;
 }
-.click-stars i:nth-child(even) { background: #bceaff; --distance: 27px; }
-@keyframes stars-fade { to { opacity: 0; } }
+.click-stars i:nth-child(even) { background: #a9ebff; inset: -5px; }
+.click-stars i:nth-child(3n) { background: #fffdec; inset: -3px; border-radius: 50%; clip-path: none; }
+.click-stars i:nth-child(5n) { inset: -9px; }
+@keyframes star-ring { from { transform: scale(.2); } to { transform: scale(2.8); opacity: 0; } }
+@keyframes stars-fade { 45% { opacity: 1; } to { opacity: 0; } }
 @keyframes stars-scatter {
-  from { transform: rotate(var(--angle)) translateY(4px); }
-  to { transform: rotate(var(--angle)) translateY(var(--distance, 42px)) scale(.35); }
+  from { transform: rotate(var(--angle)) translateY(3px) scale(.45); }
+  35% { transform: rotate(var(--angle)) translateY(calc(var(--distance) * .68)) scale(1); }
+  to { transform: rotate(var(--angle)) translateY(var(--distance)) scale(.32); }
 }

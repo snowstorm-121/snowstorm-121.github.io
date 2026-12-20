@@ -1479,3 +1479,54 @@ test("sky motion and click stars respect user preferences and leave controls int
   assert.match(script, /pointerdown[^]*?reduceMotionQuery.matches[^]*?event.clientX[^]*?event.clientY/);
   assert.match(script, /Promise\.allSettled\(burst\.getAnimations.*burst\.remove/);
 });
+
+test("one descent clock drives four project diagrams and resets on sampling", () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const cards = Array.from({ length: 4 }, () => document.createElement("a"));
+  const play = document.createElement("button");
+  const sample = document.createElement("button");
+  const { querySelector, querySelectorAll } = document;
+  document.querySelector = s => ({ "#descent-toggle": play, "#resample": sample }[s] ?? querySelector(s));
+  document.querySelectorAll = s => s === ".dispatches a" ? cards : querySelectorAll(s);
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  const progress = () => cards.map(card => Number(card.style.getPropertyValue("--progress")));
+  play.dispatch("click");
+  runtime.runAnimationFrame(0);
+  const seen = new Set();
+  for (let t=100; t<=16000; t+=100) {
+    runtime.runAnimationFrame(t);
+    const active = cards.findIndex(card => card.classList.contains("is-current"));
+    if (active >= 0) seen.add(active);
+    if (t === 500) {
+      const snapshot = progress();
+      play.dispatch("click");
+      runtime.runAnimationFrame(600);
+      assert.deepEqual(progress(), snapshot);
+      play.dispatch("click");
+    }
+  }
+  assert.deepEqual([...seen], [0, 1, 2, 3]);
+  assert.deepEqual(progress(), [1, 1, 1, 1]);
+  sample.dispatch("click");
+  assert.deepEqual(progress(), [0, 0, 0, 0]);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  assert.deepEqual(progress(), [1, 1, 1, 1]);
+});
+
+test("click feedback fans across a full circle with multiple travel distances", () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  document.body = document.createElement("body");
+  const create = document.createElement;
+  document.createElement = tag => Object.assign(create(tag), { getAnimations: () => [] });
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  runtime.window.dispatch("pointerdown", {button:0, isPrimary:true, target:{closest:()=>null}, clientX:123, clientY:87});
+  const burst = document.body.children[0];
+  assert.equal(burst.style.left,"123px");
+  assert.equal(burst.style.top,"87px");
+  assert.ok(burst.children.length >= 24);
+  const values = key => burst.children.map(x=>parseFloat(x.style.getPropertyValue(key)));
+  assert.equal(new Set(values("--angle").map(x=>Math.floor(x/45))).size,8);
+  assert.ok(Math.max(...values("--distance")) >= 100);
+});

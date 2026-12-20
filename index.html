@@ -12,7 +12,28 @@
   <script src="./assets/homepage/homepage.js" defer></script>
 </head>
 <body>
-  <div class="page-backdrop" aria-hidden="true"><div class="sky-motion"><i></i></div></div>
+  <div class="page-backdrop" aria-hidden="true">
+    <div class="sky-motion">
+      <svg viewBox="0 0 1440 360" preserveAspectRatio="none" focusable="false">
+        <defs>
+          <linearGradient id="aurora-light">
+            <stop stop-color="#7390ff"/>
+            <stop offset=".24" stop-color="#64f5dc"/>
+            <stop offset=".5" stop-color="#669eff" stop-opacity=".32"/>
+            <stop offset=".77" stop-color="#7de7ff"/>
+            <stop offset="1" stop-color="#be96ff"/>
+          </linearGradient>
+          <path id="aurora-fold" d="M0 126 C230 360 398 62 564 199 S855 317 1022 194 S1270 98 1440 240"/>
+        </defs>
+        <g fill="none" stroke="url(#aurora-light)">
+          <use href="#aurora-fold" y="-50" stroke-width="108" opacity=".19" style="filter:blur(36px)"/>
+          <use href="#aurora-fold" y="-12" stroke-width="35" opacity=".26" style="filter:blur(14px)"/>
+          <use href="#aurora-fold" stroke-width="6" opacity=".4" style="filter:blur(4px)"/>
+        </g>
+      </svg>
+      <i></i><i></i><i></i>
+    </div>
+  </div>
 
   <header class="site-header">
     <a class="brand" href="#origin" data-section-link>Snowstorm</a>
@@ -50,6 +71,7 @@
             </svg>
             <i id="descent-star" aria-hidden="true"></i>
             <div id="descent-status"></div>
+            <div id="descent-project" aria-live="polite"></div>
           </div>
         </div>
         <div class="dispatches" lang="en">
@@ -59,7 +81,7 @@
             <span>Can I trace an answer to <em>the exact passage</em> in a paper?</span>
             <svg viewBox="0 0 254 36" aria-hidden="true">
               <path d="M3 5h51M3 12h45M3 19h52M3 26h33M61 19C98 19 108 9 140 9H156M140 9l-5-4m5 4-5 4"/>
-              <path class="signal" d="M3 19h52"/>
+              <path class="signal" pathLength="1" d="M3 19h52"/>
               <text x="167" y="13">[ source ]</text>
             </svg>
           </a>
@@ -70,7 +92,7 @@
             <svg viewBox="0 0 254 36" aria-hidden="true">
               <path d="M4 18H65M147 18h50m-6-5 6 5-6 5"/>
               <rect x="68" y="5" width="76" height="26" rx="12"/>
-              <path class="signal" d="m78 18 4 4 6-8"/>
+              <path class="signal" pathLength="1" d="m78 18 4 4 6-8"/>
               <text x="93" y="22">verify</text><text x="207" y="22">save</text>
             </svg>
           </a>
@@ -80,7 +102,7 @@
             <span>Which <em>tool decisions</em> change after fine-tuning?</span>
             <svg viewBox="0 0 254 36" aria-hidden="true">
               <path d="M4 18H44C72 18 66 7 106 7H178M44 18C72 18 66 29 106 29H178"/>
-              <path class="signal" d="M4 18H44C72 18 66 7 106 7H178"/>
+              <path class="signal" pathLength="1" d="M4 18H44C72 18 66 7 106 7H178"/>
               <text x="185" y="11">call</text><text x="185" y="33">no call</text>
             </svg>
           </a>
@@ -91,7 +113,7 @@
             <svg viewBox="0 0 254 36" aria-hidden="true">
               <path d="M4 18H39V5H171V18H212m-6-5 6 5-6 5M39 18v9h22M94 27h24M151 27h20v-9"/>
               <text x="74" y="31">A</text><text x="131" y="31">B</text>
-              <rect class="signal" x="119" y="19" width="31" height="16" rx="2"/><text x="223" y="22">+</text>
+              <rect class="signal" pathLength="1" x="119" y="19" width="31" height="16" rx="2"/><text x="223" y="22">+</text>
             </svg>
           </a>
         </div>

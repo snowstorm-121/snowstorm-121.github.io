@@ -636,6 +636,27 @@ function setupDescent() {
   const status = document.querySelector("#descent-status");
   const star = document.querySelector("#descent-star");
   const trail = document.querySelector("#descent-trail");
+  const cards = [...document.querySelectorAll(".dispatches a")];
+  const project = document.querySelector("#descent-project");
+  let current = -1;
+
+  function syncProjects(fraction) {
+    if (!cards.length) return;
+    const stage = fraction * cards.length;
+    const active = fraction > 0 && fraction < 1 ? Math.floor(stage) : -1;
+    if (current !== active || fraction === 0 || fraction === 1) {
+      current = active;
+      cards.forEach((card, i) => card.classList.toggle("is-current", i === current));
+      project.textContent = current < 0 ? (fraction ? "✦  Journey complete" : "")
+        : cards[current].querySelector("small").textContent[0] + "  /  " + cards[current].querySelector("strong").textContent;
+    }
+    cards.forEach((card, i) => {
+      const progress = Math.max(0, Math.min(1, stage - i));
+      card.style.setProperty("--progress", progress);
+      card.classList.toggle("is-visited", progress === 1);
+    });
+  }
+
   const loss = x => x * x / 2 + .12 * (1 - Math.cos(3 * x));
   const px = x => 460 + 144 * x;
   const py = x => 144 - 26 * loss(x);
@@ -647,6 +668,7 @@ function setupDescent() {
   let path, step, frame, lastTime;
 
   function draw(position) {
+    syncProjects(position / (path.length - 1));
     const index = Math.floor(position);
     const a = path[index];
     const x = a + ((path[index + 1] ?? a) - a) * (position - index);
@@ -676,7 +698,7 @@ function setupDescent() {
 
   function advance(time) {
     const end = path.length - 1;
-    step = reduceMotionQuery.matches ? end : Math.min(end, step + (time - lastTime) / 210);
+    step = reduceMotionQuery.matches ? end : Math.min(end, step + (time - lastTime) / 260);
     lastTime = time;
     draw(step);
     if (step === end) pause();
@@ -764,9 +786,11 @@ window.addEventListener("pointerdown", (event) => {
   burst.setAttribute("aria-hidden", "true");
   burst.style.left = `${event.clientX}px`;
   burst.style.top = `${event.clientY}px`;
-  for (let i = 0; i < 8; i++) {
+  const count = 32;
+  for (let i = 0; i < count; i++) {
     const star = document.createElement("i");
-    star.style.setProperty("--angle", `${i * 45}deg`);
+    star.style.setProperty("--angle", `${(i + Math.random() * .7) * 360 / count}deg`);
+    star.style.setProperty("--distance", `${(i % 2 ? 115 : 62) + Math.random() * 54}px`);
     burst.append(star);
   }
   document.body.append(burst);
