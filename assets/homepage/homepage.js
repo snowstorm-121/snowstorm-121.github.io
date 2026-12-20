@@ -877,10 +877,10 @@ window.addEventListener("pointerdown", (event) => {
       flake.style.setProperty("--distance", `${distance}px`);
       flake.style.setProperty("--size", `${1.5 + Math.random() * 2.5}px`);
       flake.style.setProperty("--delay", `${delay}ms`);
-      flake.style.setProperty("--duration", `${760 + Math.random() * 260}ms`);
-      flake.style.setProperty("--fall", `${45 + Math.random() * 45}px`);
+      flake.style.setProperty("--duration", `${2450 + Math.random() * 650}ms`);
+      flake.style.setProperty("--fall", `${80 + Math.random() * 45}px`);
       flake.style.setProperty("--spin", `${(Math.random() - .5) * 520}deg`);
-      flake.style.setProperty("--drift", `${(Math.random() - .5) * 18}px`);
+      flake.style.setProperty("--drift", `${16 + Math.random() * 20}px`);
       spill.append(flake);
     }
   }

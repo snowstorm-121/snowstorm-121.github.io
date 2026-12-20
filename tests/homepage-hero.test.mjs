@@ -1624,15 +1624,17 @@ test("irregular flakes scatter from the primary pointer and disappear after all 
   assert.equal(first.length, 8);
   assert.ok(distances.every((distance, i) => delays[i] || (distance >= 130 && distance <= 190)));
   const durations = values("--duration");
-  assert.ok(durations.every(ms => ms >= 760 && ms <= 1020));
-  assert.ok(Math.max(...durations) - Math.min(...durations) > 150);
-  assert.ok(values("--fall").every(px => px >= 45 && px <= 90));
+  assert.ok(durations.every(ms => ms >= 2450 && ms <= 3100));
+  assert.ok(Math.max(...durations) - Math.min(...durations) > 450);
+  assert.ok(values("--fall").every(px => px >= 80 && px <= 125));
   assert.equal(new Set(first.map(angle => Math.floor(angle / 45))).size, 8);
   assert.ok(delays.every(delay => delay >= 0 && delay <= 150));
   assert.ok(new Set(delays.map(delay => Math.floor(delay / 10))).size >= 12);
   assert.ok(distances.every((distance, i) => delays[i] < 100 || distance < 55));
   assert.ok(values("--spin").some(spin => spin < 0) && values("--spin").some(spin => spin > 0));
-  assert.ok(values("--drift").every(Number.isFinite));
+  const drift = values("--drift");
+  assert.ok(drift.every(px => px >= 16 && px <= 36));
+  assert.ok(Math.max(...drift) - Math.min(...drift) > 12);
   const positions = ["123.5px", "0px"];
   for (let x = 3; x <= 12; x++) {
     press({ clientX: x });
@@ -1659,9 +1661,11 @@ test("small polygon flakes turn, slow down, drift down and fade in both themes",
   assert.doesNotMatch(spill, /\.click-stars::|radial-gradient|box-shadow|border-radius|stars-scatter|star-ring/);
   assert.ok(new Set(spill.match(/clip-path: polygon\([^)]+\)/g)).size >= 3);
   assert.match(spill, /animation: flake var\(--duration\) linear var\(--delay\) both/);
-  assert.match(spill, /@keyframes flake[^]*translateX\(0\)[^]*translateX\(var\(--distance\)\) rotate\(var\(--spin\)\) scale\(\.\d+\)[^}]*opacity: 0/);
-  assert.match(spill, /27% \{ translate: 0 0; transform: translateX\(var\(--distance\)\)/);
-  assert.match(spill, /translate: var\(--drift\) var\(--fall\)/);
+  assert.match(spill, /flake-sway var\(--duration\) ease-in-out var\(--delay\) both/);
+  assert.match(spill, /9% \{ transform: translateY\(0\).*translateX\(var\(--distance\)\).*scale\(1\)/);
+  assert.match(spill, /55% \{ transform: translateY\(calc\(var\(--fall\) \* \.5\)\).*scale\(1\); opacity: \.9/);
+  assert.match(spill, /to \{ transform: translateY\(var\(--fall\)\).*rotate\(var\(--spin\)\).*opacity: 0/);
+  assert.match(spill, /@keyframes flake-sway[^]*9% .*translate: 0[^]*32% .*translate: var\(--drift\)[^]*65% .*translate: calc\(var\(--drift\) \* -[^]*to .*translate: var\(--drift\)/);
 });
 
 test("the active diagram follows the project and respects reduced motion on entry", () => {
