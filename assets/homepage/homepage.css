@@ -262,7 +262,7 @@ h2 { font-size: 34px; }
   .dispatches a:not(.is-current):is(:hover, :focus-visible) .signal { animation: trace .7s ease-out; filter: drop-shadow(0 0 3px currentColor); }
   @keyframes trace { from { stroke-dasharray: 0 1; } to { stroke-dasharray: 1 1; } }
 }
-.dispatches small { font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
+.dispatches small { display: inline-block; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
 .dispatches small::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); margin-right: 10px; }
 .dispatches strong { display: block; margin: 10px 0 8px; font-size: 15px; font-weight: 500; }
 .dispatches span { font: clamp(17px, 1.36vw, 21px)/1.52 Georgia, serif; }
