@@ -47,6 +47,14 @@
 <li class="toc-level-3"><a href="#section-11">CISPO：裁剪权重，保留梯度路径</a></li>
 <li class="toc-level-3"><a href="#section-12">用自动微分复核</a></li>
 <li class="toc-level-2"><a href="#section-13">复习卡片</a></li>
+<li class="toc-level-2"><a href="#section-14">2.6 这次究竟训练了什么</a></li>
+<li class="toc-level-2"><a href="#section-15">2.7 魔搭与 PyTRIO 实战</a></li>
+<li class="toc-level-3"><a href="#section-16">重启后，终端明明显示虚拟环境却找不到包</a></li>
+<li class="toc-level-3"><a href="#section-17">数据已经上传，为什么脚本还想联网</a></li>
+<li class="toc-level-3"><a href="#section-18">第一次试跑，满分却没有更新</a></li>
+<li class="toc-level-3"><a href="#training-log">正式训练与终端原图</a></li>
+<li class="toc-level-3"><a href="#section-20">40 道题，哪些提供了训练信号</a></li>
+<li class="toc-level-2"><a href="#section-21">2.8 怎样衡量训练效果</a></li>
           </ol>
         </details>
       </aside>
@@ -57,10 +65,11 @@
 <a href="https://github.com/datawhalechina/agentic-rl-lab">课程仓库</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py">同步训练源码</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/02-demo-async.py">异步版对照</a></p>
 </aside>
 <h1>从一道数学题追到一个 token 的梯度</h1>
-<p><em>Task 2　·　2.1～2.5 已完成　｜　2026-12-19　·　手算与本地 PyTorch 验证</em></p>
+<p><em>Task 2　·　2026-12-20　｜　GRPO 训练完成　·　测试集对照待做</em></p>
 <p>一道题采样 4 次，4 次都答对了，为什么模型反而学不到这组回答的相对优劣？还有一种更容易混淆的情况，<strong>PPO 的 Loss 明明是 0.8，梯度却是 0。</strong> 这两种“零”发生在训练的不同环节。</p>
 <p><strong>数据</strong>　<a href="#section-1">判分</a>　→　<a href="#section-2">采样</a>　→　<a href="#section-4">组内优势</a>　→　<a href="#section-7">Datum</a><br>
-<strong>梯度</strong>　<a href="#section-8">三种损失</a>　·　<a href="#section-10">为什么取 min</a>　·　<a href="#section-12">PyTorch 验证</a>　·　<a href="#section-13">自测</a></p>
+<strong>梯度</strong>　<a href="#section-8">三种损失</a>　·　<a href="#section-10">为什么取 min</a>　·　<a href="#section-12">PyTorch 验证</a>　·　<a href="#section-13">自测</a><br>
+<strong>实战</strong>　<a href="#section-14">权重更新</a>　·　<a href="#section-15">踩坑记录</a>　·　<a href="#training-log">运行截图</a>　·　<a href="#section-21">评测设计</a></p>
 
 <h2 id="section-1">2.1 苹果题怎样判分</h2>
 <p><strong>题目</strong>　商店有 20 箱苹果，每箱 50 个，一共有多少个苹果？</p>
@@ -453,7 +462,226 @@ for name, loss in losses.items():
 <details class="aside question"><summary>PPO 的概率比为 2，一定没有梯度吗？</summary>
 <p>在演示范围内，正优势时选裁剪目标，负优势时选原始目标。只知道概率比还不够，必须知道优势的符号。</p>
 </details>
-<p><strong>进度</strong>　已完成 2.1～2.5。下一节从 2.6 策略更新与权重同步开始。2.7 远端训练与 2.8 评测尚未开展。上面的数字来自课堂手算和本地张量示例，不代表 GSM8K 实测成绩。</p>
+<h2 id="section-14">2.6 这次究竟训练了什么</h2>
+<p>我做完第一次采样时，最困惑的是，千问已经训练好了，我还在训练什么？</p>
+<p>这次使用已有的 <strong>Qwen/Qwen3.5-4B</strong> 作为底座，冻结底座权重，更新 rank 为 32 的 LoRA 参数。模型自己生成解题过程，判分程序只从参考解答里提取最终数字。即使一次更新让高分回答更容易出现，也要再看新题，才能判断这种变化有没有用。</p>
+<p><a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L584-L710">同步脚本主循环</a>里，我主要跟踪三个调用。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>时机</th>
+<th>调用</th>
+<th>发生了什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每轮开始</td>
+<td><code>save_weights_and_get_sampling_client()</code></td>
+<td>用当前 LoRA 权重创建采样客户端，记录采样时的旧 logprob</td>
+</tr>
+<tr>
+<td>筛完退化组</td>
+<td><code>forward_backward()</code></td>
+<td>对保留下来的 Datum 计算当前 logprob、损失和参数梯度</td>
+</tr>
+<tr>
+<td>有训练数据时</td>
+<td><code>optim_step()</code></td>
+<td>Adam 更新 LoRA，下一轮重新同步采样权重</td>
+</tr>
+</tbody>
+</table></div>
+<p>魔搭 CPU 负责读题、判分、算优势和组织训练，PyTRIO 负责模型采样和参数更新。脚本在循环结束后还会保存采样权重，哪怕整轮都没能更新。第一次试跑恰好验证了这一点。</p>
+<h2 id="section-15">2.7 魔搭与 PyTRIO 实战</h2>
+<h3 id="section-16">重启后，终端明明显示虚拟环境却找不到包</h3>
+<p>终端前缀还写着 <code>(agentic-rl-lab)</code>，但 <code>which python</code> 指向 <code>/usr/local/bin/python</code>，版本退回 3.11.11。最初以为 1.3 GB 的依赖都丢了。检查后发现，项目留在 <code>/mnt/workspace</code>，而 <code>.venv/bin/python</code> 仍指向已经消失的 <code>/root/.local/share/uv/python/</code>。</p>
+<pre><code class="language-bash">which python
+ls -l .venv/bin/python*
+cat .venv/pyvenv.cfg
+du -sh .venv
+</code></pre>
+<p>pip 在多个索引都返回 <code>from versions: none</code>，GitHub 下载一度只有约 0.9 KB/s，改用镜像直链又遇到 403。最后在 Mac 下载并校验 <strong>Linux x86_64</strong> 版 uv 和 Python，上传离线包，把解释器放在 <code>/mnt/workspace/.tools/</code>。先试载已有依赖，再备份并修复软链接和 <code>pyvenv.cfg</code>，保留原来的包。</p>
+<p><strong>下次开机</strong>，用这几行检查解释器和登录状态。</p>
+<pre><code class="language-bash">source /mnt/workspace/activate_rl.sh
+which python
+python --version
+uv --version
+trio status
+trio model list --name Qwen/Qwen3.5-4B
+</code></pre>
+<p>这次恢复后是 Python 3.13.18、uv 0.13.15。遇到 <code>API key is required</code> 时，在魔搭终端交互执行 <code>trio login</code>。恢复虚拟环境不会自动恢复登录凭据。</p>
+<h3 id="section-17">数据已经上传，为什么脚本还想联网</h3>
+<p>第一次提示 <code>No such file or directory</code>，原因是压缩包还在 Mac。上传后，离线脚本检查了 7,473 条训练样本和 1,319 条测试样本，全部有题目和答案标记。第一题 Natalia 四月卖出 48 个发夹，五月卖出一半，标准答案提取为 <strong>72</strong>。</p>
+<p>官方脚本仍按仓库名加载数据。我保留原稿，在 <code>experiments/grpo/my-grpo.py</code> 中改为按脚本位置找训练文件，避免切换目录后路径出错。</p>
+<pre><code class="language-python">dataset = load_dataset(
+    &quot;parquet&quot;,
+    data_files=str(Path(__file__).resolve().parents[2]
+                   / &quot;data/gsm8k/main/train.parquet&quot;),
+    split=&quot;train&quot;,
+)
+</code></pre>
+<p>在魔搭上先用四条模拟回答跑判分，得到 <code>[1, 0, 0, 1]</code>，组内优势为 <code>[0.5, -0.5, -0.5, 0.5]</code>。真正创建远端客户端后，ModelScope 另外下载了 10 个分词器相关文件。正式训练出现缓存版本提示，仍顺利保存了权重。Hugging Face 的离线选项只管对应组件。</p>
+<h3 id="section-18">第一次试跑，满分却没有更新</h3>
+<p>只取第一题，采样 4 条，每条最多 256 个 token。耗时 141.61 秒。看到 <code>reward: 1.000</code> 和保存成功时，我还得回头看中间三列。</p>
+<pre><code class="language-text">degenerate: 100% | datums: 0 | train_tokens: 0 | loss_mean: n/a
+</code></pre>
+<p>四条回答都通过了判分，减去均值 1 后优势全为零。这个例子里，<code>n/a</code> 表示这一步跳过了训练。保存成功只能说明有一份可以用于采样的权重。</p>
+<h3 id="training-log">正式训练与终端原图</h3>
+<p><strong>2026-12-20　·　Qwen3.5-4B　·　LoRA rank 32　·　Importance Sampling</strong></p>
+<p>沿用同步版，增加题目数和组内采样数。运行时关闭了 SwanLab，下面所有统计都来自这次终端日志。命令留作复现记录，重新执行会产生远端费用。</p>
+<pre><code class="language-bash">source /mnt/workspace/activate_rl.sh
+cd /mnt/workspace/agentic-rl-lab-main
+HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 python experiments/grpo/my-grpo.py \
+  --base-model Qwen/Qwen3.5-4B \
+  --steps 10 --batch-size 4 --group-size 8 \
+  --max-tokens 512 --temperature 1.0 --learning-rate 4e-5 \
+  --loss-fn importance_sampling --swanlab-mode disabled
+</code></pre>
+<p><a href="grpo-10steps.png" title="点击查看完整训练日志"><img src="grpo-10steps.png" style="width:100%;height:auto" width="2116" height="942" alt="GSM8K 正式训练完整日志，含十步指标和最终 LoRA 权重路径"></a></p>
+<p><em>图 1　运行耗时 801.71 秒，约 13 分 22 秒。重点对照 Step 0、2 和 9。</em></p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:right">Step</th>
+<th style="text-align:right">Reward</th>
+<th style="text-align:right">退化组</th>
+<th style="text-align:right">参与训练的回答</th>
+<th style="text-align:right">训练 token</th>
+<th style="text-align:right">平均生成长度</th>
+<th style="text-align:right">Loss</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">103.4</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">231.2</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td style="text-align:right">2</td>
+<td style="text-align:right">0.906</td>
+<td style="text-align:right">25%</td>
+<td style="text-align:right">24</td>
+<td style="text-align:right">9,688</td>
+<td style="text-align:right">381.8</td>
+<td style="text-align:right">0.0215</td>
+</tr>
+<tr>
+<td style="text-align:right">3</td>
+<td style="text-align:right">0.719</td>
+<td style="text-align:right">75%</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">2,442</td>
+<td style="text-align:right">281.8</td>
+<td style="text-align:right">0.0550</td>
+</tr>
+<tr>
+<td style="text-align:right">4</td>
+<td style="text-align:right">0.812</td>
+<td style="text-align:right">50%</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">5,533</td>
+<td style="text-align:right">314.7</td>
+<td style="text-align:right">0.0095</td>
+</tr>
+<tr>
+<td style="text-align:right">5</td>
+<td style="text-align:right">0.875</td>
+<td style="text-align:right">25%</td>
+<td style="text-align:right">24</td>
+<td style="text-align:right">6,795</td>
+<td style="text-align:right">264.1</td>
+<td style="text-align:right">0.0293</td>
+</tr>
+<tr>
+<td style="text-align:right">6</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">239.1</td>
+<td style="text-align:right">—</td>
+</tr>
+<tr>
+<td style="text-align:right">7</td>
+<td style="text-align:right">0.875</td>
+<td style="text-align:right">50%</td>
+<td style="text-align:right">16</td>
+<td style="text-align:right">6,198</td>
+<td style="text-align:right">268.6</td>
+<td style="text-align:right">0.0192</td>
+</tr>
+<tr>
+<td style="text-align:right">8</td>
+<td style="text-align:right">0.969</td>
+<td style="text-align:right">75%</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">2,973</td>
+<td style="text-align:right">222.6</td>
+<td style="text-align:right">0.0283</td>
+</tr>
+<tr>
+<td style="text-align:right">9</td>
+<td style="text-align:right">0.969</td>
+<td style="text-align:right">75%</td>
+<td style="text-align:right">8</td>
+<td style="text-align:right">2,219</td>
+<td style="text-align:right">237.2</td>
+<td style="text-align:right">0.0006</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="section-20">40 道题，哪些提供了训练信号</h3>
+<p><strong>10 轮采样，7 次优化器更新，35,848 个训练 token。</strong> Step 0、1、6 全部退化，另外 7 步都有可用样本。40 组中有 13 组出现分差，合计 104 条回答进入训练，占 320 条采样的 <strong>32.5%</strong>。</p>
+<p>最容易看出差别的是 Step 2 和 Step 9。每步各有 32 条回答。按二值奖励和日志精度反推，Step 2 有 29 条得分，3 个失分分散在 3 道题上，所以留下 24 条回答。Step 9 有 31 条得分，只有 1 道题出现分差，留下 8 条。<strong>得分更高的那一步，可比较的回答反而更少。</strong></p>
+<aside class="aside note">
+<p><strong>如何读最后一行</strong>
+Step 9 的 0.969 来自最后一次更新之前采到的回答。脚本在判分之后才更新参数。最终保存的 LoRA 还没有在这批题上重新作答，不能把 0.969 写成它的测试准确率。</p>
+</aside>
+<h2 id="section-21">2.8 怎样衡量训练效果</h2>
+<p>本次可以确认模型完成了在线采样、筛选和 LoRA 更新。训练期间十个批次的题目不同，最后一步的 Loss 降到 0.0006，也无法单独证明模型学会了更多数学。</p>
+<p><strong>待做的对照</strong>　从本地 <code>test.parquet</code> 固定抽题并保存索引，分别用原始 Qwen3.5-4B 和这次 10 步的 LoRA 作答。两边固定 prompt、生成长度、采样参数和判分规则。原始模型仍可补测。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>对照项</th>
+<th>想排除的误判</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同题上由错变对、由对变错的数量</td>
+<td>只挑成功案例，漏掉退步的题</td>
+</tr>
+<tr>
+<td>原判分规则通过率、格式合规率</td>
+<td>只学会了加 <code>\boxed{}</code>，分数也可能上升</td>
+</tr>
+<tr>
+<td>单独复核格式不合规回答的最终数字</td>
+<td>把格式错误当作计算错误</td>
+</tr>
+<tr>
+<td>平均长度、截断情况、部分推理原文</td>
+<td>答案碰巧正确，或未生成完就到达长度上限</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>当前结论</strong>　训练已完成，独立测试集对照尚未运行。暂时无法判断数学答题能力是否提高，也没有三种损失的实测胜负。</p>
 
         </div>
       </article>
