@@ -27,18 +27,11 @@
     </nav>
   </header>
 
-  <nav class="section-rail" aria-label="章节进度">
-    <a href="#origin" data-section-link aria-label="起点">01</a>
-    <a href="#identity" data-section-link aria-label="身份">02</a>
-    <a href="#archive" data-section-link aria-label="归档">03</a>
-    <a href="#connection" data-section-link aria-label="联系">04</a>
-  </nav>
-
   <main>
     <section class="story-section origin" id="origin" aria-labelledby="origin-title">
       <div class="section-inner origin-content">
         <div class="origin-declaration" lang="en">
-          <p class="eyebrow">PERSONAL ARCHIVE / 121</p>
+          <p class="eyebrow">SNOWSTORM &nbsp; ─── &nbsp; AI &amp; AGENTS</p>
           <h1 id="origin-title" aria-label="Still, I go on."><span class="origin-title-line">Still,</span> <span class="origin-title-line">I go on.</span></h1>
           <p class="origin-supporting-copy">I study how language models learn from feedback and <span class="origin-closing-phrase">when they choose to use tools.</span></p>
         </div>
@@ -47,23 +40,61 @@
             <small>A / Retrieval</small>
             <strong>ScholarLens</strong>
             <span>Can I trace an answer to <em>the exact passage</em> in a paper?</span>
+            <svg viewBox="0 0 254 36" aria-hidden="true">
+              <path d="M3 5h51M3 12h45M3 19h52M3 26h33M61 19C98 19 108 9 140 9H156M140 9l-5-4m5 4-5 4"/>
+              <path class="signal" d="M3 19h52"/>
+              <text x="167" y="13">[ source ]</text>
+            </svg>
           </a>
           <a href="./research/retailflow/">
             <small>B / Agents</small>
             <strong>RetailFlow</strong>
             <span>When should a retail agent <em>ask for confirmation</em>?</span>
+            <svg viewBox="0 0 254 36" aria-hidden="true">
+              <path d="M4 18H65M147 18h50m-6-5 6 5-6 5"/>
+              <rect x="68" y="5" width="76" height="26" rx="12"/>
+              <path class="signal" d="m78 18 4 4 6-8"/>
+              <text x="93" y="22">verify</text><text x="207" y="22">save</text>
+            </svg>
           </a>
           <a href="./research/tooltune/">
             <small>C / Fine-tuning</small>
             <strong>ToolTune</strong>
             <span>Which <em>tool decisions</em> change after fine-tuning?</span>
+            <svg viewBox="0 0 254 36" aria-hidden="true">
+              <path d="M4 18H44C72 18 66 7 106 7H178M44 18C72 18 66 29 106 29H178"/>
+              <path class="signal" d="M4 18H44C72 18 66 7 106 7H178"/>
+              <text x="185" y="11">call</text><text x="185" y="33">no call</text>
+            </svg>
           </a>
           <a href="./learning/datawhale/hugging-infra/task-02/">
             <small>D / Training</small>
             <strong>LoRA notes</strong>
             <span>Why does LoRA update <em>matrix B before A</em>?</span>
+            <svg viewBox="0 0 254 36" aria-hidden="true">
+              <path d="M4 18H39V5H171V18H212m-6-5 6 5-6 5M39 18v9h22M94 27h24M151 27h20v-9"/>
+              <text x="74" y="31">A</text><text x="131" y="31">B</text>
+              <rect class="signal" x="119" y="19" width="31" height="16" rx="2"/><text x="223" y="22">+</text>
+            </svg>
           </a>
         </div>
+        <section class="origin-picks" lang="en" aria-label="ToolTune experiment">
+          <p class="eyebrow">ToolTune / Frozen test</p>
+          <h2>When should an AI <em>call a tool?</em></h2>
+          <div class="trial-switch">
+            <button type="button" aria-pressed="false">Baseline</button>
+            <button type="button" aria-pressed="false">LoRA</button>
+            <button type="button" aria-pressed="true">Changes</button>
+          </div>
+          <div class="trial-plot" aria-hidden="true"></div>
+          <p class="trial-result" aria-live="polite"><span data-state="gain">17 improved</span> · <span data-state="loss">6 regressed</span></p>
+          <div class="trial-key"><span>Matched</span><span>Missed</span></div>
+          <small>Strict decision match · 190 grouped cases</small>
+          <div class="trial-links">
+            <a href="./learning/datawhale/hugging-infra/task-02/">LoRA notes ↗</a>
+            <a href="./research/tooltune/">ToolTune ↗</a>
+          </div>
+        </section>
         <div class="origin-story">
           <div id="origin-search-slot">
             <form id="hero-search-form" class="hero-search" action="https://www.google.com/search" method="get" target="_blank">
@@ -85,23 +116,6 @@
             </p>
           </div>
         </div>
-        <section class="origin-picks" lang="en" aria-label="ToolTune experiment">
-          <p class="eyebrow">ToolTune / Frozen test</p>
-          <h2>When should an AI <em>call a tool?</em></h2>
-          <div class="trial-switch">
-            <button type="button" aria-pressed="false">Baseline</button>
-            <button type="button" aria-pressed="false">LoRA</button>
-            <button type="button" aria-pressed="true">Changes</button>
-          </div>
-          <div class="trial-plot" aria-hidden="true"></div>
-          <p class="trial-result" aria-live="polite"><span data-state="gain">17 improved</span> · <span data-state="loss">6 regressed</span></p>
-          <div class="trial-key"><span>Matched</span><span>Missed</span></div>
-          <small>Strict decision match · 190 grouped cases</small>
-          <div class="trial-links">
-            <a href="./learning/datawhale/hugging-infra/task-02/">LoRA notes ↗</a>
-            <a href="./research/tooltune/">ToolTune ↗</a>
-          </div>
-        </section>
         <a class="origin-scroll-cue" href="#identity">
           <span>SCROLL TO EXPLORE</span>
           <i aria-hidden="true"></i>

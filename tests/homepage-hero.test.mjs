@@ -759,7 +759,7 @@ test("hero pairs dispatches with the experiment before stacking them on phones",
   const originRules = styles.match(/\.origin-content\s*\{[^}]*\}/)?.[0] ?? "";
   const scrollCueRules = styles.match(/\.origin-scroll-cue\s*\{[^}]*\}/)?.[0] ?? "";
 
-  assert.match(originContent, /class="origin-declaration"[\s\S]*class="dispatches"[\s\S]*class="origin-story"[\s\S]*class="origin-picks"[\s\S]*class="origin-scroll-cue"/);
+  assert.match(originContent, /class="origin-declaration"[\s\S]*class="dispatches"[\s\S]*class="origin-picks"[\s\S]*class="origin-story"[\s\S]*class="origin-scroll-cue"/);
   assert.match(originRules, /grid-template-areas:\s*"content content content"\s*"entries entries experiment"\s*"story story story"\s*"cue cue cue"/);
   assert.match(styles, /\.dispatches\s*\{[^}]*grid-area:\s*entries;[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
   assert.match(styles, /\.origin-picks\s*\{[^}]*grid-area:\s*experiment/);
