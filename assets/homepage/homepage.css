@@ -801,14 +801,14 @@ a:active, button:active { transform: translateY(1px); }
 @keyframes flake {
   from { transform: translateY(0) rotate(var(--angle)) translateX(0) rotate(0deg) scale(.45); opacity: 0; animation-timing-function: cubic-bezier(.2,.44,.55,1); }
   1% { opacity: .96; }
-  9% { transform: translateY(0) rotate(var(--angle)) translateX(var(--distance)) rotate(calc(var(--spin) * .5)) scale(1); }
-  55% { transform: translateY(calc(var(--fall) * .5)) rotate(var(--angle)) translateX(var(--distance)) rotate(calc(var(--spin) * .75)) scale(1); opacity: .92; }
+  17% { transform: translateY(0) rotate(var(--angle)) translateX(var(--distance)) rotate(calc(var(--spin) * .5)) scale(1); }
+  59% { transform: translateY(calc(var(--fall) * .5)) rotate(var(--angle)) translateX(var(--distance)) rotate(calc(var(--spin) * .75)) scale(1); opacity: .92; }
   75% { opacity: .7; animation-timing-function: ease-out; }
   to { transform: translateY(var(--fall)) rotate(var(--angle)) translateX(var(--distance)) rotate(var(--spin)) scale(.55); opacity: 0; }
 }
 @keyframes flake-sway {
-  from, 9% { translate: 0; }
-  32% { translate: var(--drift); }
-  65% { translate: calc(var(--drift) * -.65); }
+  from, 17% { translate: 0; }
+  38% { translate: var(--drift); }
+  69% { translate: calc(var(--drift) * -.65); }
   to { translate: var(--drift); }
 }
