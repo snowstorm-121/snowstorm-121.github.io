@@ -784,38 +784,23 @@ a:active, button:active { transform: translateY(1px); }
   12%, 100% { transform: rotate(-28deg) translateX(-55vw) scaleX(.15); opacity: 0; }
 }
 
-.click-stars { position: fixed; z-index: 100; --water: 91 212 255; }
-[data-reading-theme="light"] .click-stars { --water: 112 239 214; }
-.click-stars::before, .click-stars::after {
-  content: "";
-  position: absolute;
-  inset: -85px;
-  background: radial-gradient(ellipse at 55% 42%, rgb(var(--water) / .05) 24%, rgb(var(--water) / .24) 62%, #e0ffff99);
-  box-shadow: inset 1px 2px 3px #eaffffbf, inset 0 0 12px rgb(var(--water) / .65), 0 0 10px rgb(var(--water) / .42);
-  animation: spill 340ms linear both;
-}
-.click-stars::after {
-  inset: -61px;
-  rotate: 68deg;
-  animation: spill 280ms linear 35ms both;
-}
+.click-stars { position: fixed; z-index: 100; --ice: #a4e5ff; --ivory: #fff9eb; --gold: #ffdb96; }
+[data-reading-theme="light"] .click-stars { --ice: #459ac7; --ivory: #fffcf4; --gold: #d99c45; }
 .click-stars i {
   position: absolute;
-  inset: -2px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 25%, white, rgb(var(--water)) 70%);
-  box-shadow: 0 0 4px rgb(var(--water) / .8);
-  animation: droplet 300ms ease-out 30ms both;
+  inset: calc(var(--size) / -2);
+  background: var(--ice);
+  clip-path: polygon(0 23%, 73% 0, 100% 60%, 39% 100%, 26% 66%);
+  rotate: var(--angle);
+  animation: flake 260ms linear var(--delay) both;
 }
-.click-stars i:nth-child(3n) { inset: -3px; }
-@keyframes spill {
-  from { transform: scale(.06); border-radius: 50%; opacity: 1; }
-  32% { transform: scale(.55); border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%; opacity: .86; }
-  65% { transform: scale(.86); border-radius: 43% 57% 38% 62% / 56% 40% 60% 44%; opacity: .46; }
-  to { transform: scale(1); border-radius: 55% 45% 54% 46% / 45% 57% 43% 55%; opacity: 0; }
-}
-@keyframes droplet {
-  from { transform: rotate(var(--angle)) translateY(0) scale(.3); opacity: 0; }
-  38% { transform: rotate(var(--angle)) translateY(calc(var(--distance) * .63)) scale(1); opacity: .95; }
-  to { transform: rotate(var(--angle)) translateY(var(--distance)) scale(.4); opacity: 0; }
+.click-stars i:nth-child(2n) { clip-path: polygon(0 60%, 32% 0, 61% 28%, 100% 19%, 74% 85%, 17% 100%); }
+.click-stars i:nth-child(3n) { clip-path: polygon(0 19%, 100% 0, 57% 100%, 41% 68%); }
+.click-stars i:nth-child(3n + 1) { background: var(--ivory); }
+.click-stars i:nth-child(8n) { background: var(--gold); }
+@keyframes flake {
+  from { translate: 0 0; transform: translateX(0) rotate(0deg) scale(.45); opacity: 0; animation-timing-function: cubic-bezier(.2,.44,.55,.9); }
+  9% { opacity: .96; }
+  60% { translate: 0 2px; transform: translateX(calc(var(--distance) * .88)) rotate(calc(var(--spin) * .64)) scale(1); opacity: .88; }
+  to { translate: var(--drift) 19px; transform: translateX(var(--distance)) rotate(var(--spin)) scale(.1); opacity: 0; }
 }

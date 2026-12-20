@@ -1570,20 +1570,23 @@ test("the star crosses local rises on both slopes and reaches the minimum with t
   assert.equal(runtime.animationFrameCount(), 1);
 });
 
-test("a spill starts at the primary pointer and cleans up after all waves and drops settle", async () => {
+test("irregular flakes scatter from the primary pointer and disappear after all animations settle", async () => {
   const runtime = createMusicRuntime();
   const { document } = runtime;
   const create = document.createElement;
-  let finishWave;
-  const wave = new Promise(resolve => { finishWave = resolve; });
+  let finishFlake;
+  const flight = new Promise(resolve => { finishFlake = resolve; });
   let subtree;
   document.createElement = tag => Object.assign(create(tag), {
     getAnimations(options) {
       subtree = options?.subtree;
-      return [{ finished: wave }, { finished: Promise.reject(new Error("cancelled")) }];
+      return [{ finished: flight }, { finished: Promise.reject(new Error("cancelled")) }];
     },
   });
-  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  let seed = 42;
+  const math = Object.create(Math);
+  math.random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  vm.runInNewContext(script, { ...runtime, Math: math, fetch: async () => ({ ok: false }), navigator: {} });
   const press = options => runtime.window.dispatch("pointerdown", {
     button: 0, isPrimary: true, clientX: 123.5, clientY: 87, target: { closest: () => null }, ...options,
   });
@@ -1606,12 +1609,22 @@ test("a spill starts at the primary pointer and cleans up after all waves and dr
   assert.equal(spill.getAttribute("aria-hidden"), "true");
   assert.deepEqual([spill.style.left, spill.style.top], ["123.5px", "87px"]);
   assert.deepEqual([corner.style.left, corner.style.top], ["0px", "0px"]);
-  assert.equal(spill.children.length, 8);
-  const values = key => spill.children.map(drop => parseFloat(drop.style.getPropertyValue(key)));
-  assert.equal(new Set(values("--angle").map(angle => Math.floor(angle / 45))).size, 8);
-  assert.ok(Math.max(...values("--distance")) >= 100);
-  assert.ok(Math.min(...values("--distance")) < 90);
-  finishWave();
+  assert.ok(spill.children.length >= 40 && spill.children.length <= 56);
+  const values = (key, burst = spill) => burst.children.map(flake => parseFloat(flake.style.getPropertyValue(key)));
+  const angles = values("--angle");
+  assert.equal(new Set(angles.map(angle => Math.floor((angle + 360) % 360 / 45))).size, 8);
+  assert.notDeepEqual(angles, values("--angle", corner));
+  const distances = values("--distance");
+  assert.ok(Math.max(...distances) >= 100 && Math.min(...distances) < 20);
+  assert.ok(distances.filter(distance => distance < 55).length > distances.length / 2);
+  assert.ok(values("--size").every(size => size >= 2 && size <= 7));
+  const delays = values("--delay");
+  assert.equal(Math.min(...delays), 0);
+  assert.ok(new Set(delays.map(delay => Math.floor(delay / 10))).size >= 7);
+  assert.ok(Math.max(...delays) <= 90);
+  assert.ok(values("--spin").some(spin => spin < 0) && values("--spin").some(spin => spin > 0));
+  assert.ok(values("--drift").every(Number.isFinite));
+  finishFlake();
   await new Promise(resolve => setImmediate(resolve));
   assert.equal(document.body.children.length, 0);
 });
@@ -1624,16 +1637,15 @@ test("descent beam reaches the active project via the gutter without interceptin
   assert.match(script, /beam\.setAttribute\("d",/);
 });
 
-test("two translucent wave fronts and small droplets dissipate within 350ms in both themes", () => {
+test("small polygon flakes turn, drift down and fade within 350ms in both themes", () => {
   assert.match(styles, /aurora-veil/);
   const spill = styles.slice(styles.indexOf(".click-stars { position: fixed"));
   assert.match(spill, /\[data-reading-theme="light"\] \.click-stars/);
-  assert.match(spill, /\.click-stars::before, \.click-stars::after\s*\{[^}]*radial-gradient\([^}]*box-shadow:/);
-  assert.match(spill, /animation: spill 340ms linear both/);
-  assert.match(spill, /\.click-stars::after\s*\{[^}]*animation: spill 280ms linear 35ms both/);
-  assert.match(spill, /@keyframes spill\s*\{[^]*?scale\(\.0[1-9]\)[^]*?border-radius:[^}]*\/[^}]*\}[^]*?scale\(1\)[^}]*opacity: 0/);
-  assert.match(spill, /\.click-stars i\s*\{[^}]*border-radius: 50%[^}]*animation: droplet 300ms [^;]*30ms both/);
-  assert.doesNotMatch(spill, /clip-path: polygon|stars-scatter|star-ring/);
+  assert.doesNotMatch(spill, /\.click-stars::|radial-gradient|box-shadow|border-radius|stars-scatter|star-ring/);
+  assert.ok(new Set(spill.match(/clip-path: polygon\([^)]+\)/g)).size >= 3);
+  assert.match(spill, /animation: flake 260ms linear var\(--delay\) both/);
+  assert.match(spill, /@keyframes flake[^]*translateX\(0\)[^]*translateX\(var\(--distance\)\) rotate\(var\(--spin\)\) scale\(\.\d+\)[^}]*opacity: 0/);
+  assert.match(spill, /translate: var\(--drift\) \d+px/);
 });
 
 test("the active diagram follows the project and respects reduced motion on entry", () => {

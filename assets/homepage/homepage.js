@@ -864,12 +864,19 @@ window.addEventListener("pointerdown", (event) => {
   spill.setAttribute("aria-hidden", "true");
   spill.style.left = `${event.clientX}px`;
   spill.style.top = `${event.clientY}px`;
-  const count = 8;
-  for (let i = 0; i < count; i++) {
-    const drop = document.createElement("i");
-    drop.style.setProperty("--angle", `${(i + Math.random() * .8) * 360 / count}deg`);
-    drop.style.setProperty("--distance", `${(i % 2 ? 100 : 68) + Math.random() * 18}px`);
-    spill.append(drop);
+  for (let sector = 0; sector < 8; sector++) {
+    const direction = (sector + Math.random()) * 45;
+    for (let i = 0; i < 6; i++) {
+      const flake = document.createElement("i");
+      const angle = i ? direction + (Math.random() - .5) * 40 : direction;
+      flake.style.setProperty("--angle", `${angle}deg`);
+      flake.style.setProperty("--distance", `${14 + Math.random() ** 1.8 * 100}px`);
+      flake.style.setProperty("--size", `${2 + Math.random() * 5}px`);
+      flake.style.setProperty("--delay", `${sector || i ? Math.random() ** 1.5 * 90 : 0}ms`);
+      flake.style.setProperty("--spin", `${(Math.random() - .5) * 520}deg`);
+      flake.style.setProperty("--drift", `${(Math.random() - .5) * 18}px`);
+      spill.append(flake);
+    }
   }
   document.body.append(spill);
   const animations = spill.getAnimations({ subtree: true });
