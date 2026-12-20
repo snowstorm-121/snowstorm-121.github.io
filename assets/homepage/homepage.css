@@ -238,7 +238,7 @@ h3 { margin: 18px 0 12px; font-size: 30px; }
   #origin-search-slot { max-width: 94%; }
   #origin .sentence { font-size: min(2.15vw, 28px); }
 }
-@media (max-width: 899px) {
+@media (width < 900px) {
   #origin .origin-content { grid-template-areas: "content" "story" "experiment" "cue"; }
   .origin-picks { grid-area: experiment; margin-block: 16px; scroll-margin-block: 72px; }
 }
