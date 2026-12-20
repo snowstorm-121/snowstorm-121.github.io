@@ -638,10 +638,12 @@ function setupDescent() {
   const trail = document.querySelector("#descent-trail");
   const cards = [...document.querySelectorAll(".dispatches a")];
   const project = document.querySelector("#descent-project");
+  const diagram = document.querySelector("#stage-diagram");
   const plot = document.querySelector("#descent-plot");
   const beam = document.querySelector("#beam-path");
   let current = -1;
   let target;
+  let marker, route;
 
   function measureTarget() {
     target = null;
@@ -684,12 +686,39 @@ function setupDescent() {
         plot.style.removeProperty("--stage-color");
       }
       if (typeof ResizeObserver === "function") measureTarget();
+      diagram.textContent = "";
+      if (current >= 0) {
+        const illustration = cards[current].querySelector("svg").cloneNode(true);
+        diagram.append(illustration);
+        // Carry a spark from the source to the citation, receipt, decision or adapter.
+        route = document.createElementNS("http://www.w3.org/2000/svg", "path");
+        route.setAttribute("d", [
+          "M3 19H61C98 19 108 9 140 9H156",
+          "M4 18H76L82 22L88 14L94 18H197",
+          "M4 18H44C72 18 66 7 106 7H178",
+          "M4 18H39V27H171V18H212"
+        ][current]);
+        marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        marker.setAttribute("r", "3");
+        illustration.append(marker);
+      }
       project.textContent = current < 0 ? (fraction ? "✦  Journey complete" : "")
         : cards[current].querySelector("small").textContent[0] + "  /  " + cards[current].querySelector("strong").textContent;
     }
     cards.forEach((card, i) => {
       const progress = Math.max(0, Math.min(1, stage - i));
-      if (i === current) plot.style.setProperty("--pulse", (progress * 3) % 1);
+      if (i === current) {
+        plot.style.setProperty("--pulse", (progress * 3) % 1);
+        plot.style.setProperty("--stage", progress);
+        if (route.getPointAtLength) {
+          const position = route.getPointAtLength(route.getTotalLength() * progress);
+          marker.setAttribute("cx", position.x);
+          marker.setAttribute("cy", position.y);
+        }
+        const intensity = Math.sin(Math.PI * progress);
+        plot.style.setProperty("--intensity", intensity);
+        card.style.setProperty("--intensity", intensity);
+      }
       card.style.setProperty("--progress", progress);
       card.classList.toggle("is-visited", progress === 1);
     });
@@ -737,7 +766,7 @@ function setupDescent() {
 
   function advance(time) {
     const end = path.length - 1;
-    step = reduceMotionQuery.matches ? end : Math.min(end, step + (time - lastTime) / 260);
+    step = reduceMotionQuery.matches ? end : Math.min(end, step + Math.min(time - lastTime, 250) / 310);
     lastTime = time;
     draw(step);
     if (step === end) pause();
@@ -752,7 +781,8 @@ function setupDescent() {
   }
 
   reset();
-  pause();
+  if (reduceMotionQuery.matches) pause();
+  else play();
   toggle.addEventListener("click", () => {
     if (frame != null) return pause();
     if (step === path.length - 1) reset();
@@ -835,3 +865,139 @@ window.addEventListener("pointerdown", (event) => {
   document.body.append(burst);
   Promise.allSettled(burst.getAnimations().map((animation) => animation.finished)).then(() => burst.remove());
 }, { passive: true });
+
+function setupSwarm() {
+  const canvas = document.querySelector("#swarm");
+  if (!canvas?.getContext) return;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  // Sample matching outlines, fins and folds once in a 500-unit coordinate space.
+  const particles = [];
+  function sample(d) {
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("d", d);
+    const length = path.getTotalLength();
+    return fraction => path.getPointAtLength(length * fraction);
+  }
+
+  function strand(count, whale, ray, spread = 1.3) {
+    const from = sample(whale);
+    const to = sample(ray);
+    for (let i = 0; i < count; i++) {
+      const u = (i + Math.random()) / count;
+      const a = from(u);
+      const b = to(u);
+      const phase = Math.random() * Math.PI * 2;
+      const jitter = spread * Math.random() ** 2;
+      particles.push({
+        x: a.x + jitter * Math.cos(phase), y: a.y + jitter * Math.sin(phase),
+        dx: b.x - a.x, dy: b.y - a.y, phase,
+        tail: Math.max(0, 1 - a.x / 285) ** 2,
+        wing: Math.abs(b.y) / 160,
+        size: .75 + Math.random() ** 3 * 1.65,
+        gold: Math.random() < .11, alpha: spread > 10 ? .32 : .74
+      });
+    }
+  }
+
+  strand(620,
+    "M72 -20 C128 19 172 -15 204 -29 Q219 -37 209 -53 Q229 -53 242 -41 C333 -73 480 -69 498 -17 C508 14 437 64 342 57 C204 51 144 38 72 -8 Q39 17 0 1 Q33 0 53 -23 Q38 -38 33 -77 Q78 -61 72 -20Z",
+    "M0 26 Q144 -16 241 -9 C320 -43 362 -49 419 -37 Q453 -28 485 -51 Q477 -23 454 -18 L463 4 Q478 19 500 8 Q491 37 448 33 C378 59 315 55 241 -3 Q152 -12 0 26Z");
+  strand(200,
+    "M351 24 C318 44 275 83 198 82 Q256 63 304 17",
+    "M250 -11 C289 -32 269 -110 186 -155 Q315 -144 394 -36");
+  strand(210,
+    "M83 -10 Q246 47 350 19 Q449 15 497 -12",
+    "M250 1 C298 31 267 119 181 156 Q324 154 420 23");
+  for (let i = 0; i < 5; i++) {
+    strand(75,
+      `M340 ${29 + i * 6} Q444 ${24 + i * 9} 495 -6`,
+      `M${362 + i * 13} -12 q-14 10 -4 26`);
+  }
+  strand(720,
+    "M76 -13 C224 39 316 -47 486 -13",
+    "M173 -5 Q311 -11 457 -3", 40);
+  strand(330,
+    "M204 12 Q362 -12 462 9",
+    "M230 -132 Q395 0 225 139", 24);
+  strand(15, "M397 5 a3 3 0 1 0 .1 0", "M433 -18 a3 3 0 1 0 .1 0");
+
+  let width, height, scale, frame, previous, time = 0;
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    const cycle = time * Math.PI / 14 - .12;
+    const morph = .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0, .5 - Math.cos(cycle + .12) * 1.45)));
+    const wing = .71 + .27 * Math.cos(time * 2.1);
+    const beat = time * 2.65;
+    const center = width * (.5 + (width < 720 ? .19 : .31) * Math.sin(cycle));
+    const level = height * (width < 720 ? .82 : .875) - 60 * scale * morph + 16 * Math.sin(cycle * 4);
+    const facing = Math.tanh(5 * Math.cos(cycle));
+    const turn = 1 - facing * facing;
+    const drift = 1.4 + 75 * morph * (1 - morph) + turn * 20;
+    ctx.save();
+    ctx.translate(center, level);
+    ctx.rotate(-.07 + .045 * Math.sin(cycle * 4));
+    ctx.translate(-250 * scale, 0);
+    ctx.globalCompositeOperation = "lighter";
+    const glow = ctx.createRadialGradient(250 * scale, 0, 0, 250 * scale, 0, 220 * scale);
+    glow.addColorStop(0, "rgba(34,177,230,.12)");
+    glow.addColorStop(1, "rgba(34,177,230,0)");
+    ctx.scale(1, .48);
+    ctx.fillStyle = glow;
+    ctx.fillRect(70 * scale, -220 * scale, 450 * scale, 440 * scale);
+    ctx.scale(1, 1 / .48);
+    for (const p of particles) {
+      const x = p.x + morph * p.dx + drift * Math.cos(time + p.phase);
+      const y = p.y + morph * p.dy + drift * Math.sin(beat + p.phase)
+        + 46 * (1 - morph) * p.tail * Math.sin(beat + p.x * .018)
+        + morph * p.wing * ((wing - 1) * (p.y + p.dy) + 28 * Math.sin(time * 2.1));
+      ctx.globalAlpha = p.alpha * (.72 + .28 * Math.sin(beat + p.phase));
+      ctx.fillStyle = p.gold ? "#ffcd71" : "#76e3ff";
+      const size = p.size * Math.min(1.35, Math.max(.8, scale));
+      const projected = 250 + (x - 250) * facing + turn * Math.cos(p.phase) * (45 + morph * 65);
+      ctx.fillRect(projected * scale, y * scale, size, size);
+    }
+    for (let i = 0; i < 260; i++) {
+      const age = (i / 260 + time * .21) % 1;
+      const y = 40 * Math.sin(beat - 9 * age) + (14 + 55 * age) * Math.sin(i * 72);
+      ctx.globalAlpha = .56 * (1 - turn) * (1 - age) ** 2;
+      ctx.fillStyle = i % 6 ? "#58dcff" : "#ffce86";
+      ctx.fillRect((250 - (196 + age * 330) * facing) * scale, (y - 12) * scale, 1.6, 1.6);
+    }
+    ctx.restore();
+  }
+
+  function tick(now) {
+    const elapsed = now - previous;
+    if (elapsed >= 1000 / 30 - .5) {
+      time += Math.min(elapsed, 100) / 1000;
+      previous = now;
+      draw();
+    }
+    frame = requestAnimationFrame(tick);
+  }
+
+  function sync() {
+    cancelAnimationFrame(frame);
+    if (document.hidden) return;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    const ratio = Math.min(devicePixelRatio, 2);
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    scale = Math.min(width * (width < 720 ? .75 : .41), height * .78) / 500;
+    draw();
+    if (!reduceMotionQuery.matches) {
+      previous = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+  }
+  window.addEventListener("resize", sync);
+  document.addEventListener("visibilitychange", sync);
+  reduceMotionQuery.addEventListener("change", sync);
+  sync();
+}
+
+setupSwarm();

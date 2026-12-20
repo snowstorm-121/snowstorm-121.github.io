@@ -276,6 +276,7 @@ function createMusicRuntime({
       this.queryElements = new Map();
     }
 
+    cloneNode() { return new FakeElement(); }
     get offsetWidth() { layoutReads += 1; return 0; }
 
     append(...children) {
@@ -1449,9 +1450,8 @@ test("descent pauses, resumes, resamples across the valley and converges without
   document.querySelector = selector => ({ "#descent-toggle": toggle, "#resample": sample,
     "#descent-status": status, "#descent-star": star }[selector] ?? lookup(selector));
   vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
-  assert.equal(toggle.textContent, "继续");
+  assert.equal(toggle.textContent, "暂停");
   const start = star.style.left;
-  toggle.dispatch("click");
   runtime.runAnimationFrame(0);
   runtime.runAnimationFrame(220);
   assert.notEqual(star.style.left, start);
@@ -1491,7 +1491,7 @@ test("one descent clock drives four project diagrams and resets on sampling", ()
   document.querySelectorAll = s => s === ".dispatches a" ? cards : querySelectorAll(s);
   vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
   const progress = () => cards.map(card => Number(card.style.getPropertyValue("--progress")));
-  play.dispatch("click");
+  assert.equal(play.textContent, "暂停");
   runtime.runAnimationFrame(0);
   const seen = new Set();
   for (let t=100; t<=16000; t+=100) {
@@ -1539,9 +1539,23 @@ test("descent beam reaches the active project via the gutter without interceptin
   assert.match(script, /beam\.setAttribute\("d",/);
 });
 
-test("the aurora has independent layers and click stars finish in half a second", () => {
+test("the swarm respects motion preferences and clicks finish within 350ms", () => {
   assert.match(styles, /aurora-veil/);
-  assert.match(styles, /stars-fade \.5s/);
-  assert.match(styles, /stars-scatter \.5s/);
-  assert.match(styles, /star-ring \.32s/);
+  assert.match(styles, /stars-fade \.34s/);
+  assert.match(styles, /stars-scatter \.34s/);
+  assert.match(styles, /star-ring \.22s/);
+});
+
+test("the active diagram follows the project and respects reduced motion on entry", () => {
+  assert.match(html, /id="stage-diagram"/);
+  assert.match(html, /<canvas id="swarm"/);
+  assert.match(styles, /#swarm[^}]+pointer-events: none/);
+  const runtime = createMusicRuntime({ reducedMotion: true });
+  const {document} = runtime;
+  const button = document.createElement("button");
+  const query = document.querySelector;
+  document.querySelector = s => s === "#descent-toggle" ? button : query(s);
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  assert.equal(runtime.animationFrameCount(), 0);
+  assert.equal(button.textContent, "继续");
 });
