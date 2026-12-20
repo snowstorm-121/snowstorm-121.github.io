@@ -868,14 +868,17 @@ window.addEventListener("pointerdown", (event) => {
   spill.style.top = `${event.clientY}px`;
   for (let sector = 0; sector < 8; sector++) {
     const direction = (sector + Math.random()) * 45;
-    for (let i = 0; i < 12; i++) {
+    for (let i = 0; i < 18; i++) {
       const flake = document.createElement("i");
       const angle = i ? direction + (Math.random() - .5) * 40 : direction;
-      const delay = i ? i * 11 + Math.random() * 8 - 4 : 0;
+      const delay = i ? i * 8 + Math.random() * 8 - 4 : 0;
+      const distance = i < 2 ? 130 + Math.random() * 60 : 14 + 170 * Math.random() ** 1.5 * (1 - delay / 170) ** 2;
       flake.style.setProperty("--angle", `${angle}deg`);
-      flake.style.setProperty("--distance", `${14 + Math.random() ** 1.8 * (100 - delay * .6)}px`);
+      flake.style.setProperty("--distance", `${distance}px`);
       flake.style.setProperty("--size", `${1.5 + Math.random() * 2.5}px`);
       flake.style.setProperty("--delay", `${delay}ms`);
+      flake.style.setProperty("--duration", `${760 + Math.random() * 260}ms`);
+      flake.style.setProperty("--fall", `${45 + Math.random() * 45}px`);
       flake.style.setProperty("--spin", `${(Math.random() - .5) * 520}deg`);
       flake.style.setProperty("--drift", `${(Math.random() - .5) * 18}px`);
       spill.append(flake);

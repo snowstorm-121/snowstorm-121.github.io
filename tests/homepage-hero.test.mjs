@@ -1610,20 +1610,25 @@ test("irregular flakes scatter from the primary pointer and disappear after all 
   assert.equal(spill.getAttribute("aria-hidden"), "true");
   assert.deepEqual([spill.style.left, spill.style.top], ["123.5px", "87px"]);
   assert.deepEqual([corner.style.left, corner.style.top], ["0px", "0px"]);
-  assert.equal(spill.children.length, 96);
+  assert.equal(spill.children.length, 144);
   const values = (key, burst = spill) => burst.children.map(flake => parseFloat(flake.style.getPropertyValue(key)));
   const angles = values("--angle");
   assert.equal(new Set(angles.map(angle => Math.floor((angle + 360) % 360 / 45))).size, 8);
   assert.notDeepEqual(angles, values("--angle", corner));
   const distances = values("--distance");
-  assert.ok(Math.max(...distances) >= 100 && Math.min(...distances) < 20);
+  assert.ok(Math.max(...distances) >= 160 && Math.min(...distances) < 20);
   assert.ok(distances.filter(distance => distance < 55).length > distances.length / 2);
   assert.ok(values("--size").every(size => size >= 1.5 && size <= 4));
   const delays = values("--delay");
   const first = angles.filter((_, i) => delays[i] === 0);
   assert.equal(first.length, 8);
+  assert.ok(distances.every((distance, i) => delays[i] || (distance >= 130 && distance <= 190)));
+  const durations = values("--duration");
+  assert.ok(durations.every(ms => ms >= 760 && ms <= 1020));
+  assert.ok(Math.max(...durations) - Math.min(...durations) > 150);
+  assert.ok(values("--fall").every(px => px >= 45 && px <= 90));
   assert.equal(new Set(first.map(angle => Math.floor(angle / 45))).size, 8);
-  assert.ok(delays.every(delay => delay >= 0 && delay <= 125));
+  assert.ok(delays.every(delay => delay >= 0 && delay <= 150));
   assert.ok(new Set(delays.map(delay => Math.floor(delay / 10))).size >= 12);
   assert.ok(distances.every((distance, i) => delays[i] < 100 || distance < 55));
   assert.ok(values("--spin").some(spin => spin < 0) && values("--spin").some(spin => spin > 0));
@@ -1647,15 +1652,16 @@ test("descent beam reaches the active project via the gutter without interceptin
   assert.match(script, /beam\.setAttribute\("d",/);
 });
 
-test("small polygon flakes turn, drift down and fade within 350ms in both themes", () => {
+test("small polygon flakes turn, slow down, drift down and fade in both themes", () => {
   assert.match(styles, /aurora-veil/);
   const spill = styles.slice(styles.indexOf(".click-stars { position: fixed"));
   assert.match(spill, /\[data-reading-theme="light"\] \.click-stars/);
   assert.doesNotMatch(spill, /\.click-stars::|radial-gradient|box-shadow|border-radius|stars-scatter|star-ring/);
   assert.ok(new Set(spill.match(/clip-path: polygon\([^)]+\)/g)).size >= 3);
-  assert.match(spill, /animation: flake 225ms linear var\(--delay\) both/);
+  assert.match(spill, /animation: flake var\(--duration\) linear var\(--delay\) both/);
   assert.match(spill, /@keyframes flake[^]*translateX\(0\)[^]*translateX\(var\(--distance\)\) rotate\(var\(--spin\)\) scale\(\.\d+\)[^}]*opacity: 0/);
-  assert.match(spill, /translate: var\(--drift\) \d+px/);
+  assert.match(spill, /27% \{ translate: 0 0; transform: translateX\(var\(--distance\)\)/);
+  assert.match(spill, /translate: var\(--drift\) var\(--fall\)/);
 });
 
 test("the active diagram follows the project and respects reduced motion on entry", () => {

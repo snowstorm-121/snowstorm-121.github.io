@@ -792,15 +792,15 @@ a:active, button:active { transform: translateY(1px); }
   background: var(--ice);
   clip-path: polygon(0 23%, 73% 0, 100% 60%, 39% 100%, 26% 66%);
   rotate: var(--angle);
-  animation: flake 225ms linear var(--delay) both;
+  animation: flake var(--duration) linear var(--delay) both;
 }
 .click-stars i:nth-child(2n) { clip-path: polygon(0 60%, 32% 0, 61% 28%, 100% 19%, 74% 85%, 17% 100%); }
 .click-stars i:nth-child(3n) { clip-path: polygon(0 19%, 100% 0, 57% 100%, 41% 68%); }
 .click-stars i:nth-child(3n + 1) { background: var(--ivory); }
 .click-stars i:nth-child(8n) { background: var(--gold); }
 @keyframes flake {
-  from { translate: 0 0; transform: translateX(0) rotate(0deg) scale(.45); opacity: 0; animation-timing-function: cubic-bezier(.2,.44,.55,.9); }
-  9% { opacity: .96; }
-  60% { translate: 0 2px; transform: translateX(calc(var(--distance) * .88)) rotate(calc(var(--spin) * .64)) scale(1); opacity: .88; }
-  to { translate: var(--drift) 19px; transform: translateX(var(--distance)) rotate(var(--spin)) scale(.1); opacity: 0; }
+  from { translate: 0 0; transform: translateX(0) rotate(0deg) scale(.45); opacity: 0; animation-timing-function: cubic-bezier(.2,.44,.55,1); }
+  4% { opacity: .96; }
+  27% { translate: 0 0; transform: translateX(var(--distance)) rotate(calc(var(--spin) * .5)) scale(1); opacity: .88; animation-timing-function: cubic-bezier(.3,.1,.7,.75); }
+  to { translate: var(--drift) var(--fall); transform: translateX(var(--distance)) rotate(var(--spin)) scale(.35); opacity: 0; }
 }
