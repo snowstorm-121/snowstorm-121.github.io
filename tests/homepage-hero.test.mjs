@@ -1473,11 +1473,10 @@ test("descent pauses, resumes, resamples across the valley and converges without
   assert.equal(runtime.animationFrameCount(), 0);
 });
 
-test("sky motion and click stars respect user preferences and leave controls interactive", () => {
+test("sky motion and click feedback respect user preferences and leave controls interactive", () => {
   assert.match(styles, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*sky-meteor/);
   assert.match(styles, /\.click-stars\s*\{[^}]*pointer-events: none/);
   assert.match(script, /pointerdown[^]*?reduceMotionQuery.matches[^]*?event.clientX[^]*?event.clientY/);
-  assert.match(script, /Promise\.allSettled\(burst\.getAnimations.*burst\.remove/);
 });
 
 test("one descent clock drives four project diagrams and resets on sampling", () => {
@@ -1571,21 +1570,50 @@ test("the star crosses local rises on both slopes and reaches the minimum with t
   assert.equal(runtime.animationFrameCount(), 1);
 });
 
-test("click feedback fans across a full circle with multiple travel distances", () => {
+test("a spill starts at the primary pointer and cleans up after all waves and drops settle", async () => {
   const runtime = createMusicRuntime();
   const { document } = runtime;
-  document.body = document.createElement("body");
   const create = document.createElement;
-  document.createElement = tag => Object.assign(create(tag), { getAnimations: () => [] });
+  let finishWave;
+  const wave = new Promise(resolve => { finishWave = resolve; });
+  let subtree;
+  document.createElement = tag => Object.assign(create(tag), {
+    getAnimations(options) {
+      subtree = options?.subtree;
+      return [{ finished: wave }, { finished: Promise.reject(new Error("cancelled")) }];
+    },
+  });
   vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
-  runtime.window.dispatch("pointerdown", {button:0, isPrimary:true, target:{closest:()=>null}, clientX:123, clientY:87});
-  const burst = document.body.children[0];
-  assert.equal(burst.style.left,"123px");
-  assert.equal(burst.style.top,"87px");
-  assert.ok(burst.children.length >= 24);
-  const values = key => burst.children.map(x=>parseFloat(x.style.getPropertyValue(key)));
-  assert.equal(new Set(values("--angle").map(x=>Math.floor(x/45))).size,8);
+  const press = options => runtime.window.dispatch("pointerdown", {
+    button: 0, isPrimary: true, clientX: 123.5, clientY: 87, target: { closest: () => null }, ...options,
+  });
+  press({ button: 2 });
+  press({ isPrimary: false });
+  for (const input of ["input", "textarea", "select", "[contenteditable]"]) {
+    press({ target: { closest: selector => selector.split(", ").includes(input) } });
+  }
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  press({});
+  assert.equal(document.body.children.length, 0);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+  press({ pointerType: "touch" });
+  press({ pointerType: "mouse", clientX: 0, clientY: 0 });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(document.body.children.length, 2);
+  assert.equal(subtree, true);
+  const [spill, corner] = document.body.children;
+  assert.equal(spill.className, "click-stars");
+  assert.equal(spill.getAttribute("aria-hidden"), "true");
+  assert.deepEqual([spill.style.left, spill.style.top], ["123.5px", "87px"]);
+  assert.deepEqual([corner.style.left, corner.style.top], ["0px", "0px"]);
+  assert.equal(spill.children.length, 8);
+  const values = key => spill.children.map(drop => parseFloat(drop.style.getPropertyValue(key)));
+  assert.equal(new Set(values("--angle").map(angle => Math.floor(angle / 45))).size, 8);
   assert.ok(Math.max(...values("--distance")) >= 100);
+  assert.ok(Math.min(...values("--distance")) < 90);
+  finishWave();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(document.body.children.length, 0);
 });
 
 test("descent beam reaches the active project via the gutter without intercepting links", () => {
@@ -1596,11 +1624,16 @@ test("descent beam reaches the active project via the gutter without interceptin
   assert.match(script, /beam\.setAttribute\("d",/);
 });
 
-test("the swarm respects motion preferences and clicks finish within 350ms", () => {
+test("two translucent wave fronts and small droplets dissipate within 350ms in both themes", () => {
   assert.match(styles, /aurora-veil/);
-  assert.match(styles, /stars-fade \.34s/);
-  assert.match(styles, /stars-scatter \.34s/);
-  assert.match(styles, /star-ring \.22s/);
+  const spill = styles.slice(styles.indexOf(".click-stars { position: fixed"));
+  assert.match(spill, /\[data-reading-theme="light"\] \.click-stars/);
+  assert.match(spill, /\.click-stars::before, \.click-stars::after\s*\{[^}]*radial-gradient\([^}]*box-shadow:/);
+  assert.match(spill, /animation: spill 340ms linear both/);
+  assert.match(spill, /\.click-stars::after\s*\{[^}]*animation: spill 280ms linear 35ms both/);
+  assert.match(spill, /@keyframes spill\s*\{[^]*?scale\(\.0[1-9]\)[^]*?border-radius:[^}]*\/[^}]*\}[^]*?scale\(1\)[^}]*opacity: 0/);
+  assert.match(spill, /\.click-stars i\s*\{[^}]*border-radius: 50%[^}]*animation: droplet 300ms [^;]*30ms both/);
+  assert.doesNotMatch(spill, /clip-path: polygon|stars-scatter|star-ring/);
 });
 
 test("the active diagram follows the project and respects reduced motion on entry", () => {

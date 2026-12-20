@@ -784,30 +784,38 @@ a:active, button:active { transform: translateY(1px); }
   12%, 100% { transform: rotate(-28deg) translateX(-55vw) scaleX(.15); opacity: 0; }
 }
 
-.click-stars { position: fixed; z-index: 100; animation: stars-fade .34s ease-in forwards; }
-.click-stars::before {
+.click-stars { position: fixed; z-index: 100; --water: 91 212 255; }
+[data-reading-theme="light"] .click-stars { --water: 112 239 214; }
+.click-stars::before, .click-stars::after {
   content: "";
   position: absolute;
-  inset: -22px;
-  border-radius: 50%;
-  border: 1px solid #fff4be;
-  box-shadow: 0 0 14px #ffc457aa, inset 0 0 12px #94cfff;
-  animation: star-ring .22s ease-out both;
+  inset: -85px;
+  background: radial-gradient(ellipse at 55% 42%, rgb(var(--water) / .05) 24%, rgb(var(--water) / .24) 62%, #e0ffff99);
+  box-shadow: inset 1px 2px 3px #eaffffbf, inset 0 0 12px rgb(var(--water) / .65), 0 0 10px rgb(var(--water) / .42);
+  animation: spill 340ms linear both;
+}
+.click-stars::after {
+  inset: -61px;
+  rotate: 68deg;
+  animation: spill 280ms linear 35ms both;
 }
 .click-stars i {
   position: absolute;
-  inset: -7px;
-  background: #ffda79;
-  clip-path: polygon(50% 0, 62% 37%, 100% 50%, 62% 63%, 50% 100%, 38% 63%, 0 50%, 38% 37%);
-  animation: stars-scatter .34s cubic-bezier(.1,.63,.29,1) both;
+  inset: -2px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 25%, white, rgb(var(--water)) 70%);
+  box-shadow: 0 0 4px rgb(var(--water) / .8);
+  animation: droplet 300ms ease-out 30ms both;
 }
-.click-stars i:nth-child(even) { background: #a9ebff; inset: -5px; }
-.click-stars i:nth-child(3n) { background: #fffdec; inset: -3px; border-radius: 50%; clip-path: none; }
-.click-stars i:nth-child(5n) { inset: -9px; }
-@keyframes star-ring { from { transform: scale(.2); } to { transform: scale(2.8); opacity: 0; } }
-@keyframes stars-fade { 45% { opacity: 1; } to { opacity: 0; } }
-@keyframes stars-scatter {
-  from { transform: rotate(var(--angle)) translateY(3px) scale(.45); }
-  35% { transform: rotate(var(--angle)) translateY(calc(var(--distance) * .68)) scale(1); }
-  to { transform: rotate(var(--angle)) translateY(var(--distance)) scale(.32); }
+.click-stars i:nth-child(3n) { inset: -3px; }
+@keyframes spill {
+  from { transform: scale(.06); border-radius: 50%; opacity: 1; }
+  32% { transform: scale(.55); border-radius: 62% 38% 54% 46% / 44% 58% 42% 56%; opacity: .86; }
+  65% { transform: scale(.86); border-radius: 43% 57% 38% 62% / 56% 40% 60% 44%; opacity: .46; }
+  to { transform: scale(1); border-radius: 55% 45% 54% 46% / 45% 57% 43% 55%; opacity: 0; }
+}
+@keyframes droplet {
+  from { transform: rotate(var(--angle)) translateY(0) scale(.3); opacity: 0; }
+  38% { transform: rotate(var(--angle)) translateY(calc(var(--distance) * .63)) scale(1); opacity: .95; }
+  to { transform: rotate(var(--angle)) translateY(var(--distance)) scale(.4); opacity: 0; }
 }

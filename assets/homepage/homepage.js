@@ -859,20 +859,21 @@ void syncVisitorCounter();
 window.addEventListener("pointerdown", (event) => {
   if (reduceMotionQuery.matches || event.button !== 0 || !event.isPrimary) return;
   if (event.target.closest("input, textarea, select, [contenteditable]")) return;
-  const burst = document.createElement("span");
-  burst.className = "click-stars";
-  burst.setAttribute("aria-hidden", "true");
-  burst.style.left = `${event.clientX}px`;
-  burst.style.top = `${event.clientY}px`;
-  const count = 32;
+  const spill = document.createElement("span");
+  spill.className = "click-stars";
+  spill.setAttribute("aria-hidden", "true");
+  spill.style.left = `${event.clientX}px`;
+  spill.style.top = `${event.clientY}px`;
+  const count = 8;
   for (let i = 0; i < count; i++) {
-    const star = document.createElement("i");
-    star.style.setProperty("--angle", `${(i + Math.random() * .7) * 360 / count}deg`);
-    star.style.setProperty("--distance", `${(i % 2 ? 115 : 62) + Math.random() * 54}px`);
-    burst.append(star);
+    const drop = document.createElement("i");
+    drop.style.setProperty("--angle", `${(i + Math.random() * .8) * 360 / count}deg`);
+    drop.style.setProperty("--distance", `${(i % 2 ? 100 : 68) + Math.random() * 18}px`);
+    spill.append(drop);
   }
-  document.body.append(burst);
-  Promise.allSettled(burst.getAnimations().map((animation) => animation.finished)).then(() => burst.remove());
+  document.body.append(spill);
+  const animations = spill.getAnimations({ subtree: true });
+  Promise.allSettled(animations.map(animation => animation.finished)).then(() => spill.remove());
 }, { passive: true });
 
 function setupSwarm() {
