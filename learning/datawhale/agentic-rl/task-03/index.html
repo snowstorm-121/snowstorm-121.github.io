@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 3 学习笔记：Vision GRPO 在 GeoQA 上的 10 分提升从哪来 · Agentic RL Lab · SNOWSTORM</title>
+  <meta name="description" content="用两次单步试跑看懂组内优势，再逐题核对 GeoQA 评测中新增的 13 分与丢掉的 3 分。">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 3　Vision GRPO</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">3.1 从几何图到训练样本</a></li>
+<li class="toc-level-2"><a href="#section-2">3.2 同一道题的两次试跑</a></li>
+<li class="toc-level-2"><a href="#section-3">3.3 读懂 100 步训练日志</a></li>
+<li class="toc-level-3"><a href="#section-4">训练终端原图</a></li>
+<li class="toc-level-2"><a href="#section-5">3.4 用同一套题比较两份权重</a></li>
+<li class="toc-level-3"><a href="#section-6">评测终端原图</a></li>
+<li class="toc-level-2"><a href="#section-7">3.5 把 100 题逐一配对</a></li>
+<li class="toc-level-2"><a href="#section-8">3.6 魔搭环境与实验记录</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Agentic RL Lab</strong><p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/vision-grpo/">Task 03｜Vision GRPO 多模态强化学习：GeoQA 图文推理实战</a></strong><br>
+<a href="https://github.com/datawhalechina/agentic-rl-lab/tree/main/experiments/vision-grpo">实验目录</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/vision-grpo/train.py">训练源码</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/vision-grpo/eval.py">评测源码</a></p>
+</aside>
+<h1>Vision GRPO 在 GeoQA 上的 10 分提升从哪来？</h1>
+<p><em>Task 3　·　2026-12-21　｜　Qwen3.5-4B　·　100 步训练与 100 题配对评测</em></p>
+<p>同一套几何题，原始模型答对 73 题，训练后答对 83 题。逐题核对才发现，<strong>新答对的 13 题，原来全部没能提取出选项。另有 3 题走了相反的路。</strong> 如果只看总分，就会错过这个细节。</p>
+<p><strong>实验</strong>　<a href="#section-1">图文输入</a>　→　<a href="#section-2">单步验证</a>　→　<a href="#section-3">训练原图</a><br>
+<strong>复盘</strong>　<a href="#section-5">评测原图</a>　·　<a href="#section-7">逐题对照</a>　·　<a href="#section-8">踩坑与留档</a></p>
+<hr>
+<h2 id="section-1">3.1 从几何图到训练样本</h2>
+<p>Task 2 的 GSM8K 只需要读文字。这次每道 GeoQA 题有一张几何图、一段题干和四个选项。标准选项留给判分函数。想弄清图片怎样参与训练，可以沿着一道题走一遍。</p>
+<ol>
+<li><strong>拼输入。</strong> 把图片放进 <code>ImageChunk</code>，前后接上聊天模板、题干和选项对应的文本 token。图像处理器计算图片占用的视觉 token 数，写入 <code>expected_tokens</code>。一张图在序列中可能占很多位置。</li>
+<li><strong>采样。</strong> 当前策略看同一份图文输入，独立生成多条回答。保留每条回答的 token 和采样时的 logprob，供更新策略时计算概率比。</li>
+<li><strong>判分。</strong> 提取最后一个符合要求的 <code>\boxed{A}</code> 到 <code>\boxed{D}</code> 选项。与标签相同得 1 分，选错或提取失败都得 0 分。中间的几何推导没有单独得分。</li>
+<li><strong>算优势。</strong> 每条回答的奖励减去本题组内平均奖励。把这个优势分配给该回答的生成 token，图文提示部分的优势为 0。构造 <code>Datum</code> 时，目标 token、旧 logprob 和优势必须按预测位置对齐。</li>
+<li><strong>更新。</strong> 跳过奖励完全相同的组。PyTRIO 用其余样本更新 LoRA 参数，后续采样使用更新过的策略。原始 Qwen3.5-4B 的基础权重保持冻结。</li>
+</ol>
+<p>图像影响模型下一步生成什么，但图片本身没有单独的“看图得分”。即使模型猜中选项，也能拿到与完整推导相同的奖励。</p>
+<h2 id="section-2">3.2 同一道题的两次试跑</h2>
+<p><strong>GeoQA 9419</strong>　平行四边形 ABCD 中，∠A = 125°，P 在 BC 上，PE 垂直于 AB，垂足为 E。求 ∠CPE，标准选项为 B。</p>
+<p>先算 ∠B = 55°，再由直角三角形 PEB 得到 ∠BPE = 35°。PB 和 PC 是反向射线，所以 ∠CPE = 180° − 35° = <strong>145°</strong>。模型还要把对应的选项写成 <code>\boxed{B}</code>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>单步验证</th>
+<th style="text-align:right">上限 256 tokens</th>
+<th style="text-align:right">上限 768 tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>平均生成长度</td>
+<td style="text-align:right">256.0</td>
+<td style="text-align:right">467.8</td>
+</tr>
+<tr>
+<td>提取结果</td>
+<td style="text-align:right">4 条均未解析</td>
+<td style="text-align:right">B、B、B、未解析</td>
+</tr>
+<tr>
+<td>奖励</td>
+<td style="text-align:right">0、0、0、0</td>
+<td style="text-align:right">1、1、1、0</td>
+</tr>
+<tr>
+<td>格式通过率</td>
+<td style="text-align:right">0%</td>
+<td style="text-align:right">75%</td>
+</tr>
+<tr>
+<td>退化组比例</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0%</td>
+</tr>
+<tr>
+<td>Datum 数</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">4</td>
+</tr>
+<tr>
+<td>平均损失</td>
+<td style="text-align:right">n/a</td>
+<td style="text-align:right">0.1088</td>
+</tr>
+</tbody>
+</table></div>
+<p>第一次四条回答都用完了长度预算，停在推导中途。四个 0 只能说明判分器没拿到答案，无法据此认定四次推理都错了。组平均奖励也是 0，所有优势为 0，这一步跳过更新。</p>
+<p>第二次的第四条回答很有意思。它算出了 35°，又反复怀疑两个角是否互补，直到文本结束也没交出选项。前三条都给出了 B。</p>
+<pre><code class="language-text">组均值 = (1 + 1 + 1 + 0) / 4 = 0.75
+优势   = [0.25, 0.25, 0.25, -0.75]
+</code></pre>
+<p><strong>为什么有 4 条 Datum，明明只答对了 3 条？</strong> 第四条提供了负优势。它也参与更新，给这条生成轨迹上的 token 施加降低概率的压力。奖励函数无法定位是哪一句推理出了问题。</p>
+<h2 id="section-3">3.3 读懂 100 步训练日志</h2>
+<p>GeoQA 训练集共 3,503 题。正式训练按教程配置运行，两次单步验证单独记录。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>项目</th>
+<th>本次配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>基础模型</td>
+<td>Qwen/Qwen3.5-4B，LoRA rank 32</td>
+</tr>
+<tr>
+<td>采样规模</td>
+<td>100 步，每步 8 题，每题 8 条回答</td>
+</tr>
+<tr>
+<td>生成设置</td>
+<td>上限 1,024 tokens，temperature 1.0，top-p 1.0</td>
+</tr>
+<tr>
+<td>学习率与保存</td>
+<td>4e-5，每 25 步保存一次</td>
+</tr>
+<tr>
+<td>训练耗时</td>
+<td>4,196.73 秒，约 1 小时 10 分钟</td>
+</tr>
+</tbody>
+</table></div>
+<p>共采样 800 题次、6,400 条回答。<strong>100 个采样步骤不等于 100 次参数更新。</strong> 下面是日志末尾六步，最后一列统计进入训练的回答数。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:right">Step</th>
+<th style="text-align:right">平均奖励</th>
+<th style="text-align:right">格式通过率</th>
+<th style="text-align:right">退化组比例</th>
+<th style="text-align:right">Datum</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">95</td>
+<td style="text-align:right">0.875</td>
+<td style="text-align:right">87.5%</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">96</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">97</td>
+<td style="text-align:right">0.844</td>
+<td style="text-align:right">96.9%</td>
+<td style="text-align:right">87.5%</td>
+<td style="text-align:right">8</td>
+</tr>
+<tr>
+<td style="text-align:right">98</td>
+<td style="text-align:right">0.812</td>
+<td style="text-align:right">81.2%</td>
+<td style="text-align:right">87.5%</td>
+<td style="text-align:right">8</td>
+</tr>
+<tr>
+<td style="text-align:right">99</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">100</td>
+<td style="text-align:right">0.875</td>
+<td style="text-align:right">90.6%</td>
+<td style="text-align:right">75%</td>
+<td style="text-align:right">16</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>第 95 步和第 100 步的平均奖励都为 0.875，为什么训练数据量不同？</strong></p>
+<p>第 95 步的 64 条回答里有 56 条得分。所有组都退化，说明恰好 7 组全对、1 组全零。不同题之间有分差，同一道题的 8 条回答之间却没有分差。</p>
+<p>第 100 步同样有 56 条得分，但只有 6 组退化。剩余 2 组各有 8 条回答，产生了 16 条 Datum，平均损失为 0.0276。只凭末尾六步无法推算全程更新次数。</p>
+<h3 id="section-4">训练终端原图</h3>
+<p><a href="vision-grpo-train.png" title="查看原图"><img src="vision-grpo-train.png" width="1864" height="624" loading="lazy" style="width:100%;height:auto" alt="Vision GRPO 第 95 至 100 步、权重保存路径和 SwanLab 上传结果"></a></p>
+<p><a href="https://swanlab.cn/@snowstorm/agentic-rl-lab-vision-grpo/runs/0sp3hfsy">查看本次 SwanLab 运行记录</a>　·　日志显示已上传 3,599 条记录。评测加载 Sampler 权重，恢复训练用 State 权重。</p>
+<h2 id="section-5">3.4 用同一套题比较两份权重</h2>
+<p>从 GeoQA 原始测试集按 seed 42 打乱后取最后 100 题，固定为同一份测试文件。两次评测均设 temperature 为 0、生成上限为 1,024 tokens，每题生成一次。第一次使用原始模型，第二次加载第 100 步保存的 Sampler 权重。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right">Base</th>
+<th style="text-align:right">Step 100</th>
+<th style="text-align:right">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>答对题数</td>
+<td style="text-align:right">73</td>
+<td style="text-align:right">83</td>
+<td style="text-align:right">+10</td>
+</tr>
+<tr>
+<td>准确率</td>
+<td style="text-align:right">73%</td>
+<td style="text-align:right">83%</td>
+<td style="text-align:right">+10 个百分点</td>
+</tr>
+<tr>
+<td>格式通过率</td>
+<td style="text-align:right">75%</td>
+<td style="text-align:right">88%</td>
+<td style="text-align:right">+13 个百分点</td>
+</tr>
+<tr>
+<td>能解析但选错</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">+3</td>
+</tr>
+<tr>
+<td>无法解析</td>
+<td style="text-align:right">25</td>
+<td style="text-align:right">12</td>
+<td style="text-align:right">−13</td>
+</tr>
+</tbody>
+</table></div>
+<p>这里的准确率以全部 100 题为分母。格式通过率只看能否提取出选项。比如标准答案是 B，输出 <code>\boxed{C}</code> 通过格式检查，准确率仍记 0。</p>
+<h3 id="section-6">评测终端原图</h3>
+<p><a href="vision-grpo-eval.png" title="查看原图"><img src="vision-grpo-eval.png" width="2126" height="1172" loading="lazy" style="width:100%;height:auto" alt="同一批 GeoQA 测试题上的 Base 与 Step 100 评测命令、准确率和格式通过率"></a></p>
+<h2 id="section-7">3.5 把 100 题逐一配对</h2>
+<p>按题目 ID 对齐两份 JSON，核对标准答案后，先数出两次都对 70 题、由错转对 13 题、由对转错 3 题、两次都错 14 题。这里的“错”包含未解析。把这两种失败拆开，能还原出下面的完整分布。</p>
+<p><strong>行表示训练前，列表示训练后。</strong> 每个格子都是题数。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>Base ↓ / Step 100 →</th>
+<th style="text-align:right">答对</th>
+<th style="text-align:right">选错</th>
+<th style="text-align:right">未解析</th>
+<th style="text-align:right">合计</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>答对</td>
+<td style="text-align:right">70</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">73</td>
+</tr>
+<tr>
+<td>选错</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">2</td>
+</tr>
+<tr>
+<td>未解析</td>
+<td style="text-align:right">13</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">9</td>
+<td style="text-align:right">25</td>
+</tr>
+<tr>
+<td>合计</td>
+<td style="text-align:right">83</td>
+<td style="text-align:right">5</td>
+<td style="text-align:right">12</td>
+<td style="text-align:right">100</td>
+</tr>
+</tbody>
+</table></div>
+<p>这张表由配对统计推得。两次都能解析的题有 72 道，两边各答对 70 道。已知两次都正确的恰好也是 70 道，所以其中 70 道始终答对，另外 2 道始终选错。</p>
+<ul>
+<li><strong>新增的 13 分</strong>全部来自原来未解析、训练后答对的题。还有 3 题从未解析变成了明确的错误选项。</li>
+<li><strong>丢掉的 3 分</strong>全部来自原来答对、训练后未解析的题。净增 13 − 3 = 10 分。</li>
+<li><strong>两次都可解析的 72 题</strong>中，两边准确率均为 70/72 ≈ 97.2%。如果分别计算 73/75 和 83/88，分母对应的题目不同，不能据此断言推理能力下降。</li>
+</ul>
+<aside class="aside note"><strong>这次实验能说明什么</strong><p>在这 100 题上，训练后的模型更常交出可解析的选项，也多答对了 10 题。现有证据还不足以把增益归因于几何推理能力提高。未解析可能是截断、漏写选项或格式不匹配。要区分这些原因，最值得复读的是那 13 道新增得分题和 3 道丢分题的原始回答。</p>
+</aside>
+<h2 id="section-8">3.6 魔搭环境与实验记录</h2>
+<p>魔搭 CPU 实例负责读数据、处理图像、判分、计算优势和整理日志。模型采样、反向传播与 LoRA 更新由远端 PyTRIO 执行。即使 Hugging Face 设置为离线，PyTRIO 仍需联网。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>遇到的问题</th>
+<th>这次的处理方式</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数据集在线加载失败</td>
+<td>上传 Parquet 源文件，按教程切分，再核对条数并实际解码图片</td>
+</tr>
+<tr>
+<td>文本实验跑过，视觉处理器仍加载失败</td>
+<td>找到本地 <code>preprocessor_config.json</code>，在训练和评测脚本副本中指定同一个本地模型目录</td>
+</tr>
+<tr>
+<td>魔搭实例重启后提示缺少 API key</td>
+<td>执行 <code>source /mnt/workspace/activate_rl.sh</code> 恢复环境，检查登录状态，必要时运行 <code>trio login</code></td>
+</tr>
+<tr>
+<td>实例每次限时 4 小时</td>
+<td>将日志和评测文件留在挂载工作区，另存远端权重路径与 SwanLab 链接</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>工作区索引</strong>　项目根目录为 <code>/mnt/workspace/agentic-rl-lab-main</code>。以下文件位于项目的 <code>experiments/vision-grpo/</code> 下。</p>
+<ul>
+<li><code>datasets/train.parquet</code>、<code>datasets/test.parquet</code> 保存训练题和固定测试题。</li>
+<li><code>train-local.py</code>、<code>eval-local.py</code> 使用图像处理器目录 <code>/mnt/workspace/.cache/modelscope/Qwen/Qwen3.5-4B</code>。</li>
+<li><code>eval-base.json</code>、<code>eval-step100.json</code> 保存每题输出。以后更换判分规则时，可以先用这两份文件重新判分，无需重新采样。</li>
+</ul>
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#agentic-rl">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
