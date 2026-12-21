@@ -324,6 +324,37 @@ h2 { font-size: 34px; }
   background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 38%, transparent) calc(100% * var(--progress)), transparent 0);
 }
 @media (prefers-reduced-motion: no-preference) {
+  .ridge-stops span {
+    --side: 1;
+    transform-origin: left;
+    background-image: linear-gradient(calc(90deg + 10deg * var(--side)), transparent, #10284440 32%, #ffffff42 50%, #10284440 68%, transparent);
+    background-size: 165% 100%;
+    animation: flutter 3.2s ease-in-out infinite;
+  }
+  .ridge-stops .reverse span { --side: -1; transform-origin: right; }
+  [data-ridge-stop="1"] span { animation-delay: -.8s; }
+  [data-ridge-stop="2"] span { animation-delay: -1.6s; }
+  [data-ridge-stop="3"] span { animation-delay: -2.4s; }
+  @keyframes flutter {
+    0%, 100% { transform: skewY(calc(4deg * var(--side))); background-position: calc(50% - 50% * var(--side)) 0; }
+    50% { transform: skewY(calc(-5deg * var(--side))); background-position: calc(50% + 50% * var(--side)) 0; }
+  }
+  .ridge-stops [aria-pressed="true"] { animation: flag-glow .85s ease-out; }
+  .ridge-stops [aria-pressed="true"] span::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(calc(90deg + 15deg * var(--side)), transparent 20%, #fff9, transparent 80%);
+    opacity: 0;
+    animation: flag-sweep .85s ease-out;
+  }
+  @keyframes flag-sweep {
+    from { translate: calc(-100% * var(--side)); opacity: 1; }
+    to { translate: calc(100% * var(--side)); opacity: 0; }
+  }
+  @keyframes flag-glow {
+    35% { filter: brightness(1.3) drop-shadow(0 0 4px white) drop-shadow(0 0 10px var(--tone)); }
+  }
   .dispatches a > * { transition: translate .25s; }
   .dispatches a { transition: opacity .25s; }
   .dispatches:has(.is-current) a:not(.is-current, :hover, :focus-visible) { opacity: .84; }

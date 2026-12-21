@@ -1742,6 +1742,16 @@ test("ridge flags seek and pause, track playback and remain selectable with redu
   assert.deepEqual([...html.matchAll(/<button [^>]*data-ridge-stop="(\d)"/g)].map(m => m[1]), ["0", "1", "2", "3"]);
 });
 
+test("ridge cloth flutters out of phase and only the current flag flashes with motion enabled", () => {
+  const motion = styles.match(/@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\n\}/g).join("\n");
+  assert.match(motion, /\.ridge-stops span\s*\{[^}]*transform-origin: left[^}]*animation: flutter [^;]*infinite/);
+  assert.match(motion, /\.ridge-stops \.reverse span\s*\{[^}]*transform-origin: right/);
+  assert.equal(new Set([...motion.matchAll(/\[data-ridge-stop="\d"\] span \{ animation-delay: (-[\d.]+s)/g)].map(m => m[1])).size, 3);
+  assert.match(motion, /@keyframes flutter\s*\{[\s\S]*?skewY\([^;]+\);\s*background-position:/);
+  assert.match(motion, /\[aria-pressed="true"\] \{ animation: flag-glow \.85s ease-out; \}/);
+  assert.match(motion, /\[aria-pressed="true"\] span::after\s*\{[^}]*animation: flag-sweep \.85s ease-out;/);
+});
+
 test("ridge flags belong to the plot and only the mountain fades at the edges", () => {
   const plot = html.split('id="descent-plot">')[1].split("\n          </div>")[0];
   assert.equal(plot.match(/data-ridge-stop=/g).length, 4);
