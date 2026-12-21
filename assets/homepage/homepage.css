@@ -533,7 +533,7 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
   align-items: center;
   gap: 12px;
   width: min(100%, 420px);
-  margin: -18px 0 24px;
+  margin: -18px 0 0;
   padding: 0;
   border: 0;
   background: none;
@@ -546,6 +546,28 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
 .badminton-court:is(:hover, :focus-visible) { color: var(--accent); }
 .badminton-court:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .shot-name { display: block; margin-top: 4px; color: var(--accent); font: italic 21px Georgia, serif; }
+.rally-controls {
+  display: flex;
+  align-items: center;
+  width: min(100%, 420px);
+  margin-bottom: 20px;
+  gap: clamp(2px, .6vw, 8px);
+  color: var(--muted);
+  font-size: 13px;
+}
+.rally-controls button {
+  min-height: 40px;
+  padding: 0 clamp(6px, 1vw, 14px);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.rally-controls button:is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent); }
+.rally-count { margin-left: auto; font-variant-numeric: tabular-nums; }
+.rally-controls .rally-reset { border: none; padding: 0; width: 40px; font-size: 20px; }
 .shuttle { offset-anchor: 0 0; offset-distance: 100%; }
 .education-heading { margin: 0 0 10px; }
 .education-entry { border-top: 1px solid var(--line); display: grid; grid-template-columns: 104px 1fr; gap: 5px 14px; padding: 15px 0; align-items: baseline; }

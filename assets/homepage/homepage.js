@@ -1085,34 +1085,72 @@ setupSwarm();
 const court = document.querySelector(".badminton-court");
 if (court) {
   const shots = [
-    { name: "Clear", curve: "M55 49C145 -7 239 -1", x: 262, duration: 1250 },
-    { name: "Drop", curve: "M55 36C146 24 182 35", x: 191, duration: 820 },
-    { name: "Smash", curve: "M55 12C142 31 203 57", x: 238, duration: 360 },
+    { name: "Clear", curve: [145, 7, 212, 7], x: 262, y: 34, duration: 1250 },
+    { name: "Drop", curve: [145, 20, 181, 23], x: 191, y: 40, duration: 820 },
+    { name: "Smash", curve: [140, 22, 179, 24], x: 238, y: 48, duration: 360 },
   ];
   const shuttle = court.querySelector(".shuttle");
-  let index = 0;
-  let flight;
+  const rackets = [court.querySelector(".racket-left"), court.querySelector(".racket-right")];
+  const count = document.querySelector(".rally-count");
+  let index, rally, contact;
+  let flight, swing;
 
-  function showShot() {
-    const { name, curve, x } = shots[index];
-    const path = `${curve} ${x} 78`;
-    court.querySelector(".shot-name").textContent = name;
-    court.querySelector(".shot-path").setAttribute("d", path);
-    court.querySelector(".landing").setAttribute("cx", x);
-    shuttle.style.offsetPath = `path("${path}")`;
+  function stopRally() {
+    flight?.cancel();
+    swing?.cancel();
   }
 
-  showShot();
+  function racketPose(x, y, angle) {
+    return `translate(${x}px, ${y}px) rotate(${angle}deg)`;
+  }
+
+  function playShot(next) {
+    stopRally();
+    index = next;
+    const { name, curve: [a, b, c, d], x, y, duration } = shots[index];
+    const left = rally % 2;
+    const mirror = value => left ? 320 - value : value;
+    const receiver = rackets[1 - left];
+    const previous = receiver.style.transform;
+    const angle = left ? 32 : -32;
+    const path = `M${contact}C${mirror(a)} ${b} ${mirror(c)} ${d} ${mirror(x)} ${y}`;
+    contact = `${mirror(x)} ${y}`;
+    receiver.style.transform = racketPose(mirror(x), y, angle);
+    court.querySelector(".shot-name").textContent = name;
+    court.querySelector(".shot-path").setAttribute("d", path);
+    court.querySelector(".landing").setAttribute("cx", mirror(x));
+    shuttle.style.offsetPath = `path("${path}")`;
+    count.textContent = `Rally ${rally}`;
+    if (!rally || reduceMotionQuery.matches) return;
+
+    flight = shuttle.animate({ offsetDistance: ["0%", "100%"] }, {
+      duration, easing: "cubic-bezier(.16,.34,.64,.64)",
+    });
+    swing = receiver.animate([
+      { transform: previous },
+      { transform: racketPose(mirror(x), y, angle * .45), offset: 1 - 140 / duration },
+      { transform: receiver.style.transform },
+    ], { duration });
+  }
+
+  function resetRally() {
+    rally = 0;
+    contact = "55 42";
+    rackets[0].style.transform = racketPose(55, 42, 32);
+    playShot(0);
+  }
+
+  resetRally();
   court.addEventListener("click", () => {
-    flight?.cancel();
-    index = (index + 1) % shots.length;
-    showShot();
-    if (!reduceMotionQuery.matches) {
-      flight = shuttle.animate({ offsetDistance: ["0%", "100%"] }, {
-        duration: shots[index].duration,
-        easing: "cubic-bezier(.16,.34,.64,.64)",
-      });
-    }
+    rally++;
+    playShot((index + 1) % shots.length);
   });
-  reduceMotionQuery.addEventListener("change", () => flight?.cancel());
+  shots.forEach(({ name }, i) => {
+    document.querySelector(`[data-shot="${name}"]`).addEventListener("click", () => {
+      rally++;
+      playShot(i);
+    });
+  });
+  document.querySelector(".rally-reset").addEventListener("click", resetRally);
+  reduceMotionQuery.addEventListener("change", stopRally);
 }

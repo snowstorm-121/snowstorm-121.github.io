@@ -1857,33 +1857,62 @@ test("ridge wind and six crystal branches respect motion preferences", () => {
   assert.match(motion, /#descent-crystal.is-complete[^}]*animation:/);
 });
 
-test("Life court cycles three flights and leaves a static landing in reduced motion", () => {
+test("Life court alternates racket contacts, cycles shots, and resets in either motion mode", () => {
   const life = html.split("<dt>Life</dt>")[1].split('<h3 class="education-heading">')[0];
   assert.match(life, /<button type="button" class="badminton-court"[\s\S]*Play a shot/);
+  const choices = ["Clear", "Drop", "Smash"].map(name => `[data-shot="${name}"]`);
+  for (const selector of choices) assert.ok(life.includes(`<button type="button" ${selector.slice(1, -1)}`));
+  assert.match(life, /<button type="button" class="rally-reset"/);
   for (const reducedMotion of [false, true]) {
     const runtime = createMusicRuntime({ reducedMotion });
     const { document } = runtime;
-    const court = document.createElement("button");
+    const controls = new Map([".badminton-court", ".rally-count", ".rally-reset", ...choices]
+      .map(s => [s, document.createElement("button")]));
+    const court = controls.get(".badminton-court");
     const { querySelector } = document;
-    document.querySelector = s => s === ".badminton-court" ? court : querySelector(s);
-    for (const s of [".shot-name", ".shot-path", ".shuttle", ".landing"]) {
-      court.queryElements.set(s, document.createElement("g"));
+    document.querySelector = s => controls.get(s) ?? querySelector(s);
+    const animations = [];
+    for (const s of [".shot-name", ".shot-path", ".shuttle", ".landing", ".racket-left", ".racket-right"]) {
+      const element = document.createElement("g");
+      court.queryElements.set(s, element);
+      element.animate = (_, { duration }) => {
+        const animation = { s, duration, cancel() { this.cancelled = true; } };
+        animations.push(animation);
+        return animation;
+      };
     }
-    const shuttle = court.querySelector(".shuttle");
-    let starts = 0, cancels = 0;
-    shuttle.animate = () => { starts++; return { cancel() { cancels++; } }; };
     vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
-    const paths = new Set();
-    for (const name of ["Clear", "Drop", "Smash", "Clear"]) {
-      if (paths.size) court.dispatch("click");
+    const path = () => court.querySelector(".shot-path").getAttribute("d");
+    const initial = path();
+    const count = () => controls.get(".rally-count").textContent;
+    const sequence = [["Clear", 262], ["Drop", 129], ["Smash", 238], ["Clear", 58], ["Smash", 238]];
+    let last;
+    for (const [i, [name, target]] of sequence.entries()) {
+      if (i) (i === 4 ? controls.get(choices[2]) : court).dispatch("click");
+      assert.equal(count(), `Rally ${i}`);
       assert.equal(court.querySelector(".shot-name").textContent, name);
-      const path = court.querySelector(".shot-path").getAttribute("d");
-      assert.ok(shuttle.style.offsetPath.includes(path));
-      assert.ok(path.endsWith(court.querySelector(".landing").getAttribute("cx") + " 78"));
-      paths.add(path);
+      assert.ok(court.querySelector(".shuttle").style.offsetPath.includes(path()));
+      if (last) assert.ok(path().startsWith(`M${last}C`));
+      const [x, y] = path().split(" ").slice(-2).map(Number);
+      assert.equal(x, target);
+      assert.equal(x, Number(court.querySelector(".landing").getAttribute("cx")));
+      assert.ok(y < 59);
+      const racket = court.querySelector(i % 2 ? ".racket-left" : ".racket-right");
+      assert.ok(racket.style.transform.startsWith(`translate(${x}px, ${y}px)`));
+      last = `${x} ${y}`;
     }
-    assert.equal(paths.size, 3);
-    assert.equal(starts, reducedMotion ? 0 : 3);
-    assert.equal(cancels, reducedMotion ? 0 : 2);
+    assert.deepEqual(animations.filter(a => a.s === ".shuttle").map(a => a.duration),
+      reducedMotion ? [] : [820, 360, 1250, 360]);
+    if (!reducedMotion) {
+      assert.equal(animations.filter(a => !a.cancelled).length, 2);
+      runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+      assert.ok(animations.every(a => a.cancelled));
+      runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+      court.dispatch("click");
+    }
+    controls.get(".rally-reset").dispatch("click");
+    assert.ok(animations.every(a => a.cancelled));
+    assert.equal(path(), initial);
+    assert.equal(count(), "Rally 0");
   }
 });

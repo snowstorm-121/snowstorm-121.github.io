@@ -249,6 +249,17 @@
                   <pattern id="court-mesh" width="4" height="4" patternUnits="userSpaceOnUse">
                     <path d="M0 0H4V4" fill="none" stroke="#c8fff6" stroke-opacity=".5"/>
                   </pattern>
+                  <pattern id="racket-strings" width="3" height="3" patternUnits="userSpaceOnUse">
+                    <path d="M0 3V0H3" fill="none" stroke="#cbfff6" stroke-width=".8"/>
+                  </pattern>
+                  <g id="racket" stroke-linecap="round">
+                    <path d="M0 13V39" stroke="#dcfffa" stroke-width="1.7"/>
+                    <path d="M0 29V40" stroke="#467a87" stroke-width="4"/>
+                    <path d="M-2 30L2 29M-2 34L2 33M-2 38L2 37" stroke="#a5e5dc"/>
+                    <ellipse rx="10" ry="13" fill="#173543" stroke="#173543" stroke-width="3"/>
+                    <ellipse rx="10" ry="13" fill="url(#racket-strings)" stroke="currentColor" stroke-width="1.8"/>
+                    <path d="M-8 -8Q-4 -15 3 -12" fill="none" stroke="#fff"/>
+                  </g>
                 </defs>
                 <g stroke="#93e2d4" stroke-width=".9" stroke-linejoin="round">
                   <path d="M52 59H268L312 101H8Z" fill="url(#court-floor)"/>
@@ -260,6 +271,8 @@
                   <path class="shot-path" stroke-dasharray="2 5" stroke-width="1.6" stroke-linecap="round"/>
                   <ellipse class="landing" cy="78" rx="13" ry="4" fill="var(--accent)" fill-opacity=".2"/>
                 </g>
+                <use class="racket-left" href="#racket" color="#95efdc"/>
+                <use class="racket-right" href="#racket" color="#ffcf93"/>
                 <g class="shuttle">
                   <path d="M-4 -3L-19 -9Q-23 -8 -20 -5Q-24 -3 -21 0Q-24 3 -20 5Q-23 8 -19 9L-4 3Z" fill="#f7fffe"/>
                   <path d="M-20 -5L-5 -1M-21 0H-5M-20 5L-5 1M-11 -6V6" stroke="#57999d" fill="none"/>
@@ -268,6 +281,13 @@
               </svg>
               <span>Play a shot <span aria-hidden="true">↗</span><span class="shot-name" aria-live="polite"></span></span>
             </button>
+            <div class="rally-controls" role="group" aria-label="Choose a shot">
+              <button type="button" data-shot="Clear">Clear</button>
+              <button type="button" data-shot="Drop">Drop</button>
+              <button type="button" data-shot="Smash">Smash</button>
+              <span class="rally-count" aria-live="polite">Rally 0</span>
+              <button type="button" class="rally-reset" aria-label="Restart rally">↺</button>
+            </div>
             <h3 class="education-heading">Education</h3>
             <div class="education-list">
               <article class="education-entry">
