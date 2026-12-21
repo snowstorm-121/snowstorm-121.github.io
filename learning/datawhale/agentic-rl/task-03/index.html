@@ -42,6 +42,10 @@
 <li class="toc-level-3"><a href="#section-6">评测终端原图</a></li>
 <li class="toc-level-2"><a href="#section-7">3.5 把 100 题逐一配对</a></li>
 <li class="toc-level-2"><a href="#section-8">3.6 魔搭环境与实验记录</a></li>
+<li class="toc-level-2"><a href="#section-9">3.7 用 SwanLab 回看训练过程</a></li>
+<li class="toc-level-3"><a href="#section-10">奖励掉下去时，先看格式</a></li>
+<li class="toc-level-3"><a href="#section-11">为什么后期得分很高，能训练的回答却变少了</a></li>
+<li class="toc-level-2"><a href="#section-12">3.8 PyTRIO 的两笔支出</a></li>
           </ol>
         </details>
       </aside>
@@ -54,7 +58,7 @@
 <p><em>Task 3　·　2026-12-21　｜　Qwen3.5-4B　·　100 步训练与 100 题配对评测</em></p>
 <p>同一套几何题，原始模型答对 73 题，训练后答对 83 题。逐题核对才发现，<strong>新答对的 13 题，原来全部没能提取出选项。另有 3 题走了相反的路。</strong> 如果只看总分，就会错过这个细节。</p>
 <p><strong>实验</strong>　<a href="#section-1">图文输入</a>　→　<a href="#section-2">单步验证</a>　→　<a href="#section-3">训练原图</a><br>
-<strong>复盘</strong>　<a href="#section-5">评测原图</a>　·　<a href="#section-7">逐题对照</a>　·　<a href="#section-8">踩坑与留档</a></p>
+<strong>复盘</strong>　<a href="#section-5">评测原图</a>　·　<a href="#section-7">逐题对照</a>　·　<a href="#section-8">踩坑与留档</a>　·　<a href="#section-9">训练曲线</a>　·　<a href="#section-12">实验费用</a></p>
 <hr>
 <h2 id="section-1">3.1 从几何图到训练样本</h2>
 <p>Task 2 的 GSM8K 只需要读文字。这次每道 GeoQA 题有一张几何图、一段题干和四个选项。标准选项留给判分函数。想弄清图片怎样参与训练，可以沿着一道题走一遍。</p>
@@ -348,6 +352,126 @@
 <li><code>train-local.py</code>、<code>eval-local.py</code> 使用图像处理器目录 <code>/mnt/workspace/.cache/modelscope/Qwen/Qwen3.5-4B</code>。</li>
 <li><code>eval-base.json</code>、<code>eval-step100.json</code> 保存每题输出。以后更换判分规则时，可以先用这两份文件重新判分，无需重新采样。</li>
 </ul>
+<h2 id="section-9">3.7 用 SwanLab 回看训练过程</h2>
+<p>测试集告诉我，训练后多答对了 10 题。打开 <a href="https://swanlab.cn/@snowstorm/agentic-rl-lab-vision-grpo/runs/0sp3hfsy">SwanLab 实验记录</a>，我还想弄清楚两件事。模型拿不到分时，有多少回答连选项都没交出来？模型频频拿满分时，还有多少回答能用来更新策略？</p>
+<p>训练脚本每步调用 <code>swanlab.log</code> 记录指标。下图横轴从 0 到 99，分别对应终端的第 1 到第 100 步。每个点汇总了 8 道训练题、64 条回答，和固定测试集的 100 道题分开看。</p>
+<h3 id="section-10">奖励掉下去时，先看格式</h3>
+<p><a href="vision-swanlab-reward.png" title="查看原图"><img src="vision-swanlab-reward.png" width="2308" height="916" loading="lazy" style="width:100%;height:auto" alt="SwanLab 平均奖励 reward，横轴为采样步骤"></a></p>
+<p><a href="vision-swanlab-format.png" title="查看原图"><img src="vision-swanlab-format.png" width="2302" height="878" loading="lazy" style="width:100%;height:auto" alt="SwanLab 格式通过率 format_rate，后半程多次达到 100%"></a></p>
+<p>把两张图对齐，能看到两个很相似的奖励低谷。两次平均奖励都在 0.52 左右，失分原因却很不同。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>图上 Step</th>
+<th style="text-align:right">平均奖励</th>
+<th style="text-align:right">格式通过率</th>
+<th>这一批回答发生了什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>约 25</td>
+<td style="text-align:right">约 52%</td>
+<td style="text-align:right">约 52%</td>
+<td>几乎所有能提取出选项的回答都答对了，失分集中在未解析回答</td>
+</tr>
+<tr>
+<td>约 56</td>
+<td style="text-align:right">约 52%</td>
+<td style="text-align:right">约 97%</td>
+<td>大部分回答都给出了选项，但有近半数回答选错了</td>
+</tr>
+</tbody>
+</table></div>
+<p>读图时可以用一个简单的等式。按这次的二元判分规则，<strong>格式通过率 − 平均奖励 = 能解析但选错的回答占全部回答的比例</strong>。再用 1 减去格式通过率，就知道有多少回答没有交出可解析的选项。</p>
+<p>用最后一步的终端记录复核。64 条回答中，58 条能解析，56 条得分，因此 2 条选错、6 条未解析。要判断这 6 条里有多少被截断，还得看输出原文和生成长度。</p>
+<h3 id="section-11">为什么后期得分很高，能训练的回答却变少了</h3>
+<p><a href="vision-swanlab-degenerate.png" title="查看原图"><img src="vision-swanlab-degenerate.png" width="2302" height="926" loading="lazy" style="width:100%;height:auto" alt="SwanLab 退化组比例 degenerate_fraction，后期多次触及 1"></a></p>
+<p><a href="vision-swanlab-datums.png" title="查看原图"><img src="vision-swanlab-datums.png" width="2298" height="944" loading="lazy" style="width:100%;height:auto" alt="SwanLab 实际进入训练的回答数 train_datums，后期多次降至 0"></a></p>
+<p>两条线像镜像。每个退化组都会去掉 8 条回答，所以本次配置下，<code>train_datums = 64 × (1 − degenerate_fraction)</code>。把两张图同一位置的点配起来，就能检查读数是否一致。</p>
+<p>按每 20 步汇总，每段都采样了 1,280 条回答。下表按终端步数编号，数值由两张截图逐点读出并交叉核对，未使用 SwanLab 导出的原始数据。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>训练步数</th>
+<th style="text-align:right">非退化组数</th>
+<th style="text-align:right">进入训练的回答</th>
+<th style="text-align:right">没有训练样本的步数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1–20</td>
+<td style="text-align:right">44</td>
+<td style="text-align:right">352</td>
+<td style="text-align:right">1</td>
+</tr>
+<tr>
+<td>21–40</td>
+<td style="text-align:right">45</td>
+<td style="text-align:right">360</td>
+<td style="text-align:right">2</td>
+</tr>
+<tr>
+<td>41–60</td>
+<td style="text-align:right">52</td>
+<td style="text-align:right">416</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>61–80</td>
+<td style="text-align:right">37</td>
+<td style="text-align:right">296</td>
+<td style="text-align:right">3</td>
+</tr>
+<tr>
+<td>81–100</td>
+<td style="text-align:right">19</td>
+<td style="text-align:right">152</td>
+<td style="text-align:right">8</td>
+</tr>
+<tr>
+<td><strong>合计</strong></td>
+<td style="text-align:right"><strong>197</strong></td>
+<td style="text-align:right"><strong>1,576</strong></td>
+<td style="text-align:right"><strong>14</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>全程 800 个题组中，约 197 组出现了奖励差异。6,400 条回答中，约 <strong>24.6%</strong> 进入训练，其余回答也参与了采样和判分。100 步中有 86 步产生了训练样本。</p>
+<p>最后 20 步只有 152 条回答进入训练，平均每步 7.6 条，低于前 20 步的 17.6 条。高奖励和高退化率可以同时出现。比如第 99 步，64 条回答全对，每道题的组内优势都为 0。</p>
+<aside class="aside note"><strong>训练到第 100 步值得吗？</strong><p>后期每次采样能提供的相对训练信号变少了。要判断最后 25 步有没有提高测试成绩，可以让第 75 步和第 100 步的权重在同一套题上作答，再逐题比较。目前只评测了 Base 和第 100 步，无法确定最佳停止点。</p>
+</aside>
+<h2 id="section-12">3.8 PyTRIO 的两笔支出</h2>
+<p><a href="vision-pytrio-bill.png" title="查看原图"><img src="vision-pytrio-bill.png" width="1750" height="302" loading="lazy" style="width:100%;height:auto" alt="PyTRIO 在 2026 年 12 月 21 日的两笔模型 Token 现金扣款"></a></p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>2026 年 12 月 21 日</th>
+<th>项目</th>
+<th style="text-align:right">现金支出</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10:00–11:00</td>
+<td>模型 Token</td>
+<td style="text-align:right">¥9.48</td>
+</tr>
+<tr>
+<td>11:00–12:00</td>
+<td>模型 Token</td>
+<td style="text-align:right">¥4.07</td>
+</tr>
+<tr>
+<td><strong>两个时段合计</strong></td>
+<td></td>
+<td style="text-align:right"><strong>¥13.55</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>评测终端显示，Base 和第 100 步的评测分别在 11:41 和 11:45 左右运行，都落在第二个时段。账单按小时汇总，没有列出每个任务的费用，因此 ¥13.55 只能记作这两个时段的模型 Token 总支出。凌晨的两次单步验证也在截图时段之外。</p>
+<p>即使某一步的 <code>train_datums</code> 为 0，也已经生成了 64 条回答。只有采样完成、奖励算出来以后，才知道哪些组会被跳过。这也解释了为什么不能用进入训练的回答比例直接推算账单。</p>
         </div>
       </article>
     </div>
