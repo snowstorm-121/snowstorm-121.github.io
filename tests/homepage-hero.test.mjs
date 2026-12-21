@@ -856,6 +856,26 @@ test("archives pair each bilingual card with a preview and a named destination",
   });
 });
 
+test("only expanded public archives offer bookmarks to published pages", async () => {
+  const cards = Object.fromEntries([...html.matchAll(/<article class="archive-card" id="([^"]+)" data-preview>([\s\S]*?)<\/article>/g)]
+    .map(([, id, card]) => [id, card]));
+  assert.doesNotMatch(cards.living, /archive-bookmarks/);
+  assert.equal(cards.living.match(/<a /g).length, 1);
+  const destinations = {
+    learning: ["pytorch", "datawhale/hugging-infra/task-02", "datawhale/agentic-rl/task-03"],
+    research: ["scholarlens", "retailflow", "tooltune"],
+  };
+  for (const [id, paths] of Object.entries(destinations)) {
+    const bookmarks = cards[id].match(/class="archive-actions">[\s\S]*?<\/div>\s*<nav class="archive-bookmarks"[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+    assert.ok(bookmarks, id + " bookmarks follow the actions");
+    const links = [...bookmarks.matchAll(/<a href="([^"]+)"/g)].map(([, href]) => href);
+    assert.deepEqual(links, paths.map(path => "./" + id + "/" + path + "/"));
+    for (const href of links) await access(new URL("../" + href + "index.html", import.meta.url));
+  }
+  assert.match(styles, /\.archive-bookmarks\s*\{[^}]*display:\s*none/);
+  assert.match(styles, /\.archive-card\.is-expanded \.archive-bookmarks\s*\{[^}]*display:\s*flex/);
+});
+
 test("every archive card keeps its summary and preview in one fixed copy stage", () => {
   const cards = [...html.matchAll(/<article class="archive-card"[\s\S]*?<\/article>/g)].map(([card]) => card);
 
