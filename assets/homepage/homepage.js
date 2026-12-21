@@ -648,6 +648,7 @@ function setupDescent() {
 
   function measureTarget() {
     target = null;
+    beam.removeAttribute("d");
     if (current < 0) return;
     const tone = getComputedStyle(cards[current]).getPropertyValue("--tone");
     plot.style.setProperty("--stage-color", tone);
@@ -659,10 +660,12 @@ function setupDescent() {
   }
 
   if (typeof ResizeObserver === "function") {
-    const observer = new ResizeObserver(() => {
+    function refreshBeam() {
       measureTarget();
       if (target) drawBeam(parseFloat(star.style.left) / 100, parseFloat(star.style.top) / 100);
-    });
+    }
+    reduceMotionQuery.addEventListener("change", refreshBeam);
+    const observer = new ResizeObserver(refreshBeam);
     observer.observe(plot);
     cards.forEach(card => observer.observe(card));
   }
@@ -684,10 +687,7 @@ function setupDescent() {
       current = active;
       cards.forEach((card, i) => card.classList.toggle("is-current", i === current));
       stops.forEach((stop, i) => stop.setAttribute("aria-pressed", String(i === current)));
-      if (current < 0) {
-        beam.removeAttribute("d");
-        plot.style.removeProperty("--stage-color");
-      }
+      if (current < 0) plot.style.removeProperty("--stage-color");
       if (typeof ResizeObserver === "function") measureTarget();
       diagram.textContent = "";
       if (current >= 0) {
@@ -821,6 +821,10 @@ function setupDescent() {
     elapsed = duration * (i + .5) / cards.length;
     pause();
     draw();
+    const header = document.querySelector(".site-header");
+    if (!header?.getBoundingClientRect) return;
+    const clearance = plot.getBoundingClientRect().top - header.getBoundingClientRect().bottom;
+    if (clearance < 0) window.scrollBy({ top: clearance - 8, behavior: "instant" });
   }));
   sample.addEventListener("click", () => {
     pause();

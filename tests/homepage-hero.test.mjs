@@ -1720,3 +1720,42 @@ test("ridge flags seek and pause, track playback and remain selectable with redu
   assert.deepEqual(pressed(), ["false", "false", "false", "true"]);
   assert.deepEqual([...html.matchAll(/<button [^>]*data-ridge-stop="(\d)"/g)].map(m => m[1]), ["0", "1", "2", "3"]);
 });
+
+test("desktop ridge flags center their gap over the beam lane", () => {
+  assert.match(styles, /\.ridge-stops\s*\{[^}]*width: min\(67%, 96% - 310px\)/);
+});
+
+test("paused flags restore the current beam and reveal an obscured plot", () => {
+  const runtime = createMusicRuntime();
+  const { document, window } = runtime;
+  const cards = [0, 1, 2, 3].map(i => {
+    const card = document.createElement("a");
+    card.getBoundingClientRect = () => ({ left: 100 * i, top: 500 });
+    return card;
+  });
+  const stops = cards.map(() => document.createElement("button"));
+  const plot = document.createElement("div"), beam = document.createElement("path");
+  const header = document.createElement("header");
+  let top = 150;
+  plot.getBoundingClientRect = () => ({ left: 0, top, width: 600, height: 160 });
+  header.getBoundingClientRect = () => ({ bottom: 80 });
+  const scrolls = [];
+  window.scrollBy = options => scrolls.push(options.top);
+  const { querySelector, querySelectorAll } = document;
+  document.querySelector = s => ({ "#descent-plot": plot, "#beam-path": beam, ".site-header": header }[s] ?? querySelector(s));
+  document.querySelectorAll = s => ({ ".dispatches a": cards, "[data-ridge-stop]": stops }[s] ?? querySelectorAll(s));
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {},
+    ResizeObserver: class { observe() {} }, getComputedStyle: element => element.style });
+  stops[1].dispatch("click");
+  assert.deepEqual(scrolls, []);
+  assert.match(beam.getAttribute("d"), / 100 350$/);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  assert.equal(beam.getAttribute("d"), null);
+  top = 45;
+  stops[3].dispatch("click");
+  assert.deepEqual(scrolls, [-43]);
+  assert.equal(beam.getAttribute("d"), null);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+  assert.match(beam.getAttribute("d"), / 300 455$/);
+  assert.equal(runtime.animationFrameCount(), 0);
+});

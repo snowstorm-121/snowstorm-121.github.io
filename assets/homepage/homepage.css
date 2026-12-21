@@ -225,7 +225,7 @@ h2 { font-size: 34px; }
 /* Align the middle gap with the beam lane between the project columns. */
 .ridge-stops {
   grid-column: 1 / -1;
-  width: min(63%, 88% - 310px);
+  width: min(67%, 96% - 310px);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 32px;
