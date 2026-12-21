@@ -1752,6 +1752,17 @@ test("ridge cloth flutters out of phase and only the current flag flashes with m
   assert.match(motion, /\[aria-pressed="true"\] span::after\s*\{[^}]*animation: flag-sweep \.85s ease-out;/);
 });
 
+test("flag glow keeps both shadows in order for continuous interpolation", () => {
+  const glow = styles.match(/@keyframes flag-glow\s*\{[^}]+/)?.[0] ?? "";
+  assert.match(glow, /filter:\s*drop-shadow\([^)]+\)\s+drop-shadow\([^;]+\)\s+brightness\(/);
+});
+
+test("narrow plots leave room above the fluttering ridge flags", () => {
+  const narrow = styles.match(/@media \(max-width: 900px\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(narrow, /#descent-project\s*\{[^}]*top: 12%/);
+  assert.match(narrow, /#stage-diagram\s*\{[^}]*top: 29%/);
+});
+
 test("ridge flags belong to the plot and only the mountain fades at the edges", () => {
   const plot = html.split('id="descent-plot">')[1].split("\n          </div>")[0];
   assert.equal(plot.match(/data-ridge-stop=/g).length, 4);

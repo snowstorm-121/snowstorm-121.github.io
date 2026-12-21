@@ -353,7 +353,7 @@ h2 { font-size: 34px; }
     to { translate: calc(100% * var(--side)); opacity: 0; }
   }
   @keyframes flag-glow {
-    35% { filter: brightness(1.3) drop-shadow(0 0 4px white) drop-shadow(0 0 10px var(--tone)); }
+    35% { filter: drop-shadow(0 0 4px white) drop-shadow(0 0 10px var(--tone)) brightness(1.3); }
   }
   .dispatches a > * { transition: translate .25s; }
   .dispatches a { transition: opacity .25s; }
@@ -698,6 +698,11 @@ a:active, button:active { transform: translateY(1px); }
 
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 
+@media (max-width: 900px) {
+  #descent-project { top: 12%; }
+  #stage-diagram { top: 29%; }
+}
+
 @media (max-width: 720px) {
   :root {
     --dock-offset: 0px;
@@ -719,7 +724,6 @@ a:active, button:active { transform: translateY(1px); }
   .site-nav .reading-theme-label { display: none; }
   .story-section, .biography { scroll-margin-top: 114px; }
   .origin-content { grid-template-areas: "content" "entries" "experiment" "story" "cue"; grid-template-columns: minmax(0,1fr); row-gap: 24px; }
-  #descent-project { top: 12%; }
   #stage-diagram { width: min(230px, 40%); }
   #swarm { opacity: .6; }
   #descent-star { width: 16px; height: 16px; }
