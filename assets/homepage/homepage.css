@@ -173,6 +173,21 @@ h2 { font-size: 34px; }
   stroke-dasharray: .068 1;
   stroke-dashoffset: calc(-1 * var(--pulse));
 }
+#ridge-wind, #ridge-steps, #descent-crystal { pointer-events: none; stroke: #d8f6ff; stroke-linecap: round; }
+#ridge-wind path { opacity: 0; }
+#ridge-steps { stroke-width: 1.8; opacity: .78; filter: drop-shadow(0 1px 1px #143255); }
+#descent-crystal {
+  position: absolute;
+  left: 50%;
+  top: 90%;
+  translate: -50% -50%;
+  width: 38px;
+  height: 38px;
+  stroke-width: 1.3;
+  filter: drop-shadow(0 0 3px #8adfff);
+  display: none;
+}
+#descent-crystal.is-complete { display: block; }
 #descent-curve { stroke: #e0f6ff; stroke-width: 1.3; }
 #descent-trail { stroke: var(--stage-color, var(--accent)); stroke-width: 2.5; filter: drop-shadow(0 0 4px #ffc96d87); }
 #descent-star {
@@ -324,6 +339,18 @@ h2 { font-size: 34px; }
   background: linear-gradient(90deg, color-mix(in srgb, var(--tone) 38%, transparent) calc(100% * var(--progress)), transparent 0);
 }
 @media (prefers-reduced-motion: no-preference) {
+  #ridge-wind path { animation: drift-wind 11s ease-in-out infinite; }
+  #ridge-wind path + path { animation-delay: -5s; }
+  @keyframes drift-wind {
+    0% { opacity: 0; transform: translateX(0); }
+    12% { opacity: .68; }
+    28%, 100% { opacity: 0; transform: translateX(102px); }
+  }
+  #descent-crystal.is-complete { animation: unfold-crystal 1.1s ease-out; }
+  @keyframes unfold-crystal {
+    from { opacity: 0; transform: rotate(-28deg) scale(.22); }
+    70% { transform: rotate(3deg) scale(1.05); }
+  }
   .ridge-stops span {
     --side: 1;
     transform-origin: left;

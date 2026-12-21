@@ -636,6 +636,9 @@ function setupDescent() {
   const status = document.querySelector("#descent-status");
   const star = document.querySelector("#descent-star");
   const trail = document.querySelector("#descent-trail");
+  const steps = document.querySelector("#ridge-steps");
+  const reveal = document.querySelector("#ridge-steps-window");
+  const crystal = document.querySelector("#descent-crystal");
   const cards = [...document.querySelectorAll(".dispatches a")];
   const stops = document.querySelectorAll("[data-ridge-stop]");
   const project = document.querySelector("#descent-project");
@@ -764,6 +767,9 @@ function setupDescent() {
     const fraction = elapsed / duration;
     syncProjects(fraction);
     const x = start * (1 - fraction);
+    reveal.setAttribute("x", Math.min(px(start), px(x)));
+    reveal.setAttribute("width", Math.abs(px(x) - px(start)));
+    crystal.classList.toggle("is-complete", fraction === 1);
     const index = path.findLastIndex(value => Math.abs(value) >= Math.abs(x));
     drawBeam(px(x) / 920, py(x) / 160);
     star.style.left = `${px(x) / 920 * 100}%`;
@@ -781,6 +787,14 @@ function setupDescent() {
       stop.style.top = `${py(x) / 160 * 100}%`;
       stop.classList.toggle("reverse", start > 0);
     });
+    // Stagger each pair below the crest, leaving the valley clear for the crystal.
+    let prints = "";
+    for (let i = 0; i < 20; i++) {
+      const x = start * (1 - (i + .5) / 21);
+      const next = x - Math.sign(start) * .05;
+      prints += `M${px(x)} ${py(x) + 6}l2 0M${px(next)} ${py(next) + 9}l2 0`;
+    }
+    steps.setAttribute("d", prints);
     path = [start];
     // Momentum carries the descent over local peaks. Stop at the first crossing of zero.
     let velocity = 0;

@@ -1530,6 +1530,9 @@ test("the star crosses local rises on both slopes and reaches the minimum with t
   const status = document.querySelector("#descent-status");
   const trail = document.querySelector("#descent-trail");
   const play = document.querySelector("#descent-toggle");
+  const steps = document.querySelector("#ridge-steps");
+  const reveal = document.querySelector("#ridge-steps-window");
+  const crystal = document.querySelector("#descent-crystal");
   const offset = () => parseFloat(star.style.left) - 50;
   const loss = () => Number(status.textContent.split("LOSS ")[1]);
 
@@ -1537,6 +1540,14 @@ test("the star crosses local rises on both slopes and reaches the minimum with t
     if (side === 1) document.querySelector("#resample").dispatch("click");
     const start = offset();
     assert.equal(Math.sign(start), side);
+    const marks = [...steps.getAttribute("d").matchAll(/M([\d.]+) ([\d.]+)/g)];
+    assert.ok(marks.length >= 30);
+    marks.forEach(([, cx, cy], i) => {
+      const x = (cx - 460) / 144;
+      assert.equal(Math.sign(x), side);
+      const surface = 144 - 22 * (x * x / 2 + .4 * (1 - Math.cos(9.6 * x)));
+      assert.ok(Math.abs(cy - surface - (i % 2 ? 9 : 6)) < .1);
+    });
     let previous = loss(), rising = false, climbs = 0;
     for (let t = 0; t <= 14000; t += 100) {
       if (t === 14000) {
@@ -1551,6 +1562,10 @@ test("the star crosses local rises on both slopes and reaches the minimum with t
       const [x, y] = trail.getAttribute("points").split(" ").slice(-2).map(Number);
       assert.ok(Math.abs(x / 920 * 100 - parseFloat(star.style.left)) < .01);
       assert.ok(Math.abs(y / 160 * 100 - parseFloat(star.style.top)) < .01);
+      const left = Number(reveal.getAttribute("x"));
+      const width = Number(reveal.getAttribute("width"));
+      assert.ok(Math.abs((side > 0 ? left : left + width) - x) < .01);
+      assert.equal(crystal.classList.contains("is-complete"), t === 14000);
       if (t < 14000) {
         assert.ok(loss() > 0 && y < 144 && progress[3] < 1);
         if (t > 0) assert.ok(cards[Math.floor(4 * fraction)].classList.contains("is-current"));
@@ -1568,6 +1583,8 @@ test("the star crosses local rises on both slopes and reaches the minimum with t
   }
   play.dispatch("click");
   assert.ok(offset() > 0);
+  assert.equal(crystal.classList.contains("is-complete"), false);
+  assert.equal(Number(reveal.getAttribute("width")), 0);
   assert.equal(runtime.animationFrameCount(), 1);
 });
 
@@ -1701,8 +1718,11 @@ test("ridge flags seek and pause, track playback and remain selectable with redu
   const stops = cards.map(() => document.createElement("button"));
   const play = document.createElement("button");
   const sample = document.createElement("button");
+  const crystal = document.createElement("svg");
+  const reveal = document.createElement("rect");
   const { querySelector, querySelectorAll } = document;
-  document.querySelector = s => ({ "#descent-toggle": play, "#resample": sample }[s] ?? querySelector(s));
+  document.querySelector = s => ({ "#descent-toggle": play, "#resample": sample,
+    "#descent-crystal": crystal, "#ridge-steps-window": reveal }[s] ?? querySelector(s));
   document.querySelectorAll = s => ({ ".dispatches a": cards, "[data-ridge-stop]": stops }[s] ?? querySelectorAll(s));
   vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
   const pressed = () => stops.map(stop => stop.getAttribute("aria-pressed"));
@@ -1735,7 +1755,10 @@ test("ridge flags seek and pause, track playback and remain selectable with redu
   checkAnchors(start);
   assert.deepEqual(lit(), [false, false, false, false]);
   runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  assert.ok(crystal.classList.contains("is-complete"));
   stops[3].dispatch("click");
+  assert.equal(crystal.classList.contains("is-complete"), false);
+  assert.ok(Math.abs(Number(reveal.getAttribute("width")) - start * 144 * .875) < .01);
   assert.equal(runtime.animationFrameCount(), 0);
   assert.equal(Number(cards[3].style.getPropertyValue("--progress")), .5);
   assert.deepEqual(pressed(), ["false", "false", "false", "true"]);
@@ -1802,4 +1825,14 @@ test("paused flags restore the current beam and reveal an obscured plot", () => 
   runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
   assert.match(beam.getAttribute("d"), / 300 455$/);
   assert.equal(runtime.animationFrameCount(), 0);
+});
+
+test("ridge wind and six crystal branches respect motion preferences", () => {
+  for (const id of ["ridge-wind", "ridge-steps", "descent-crystal"]) {
+    assert.ok(html.includes(`id="${id}" aria-hidden="true"`));
+  }
+  assert.equal(html.match(/href="#crystal-branch"/g)?.length, 5);
+  const motion = styles.match(/@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\n\}/g).join("\n");
+  assert.match(motion, /#ridge-wind path[^}]*animation:/);
+  assert.match(motion, /#descent-crystal.is-complete[^}]*animation:/);
 });
