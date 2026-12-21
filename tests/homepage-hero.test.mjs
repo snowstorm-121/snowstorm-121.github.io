@@ -1004,11 +1004,10 @@ test("WeChat dialog traps Tab focus and returns it to its trigger when closed", 
   assert.match(script, /if \(returnFocus\) wechatTrigger\.focus\(\)/);
 });
 
-test("WeChat copy reports manual copy when the clipboard API is unavailable or rejects", () => {
+test("WeChat copy checks clipboard availability before writing", () => {
   assert.match(script, /typeof navigator\.clipboard\?\.writeText !== "function"/);
   assert.match(script, /wechatCopy\.textContent = "请手动复制";\s*return;/);
   assert.match(script, /await navigator\.clipboard\.writeText\(wechatId\)/);
-  assert.match(script, /catch \{\s*wechatCopy\.textContent = "请手动复制";/);
 });
 
 test("motion is capability-gated and has a complete reduced-motion fallback", () => {
@@ -2042,6 +2041,12 @@ test("WeChat card resets copy feedback and closes on backdrop clicks", async () 
   assert.equal(runtime.wechatPopover.hidden, true);
   runtime.wechatTrigger.dispatch("click");
   assert.equal(copy.textContent, "复制微信号");
+  navigator.clipboard.writeText = async () => { throw new Error("denied"); };
+  copy.dispatch("click");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(copy.textContent, "请手动复制");
+  runtime.document.dispatch("keydown", { key: "Escape" });
+  runtime.wechatTrigger.dispatch("click");
   navigator.clipboard = undefined;
   copy.dispatch("click");
   assert.equal(copy.textContent, "请手动复制");
@@ -2065,3 +2070,28 @@ test("WeChat card offers a selectable ID and search guidance", () => {
   assert.match(card, /data-wechat-id>yan_yongyi</);
   assert.match(styles, /\[data-wechat-id\]\s*\{[^}]*user-select:\s*all/);
 });
+
+test("WeChat dialog sits above click particles", () => {
+  const dialog = styles.match(/#wechat-popover:not\(\[hidden\]\)\s*\{[^}]*z-index:\s*(\d+)/);
+  const stars = styles.match(/\.click-stars\s*\{[^}]*z-index:\s*(\d+)/);
+  assert.ok(Number(dialog[1]) > Number(stars[1]));
+});
+
+for (const outcome of ["resolve", "reject"]) {
+  test("WeChat ignores a late clipboard " + outcome + " after reopening", async () => {
+    const runtime = createMusicRuntime();
+    let finish;
+    const pending = new Promise((resolve, reject) => { finish = outcome === "resolve" ? resolve : reject; });
+    const navigator = { clipboard: { writeText: () => pending } };
+    runtime.wechatPopover.queryElements.set("[data-wechat-id]", { textContent: "yan_yongyi" });
+    vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator });
+    const copy = runtime.document.querySelector("#wechat-copy");
+    runtime.wechatTrigger.dispatch("click");
+    copy.dispatch("click");
+    runtime.document.querySelector("#wechat-close").dispatch("click");
+    runtime.wechatTrigger.dispatch("click");
+    finish();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(copy.textContent, "复制微信号");
+  });
+}

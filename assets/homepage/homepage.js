@@ -271,6 +271,8 @@ function closeArchivePreview({ returnFocus }) {
   return true;
 }
 
+let wechatCopyRequest = 0;
+
 function openWeChatPopover() {
   if (!musicPanel.hidden) closeMusicPanel({ returnFocus: false });
   wechatCopy.textContent = "复制微信号";
@@ -280,6 +282,7 @@ function openWeChatPopover() {
 }
 
 function closeWeChatPopover({ returnFocus }) {
+  wechatCopyRequest++;
   wechatPopover.hidden = true;
   wechatTrigger.setAttribute("aria-expanded", "false");
   if (returnFocus) wechatTrigger.focus();
@@ -466,6 +469,7 @@ archiveCards.forEach((card) => {
 wechatTrigger.addEventListener("click", openWeChatPopover);
 closeWechat.addEventListener("click", () => closeWeChatPopover({ returnFocus: true }));
 wechatCopy.addEventListener("click", async () => {
+  const request = ++wechatCopyRequest;
   const wechatId = wechatPopover.querySelector("[data-wechat-id]").textContent;
   if (typeof navigator.clipboard?.writeText !== "function") {
     wechatCopy.textContent = "请手动复制";
@@ -473,9 +477,9 @@ wechatCopy.addEventListener("click", async () => {
   }
   try {
     await navigator.clipboard.writeText(wechatId);
-    wechatCopy.textContent = "已复制";
+    if (request === wechatCopyRequest) wechatCopy.textContent = "已复制";
   } catch {
-    wechatCopy.textContent = "请手动复制";
+    if (request === wechatCopyRequest) wechatCopy.textContent = "请手动复制";
   }
 });
 document.addEventListener("click", (event) => {
