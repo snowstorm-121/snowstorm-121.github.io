@@ -688,7 +688,8 @@ a:active, button:active { transform: translateY(1px); }
   .site-nav .reading-theme-label { display: none; }
   .story-section, .biography { scroll-margin-top: 114px; }
   .origin-content { grid-template-areas: "content" "entries" "experiment" "story" "cue"; grid-template-columns: minmax(0,1fr); row-gap: 24px; }
-  #stage-diagram { width: min(230px, 38%); }
+  #descent-project { top: 12%; }
+  #stage-diagram { width: min(230px, 40%); }
   #swarm { opacity: .6; }
   #descent-star { width: 16px; height: 16px; }
   .descent-buttons button { padding-inline: 15px; }
