@@ -1944,20 +1944,39 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
     button.dataset.scene = scene;
     return button;
   });
-  document.querySelectorAll = selector => selector === "[data-scene]" ? scenes : querySelectorAll(selector);
+  const contacts = ["GitHub", "Email", "WeChat", "QQ", "YouTube", "X"].map(stamp => {
+    const contact = get(stamp);
+    contact.dataset.stamp = stamp;
+    contact.querySelectorAll = () => Array(stamp === "QQ" ? 4 : 1).fill(get("path"));
+    return contact;
+  });
+  const icon = get("#postcard-icon");
+  icon.replaceChildren = (...paths) => { icon.children = paths; };
+  document.querySelectorAll = selector => ({
+    "[data-scene]": scenes, ".social-links [data-stamp]": contacts,
+  }[selector] ?? querySelectorAll(selector));
   const downloads = [], released = [], snapshots = [];
   const canvas = { getContext: () => ({ drawImage() {} }), toDataURL: () => "data:image/png;base64,abc" };
   const link = { click() { downloads.push(this.href); } };
   document.createElement = tag => ({ canvas, a: link }[tag] ?? createElement(tag));
   const art = get("#postcard-art");
   const date = get("#postcard-date");
+  const copy = get("copy");
+  const frozen = get("frozen");
+  art.cloneNode = deep => deep && copy;
+  art.querySelectorAll = () => [get("beam")];
+  copy.querySelectorAll = () => [frozen];
   const context = {
     ...runtime, fetch: async () => ({ ok: false }), navigator: {}, Blob,
+    getComputedStyle: () => ({ transform: "matrix(1,0,0,1,3,0)", opacity: ".6", transformOrigin: "207px 188px" }),
     Date: class extends Date { constructor() { super(2026, 2, 4, 0, 5); } },
     Image: class { async decode() {} },
     URL: { createObjectURL: () => "blob:art", revokeObjectURL: url => released.push(url) },
     XMLSerializer: class { serializeToString(node) {
-      assert.equal(node, art);
+      assert.equal(node, copy);
+      assert.equal(frozen.style.transform, "matrix(1,0,0,1,3,0)");
+      assert.equal(frozen.style.opacity, ".6");
+      assert.equal(frozen.style.transformOrigin, "207px 188px");
       snapshots.push(date.textContent);
       return "<svg/>";
     } },
@@ -1974,10 +1993,25 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
   runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
   stamp.dispatch("click");
   assert.equal(presses, 2);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+  const motion = get("#postcard-motion");
+  motion.dispatch("click");
+  assert.ok(art.classList.contains("is-paused"));
+  motion.dispatch("click");
+  assert.ok(!art.classList.contains("is-paused"));
+  contacts[0].dispatch("mouseenter");
+  assert.equal(get("#postcard-name").textContent, "GitHub");
+  contacts[1].dispatch("focus");
+  assert.equal(get("#postcard-name").textContent, "Email");
+  contacts[3].dispatch("click");
+  assert.equal(icon.children.length, 4);
+  get("#postcard-next").dispatch("click");
+  assert.deepEqual(contacts.filter(c => c.classList.contains("is-stamped")), [contacts[4]]);
   const dusk = art.style.getPropertyValue("--sky");
   scenes[2].dispatch("click");
   assert.notEqual(art.style.getPropertyValue("--sky"), dusk);
   assert.deepEqual(scenes.map(button => button.getAttribute("aria-pressed")), ["false", "false", "true"]);
+  assert.equal(get("#postcard-name").textContent, "YouTube");
   assert.equal(get("#postcard-mark").getAttribute("opacity"), "1");
   await save();
   assert.deepEqual(snapshots, ["", "2026.03.04"]);

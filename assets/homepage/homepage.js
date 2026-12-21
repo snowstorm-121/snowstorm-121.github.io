@@ -1180,19 +1180,44 @@ if (postcard) {
   }));
 
   const mark = document.querySelector("#postcard-mark");
+  const next = document.querySelector("#postcard-next");
+  const contacts = document.querySelectorAll(".social-links [data-stamp]");
+  let selected = -1;
   let press;
-  document.querySelector("#postcard-stamp").addEventListener("click", () => {
+  function stamp() {
+    next.classList.add("is-stamped");
     const now = new Date();
     const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
       .map(value => String(value).padStart(2, "0")).join(".");
     document.querySelector("#postcard-date").textContent = date;
     mark.setAttribute("opacity", "1");
-    status.textContent = "Stamped · " + date;
+    status.textContent = (contacts[selected]?.dataset.stamp ?? "Stamped") + " · " + date;
     press?.cancel();
     if (!reduceMotionQuery.matches) {
       press = mark.animate?.({ transform: ["scale(1.45)", "scale(.96)", "scale(1)"], opacity: [0, 1, 1] },
         { duration: 310, easing: "ease-out" });
     }
+  }
+  document.querySelector("#postcard-stamp").addEventListener("click", stamp);
+
+  function selectIcon(index) {
+    selected = index;
+    contacts.forEach((contact, i) => contact.classList.toggle("is-stamped", i === index));
+    const paths = contacts[index].querySelectorAll("svg path");
+    document.querySelector("#postcard-icon").replaceChildren(...Array.from(paths, path => path.cloneNode(true)));
+    document.querySelector("#postcard-name").textContent = contacts[index].dataset.stamp;
+    stamp();
+  }
+  contacts.forEach((contact, index) => {
+    for (const event of ["mouseenter", "focus", "click"]) {
+      contact.addEventListener(event, () => selectIcon(index));
+    }
+  });
+  next.addEventListener("click", () => selectIcon((selected + 1) % contacts.length));
+
+  const motion = document.querySelector("#postcard-motion");
+  motion.addEventListener("click", () => {
+    motion.textContent = postcard.classList.toggle("is-paused") ? "Play" : "Pause";
   });
 
   const save = document.querySelector("#postcard-save");
@@ -1200,7 +1225,13 @@ if (postcard) {
     save.disabled = true;
     let url;
     try {
-      const svg = new XMLSerializer().serializeToString(postcard);
+      const copy = postcard.cloneNode(true);
+      const layers = copy.querySelectorAll("[data-tide]");
+      postcard.querySelectorAll("[data-tide]").forEach((layer, i) => {
+        const { transform, transformOrigin, opacity } = getComputedStyle(layer);
+        Object.assign(layers[i].style, { transform, transformOrigin, opacity });
+      });
+      const svg = new XMLSerializer().serializeToString(copy);
       url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
       const image = new Image();
       image.src = url;
