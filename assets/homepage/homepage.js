@@ -686,20 +686,23 @@ function setupDescent() {
     if (current !== active || fraction === 0 || fraction === 1) {
       current = active;
       cards.forEach((card, i) => card.classList.toggle("is-current", i === current));
-      stops.forEach((stop, i) => stop.setAttribute("aria-pressed", String(i === current)));
+      stops.forEach((stop, i) => {
+        stop.setAttribute("aria-pressed", String(i === current));
+        stop.classList.toggle("is-lit", fraction === 1 || i <= current);
+      });
       if (current < 0) plot.style.removeProperty("--stage-color");
       if (typeof ResizeObserver === "function") measureTarget();
       diagram.textContent = "";
       if (current >= 0) {
         const illustration = cards[current].querySelector("svg").cloneNode(true);
         diagram.append(illustration);
-        // Carry a spark from the source to the citation, receipt, decision or adapter.
+        // Carry a spark from the source to the citation, receipt, decision or learning milestone.
         route = document.createElementNS("http://www.w3.org/2000/svg", "path");
         route.setAttribute("d", [
           "M3 19H61C98 19 108 9 140 9H156",
           "M4 18H76L82 22L88 14L94 18H197",
           "M4 18H44C72 18 66 7 106 7H178",
-          "M4 18H39V27H171V18H212"
+          "M4 29H250"
         ][current]);
         marker = document.createElementNS("http://www.w3.org/2000/svg", "circle");
         marker.setAttribute("r", "3");
@@ -772,6 +775,12 @@ function setupDescent() {
   }
 
   function reset() {
+    stops.forEach((stop, i) => {
+      const x = start * (1 - i / stops.length);
+      stop.style.left = `${px(x) / 920 * 100}%`;
+      stop.style.top = `${py(x) / 160 * 100}%`;
+      stop.classList.toggle("reverse", start > 0);
+    });
     path = [start];
     // Momentum carries the descent over local peaks. Stop at the first crossing of zero.
     let velocity = 0;

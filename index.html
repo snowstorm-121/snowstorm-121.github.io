@@ -78,15 +78,24 @@
                   <stop offset="1" stop-color="#38618f" stop-opacity="0"/>
                 </linearGradient>
                 <clipPath id="mountain"><path id="ridge-outline"/></clipPath>
+                <linearGradient id="ridge-opacity">
+                  <stop offset=".03" stop-color="white" stop-opacity="0"/>
+                  <stop offset=".15" stop-color="white"/>
+                  <stop offset=".85" stop-color="white"/>
+                  <stop offset=".97" stop-color="white" stop-opacity="0"/>
+                </linearGradient>
+                <mask id="ridge-fade"><rect width="920" height="160" fill="url(#ridge-opacity)"/></mask>
               </defs>
-              <g clip-path="url(#mountain)">
-                <rect width="920" height="160" fill="url(#ice)"/>
-                <path id="ridge-shadow" fill="#133661" opacity=".48"/>
-                <path id="ridge-snow" fill="#d9f4ff" opacity=".62"/>
-                <path fill="url(#ice)" d="M28 70l38 33 12-7 50 32 24-13 44 25 19-8 40 16 16-4 51 16H28Z
-                  M892 54l-43 48-13-6-39 32-19-14-48 25-15-6-62 20-21-5-44 12H892Z"/>
+              <g mask="url(#ridge-fade)">
+                <g clip-path="url(#mountain)">
+                  <rect width="920" height="160" fill="url(#ice)"/>
+                  <path id="ridge-shadow" fill="#133661" opacity=".48"/>
+                  <path id="ridge-snow" fill="#d9f4ff" opacity=".62"/>
+                  <path fill="url(#ice)" d="M28 70l38 33 12-7 50 32 24-13 44 25 19-8 40 16 16-4 51 16H28Z
+                    M892 54l-43 48-13-6-39 32-19-14-48 25-15-6-62 20-21-5-44 12H892Z"/>
+                </g>
+                <path id="descent-curve"/>
               </g>
-              <path id="descent-curve"/>
               <polyline id="descent-trail"/>
             </svg>
             <svg id="project-beam" aria-hidden="true" fill="none">
@@ -97,12 +106,12 @@
             <div id="descent-status"></div>
             <div id="descent-project" aria-live="polite"></div>
             <div id="stage-diagram" aria-hidden="true"></div>
-          </div>
-          <div class="ridge-stops" role="group" aria-label="Pause at a project">
-            <button type="button" data-ridge-stop="0" aria-pressed="false" aria-controls="descent-plot" aria-label="A ScholarLens">A<span>ScholarLens</span></button>
-            <button type="button" data-ridge-stop="1" aria-pressed="false" aria-controls="descent-plot" aria-label="B RetailFlow">B<span>RetailFlow</span></button>
-            <button type="button" data-ridge-stop="2" aria-pressed="false" aria-controls="descent-plot" aria-label="C ToolTune">C<span>ToolTune</span></button>
-            <button type="button" data-ridge-stop="3" aria-pressed="false" aria-controls="descent-plot" aria-label="D LoRA notes">D<span>LoRA notes</span></button>
+            <div class="ridge-stops" role="group" aria-label="Pause at a project">
+              <button type="button" data-ridge-stop="0" aria-pressed="false" aria-controls="descent-plot" aria-label="A ScholarLens"><span>A</span></button>
+              <button type="button" data-ridge-stop="1" aria-pressed="false" aria-controls="descent-plot" aria-label="B RetailFlow"><span>B</span></button>
+              <button type="button" data-ridge-stop="2" aria-pressed="false" aria-controls="descent-plot" aria-label="C ToolTune"><span>C</span></button>
+              <button type="button" data-ridge-stop="3" aria-pressed="false" aria-controls="descent-plot" aria-label="D PyTorch notes"><span>D</span></button>
+            </div>
           </div>
         </div>
         <div class="dispatches" lang="en">
@@ -137,14 +146,14 @@
               <text x="185" y="11">call</text><text x="185" y="33">no call</text>
             </svg>
           </a>
-          <a href="./learning/datawhale/hugging-infra/task-02/">
-            <small>D / Training</small>
-            <strong>LoRA notes</strong>
-            <span>Why does LoRA update <em>matrix B before A</em>?</span>
+          <a href="./learning/pytorch/">
+            <small>D / Learning</small>
+            <strong>PyTorch notes</strong>
+            <span>How did I go from <em>tensors</em> to Transformers and RAG?</span>
             <svg viewBox="0 0 254 36" aria-hidden="true">
-              <path d="M4 18H39V5H171V18H212m-6-5 6 5-6 5M39 18v9h22M94 27h24M151 27h20v-9"/>
-              <text x="74" y="31">A</text><text x="131" y="31">B</text>
-              <rect class="signal" pathLength="1" x="119" y="19" width="31" height="16" rx="2"/><text x="223" y="22">+</text>
+              <path class="signal" pathLength="1" d="M4 29H250"/>
+              <path d="M55 17H80m-5-5 5 5-5 5M172 17H208m-5-5 5 5-5 5"/>
+              <text x="4" y="21">Tensor</text><text x="87" y="21">Transformer</text><text x="217" y="21">RAG</text>
             </svg>
           </a>
         </div>

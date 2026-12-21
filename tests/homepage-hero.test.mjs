@@ -86,7 +86,7 @@ test("four dispatches link research questions to their project and note pages", 
     ["./research/scholarlens/", "A", "ScholarLens"],
     ["./research/retailflow/", "B", "RetailFlow"],
     ["./research/tooltune/", "C", "ToolTune"],
-    ["./learning/datawhale/hugging-infra/task-02/", "D", "LoRA notes"],
+    ["./learning/pytorch/", "D", "PyTorch notes"],
   ]);
   for (const [href] of links) await access(new URL("../" + href + "index.html", import.meta.url));
 });
@@ -1700,19 +1700,40 @@ test("ridge flags seek and pause, track playback and remain selectable with redu
   const cards = Array.from({ length: 4 }, () => document.createElement("a"));
   const stops = cards.map(() => document.createElement("button"));
   const play = document.createElement("button");
+  const sample = document.createElement("button");
   const { querySelector, querySelectorAll } = document;
-  document.querySelector = s => s === "#descent-toggle" ? play : querySelector(s);
+  document.querySelector = s => ({ "#descent-toggle": play, "#resample": sample }[s] ?? querySelector(s));
   document.querySelectorAll = s => ({ ".dispatches a": cards, "[data-ridge-stop]": stops }[s] ?? querySelectorAll(s));
   vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
   const pressed = () => stops.map(stop => stop.getAttribute("aria-pressed"));
+  const lit = () => stops.map(stop => stop.classList.contains("is-lit"));
+  function checkAnchors(start) {
+    stops.forEach((stop, i) => {
+      const x = start * (1 - i / 4);
+      const loss = x * x / 2 + .4 * (1 - Math.cos(9.6 * x));
+      assert.ok(Math.abs(parseFloat(stop.style.left) - (460 + 144 * x) / 9.2) < .001);
+      assert.ok(Math.abs(parseFloat(stop.style.top) - (144 - 22 * loss) / 1.6) < .001);
+    });
+  }
+  checkAnchors(-2.85);
+  assert.deepEqual(lit(), [false, false, false, false]);
   stops[1].dispatch("click");
   assert.equal(runtime.animationFrameCount(), 0);
   assert.equal(play.textContent, "继续");
   assert.equal(Number(cards[1].style.getPropertyValue("--progress")), .5);
   assert.deepEqual(pressed(), ["false", "true", "false", "false"]);
+  assert.deepEqual(lit(), [true, true, false, false]);
   play.dispatch("click");
   for (let t = 0; t <= 2000; t += 250) runtime.runAnimationFrame(t);
   assert.deepEqual(pressed(), ["false", "false", "true", "false"]);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  assert.deepEqual(lit(), [true, true, true, true]);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+  sample.dispatch("click");
+  const start = (parseFloat(stops[0].style.left) * 9.2 - 460) / 144;
+  assert.ok(start >= 2.7 && start <= 3);
+  checkAnchors(start);
+  assert.deepEqual(lit(), [false, false, false, false]);
   runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
   stops[3].dispatch("click");
   assert.equal(runtime.animationFrameCount(), 0);
@@ -1721,8 +1742,10 @@ test("ridge flags seek and pause, track playback and remain selectable with redu
   assert.deepEqual([...html.matchAll(/<button [^>]*data-ridge-stop="(\d)"/g)].map(m => m[1]), ["0", "1", "2", "3"]);
 });
 
-test("desktop ridge flags center their gap over the beam lane", () => {
-  assert.match(styles, /\.ridge-stops\s*\{[^}]*width: min\(67%, 96% - 310px\)/);
+test("ridge flags belong to the plot and only the mountain fades at the edges", () => {
+  const plot = html.split('id="descent-plot">')[1].split("\n          </div>")[0];
+  assert.equal(plot.match(/data-ridge-stop=/g).length, 4);
+  assert.match(plot, /<g mask="url\(#ridge-fade\)">[\s\S]*id="descent-curve"\s*\/>\s*<\/g>\s*<polyline id="descent-trail"/);
 });
 
 test("paused flags restore the current beam and reveal an obscured plot", () => {
