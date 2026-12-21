@@ -1836,3 +1836,34 @@ test("ridge wind and six crystal branches respect motion preferences", () => {
   assert.match(motion, /#ridge-wind path[^}]*animation:/);
   assert.match(motion, /#descent-crystal.is-complete[^}]*animation:/);
 });
+
+test("Life court cycles three flights and leaves a static landing in reduced motion", () => {
+  const life = html.split("<dt>Life</dt>")[1].split('<h3 class="education-heading">')[0];
+  assert.match(life, /<button type="button" class="badminton-court"[\s\S]*Play a shot/);
+  for (const reducedMotion of [false, true]) {
+    const runtime = createMusicRuntime({ reducedMotion });
+    const { document } = runtime;
+    const court = document.createElement("button");
+    const { querySelector } = document;
+    document.querySelector = s => s === ".badminton-court" ? court : querySelector(s);
+    for (const s of [".shot-name", ".shot-path", ".shuttle", ".landing"]) {
+      court.queryElements.set(s, document.createElement("g"));
+    }
+    const shuttle = court.querySelector(".shuttle");
+    let starts = 0, cancels = 0;
+    shuttle.animate = () => { starts++; return { cancel() { cancels++; } }; };
+    vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+    const paths = new Set();
+    for (const name of ["Clear", "Drop", "Smash", "Clear"]) {
+      if (paths.size) court.dispatch("click");
+      assert.equal(court.querySelector(".shot-name").textContent, name);
+      const path = court.querySelector(".shot-path").getAttribute("d");
+      assert.ok(shuttle.style.offsetPath.includes(path));
+      assert.ok(path.endsWith(court.querySelector(".landing").getAttribute("cx") + " 78"));
+      paths.add(path);
+    }
+    assert.equal(paths.size, 3);
+    assert.equal(starts, reducedMotion ? 0 : 3);
+    assert.equal(cancels, reducedMotion ? 0 : 2);
+  }
+});

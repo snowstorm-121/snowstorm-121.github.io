@@ -1081,3 +1081,38 @@ function setupSwarm() {
 }
 
 setupSwarm();
+
+const court = document.querySelector(".badminton-court");
+if (court) {
+  const shots = [
+    { name: "Clear", curve: "M55 49C145 -7 239 -1", x: 262, duration: 1250 },
+    { name: "Drop", curve: "M55 36C146 24 182 35", x: 191, duration: 820 },
+    { name: "Smash", curve: "M55 12C142 31 203 57", x: 238, duration: 360 },
+  ];
+  const shuttle = court.querySelector(".shuttle");
+  let index = 0;
+  let flight;
+
+  function showShot() {
+    const { name, curve, x } = shots[index];
+    const path = `${curve} ${x} 78`;
+    court.querySelector(".shot-name").textContent = name;
+    court.querySelector(".shot-path").setAttribute("d", path);
+    court.querySelector(".landing").setAttribute("cx", x);
+    shuttle.style.offsetPath = `path("${path}")`;
+  }
+
+  showShot();
+  court.addEventListener("click", () => {
+    flight?.cancel();
+    index = (index + 1) % shots.length;
+    showShot();
+    if (!reduceMotionQuery.matches) {
+      flight = shuttle.animate({ offsetDistance: ["0%", "100%"] }, {
+        duration: shots[index].duration,
+        easing: "cubic-bezier(.16,.34,.64,.64)",
+      });
+    }
+  });
+  reduceMotionQuery.addEventListener("change", () => flight?.cancel());
+}

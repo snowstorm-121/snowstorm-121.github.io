@@ -239,6 +239,35 @@
               <dt>Life</dt>
               <dd>I love fast badminton rallies and slow travel.</dd>
             </dl>
+            <button type="button" class="badminton-court">
+              <svg viewBox="0 0 320 108" aria-hidden="true">
+                <defs>
+                  <linearGradient id="court-floor" x2="0" y2="1">
+                    <stop stop-color="#5ce0cb" stop-opacity=".34"/>
+                    <stop offset="1" stop-color="#22928e" stop-opacity=".12"/>
+                  </linearGradient>
+                  <pattern id="court-mesh" width="4" height="4" patternUnits="userSpaceOnUse">
+                    <path d="M0 0H4V4" fill="none" stroke="#c8fff6" stroke-opacity=".5"/>
+                  </pattern>
+                </defs>
+                <g stroke="#93e2d4" stroke-width=".9" stroke-linejoin="round">
+                  <path d="M52 59H268L312 101H8Z" fill="url(#court-floor)"/>
+                  <path d="M46 65H274M15 94H305M65 59L25 101M255 59L295 101M115 59L109 101M176 59L195 101M32 78H112M185 78H288" fill="none" opacity=".7"/>
+                  <path d="M145 35L174 69V90L145 51Z" fill="url(#court-mesh)"/>
+                  <path d="M145 59V35L174 69V101" fill="none" stroke="#dbfff9" stroke-width="1.8"/>
+                </g>
+                <g stroke="var(--accent)" fill="none">
+                  <path class="shot-path" stroke-dasharray="2 5" stroke-width="1.6" stroke-linecap="round"/>
+                  <ellipse class="landing" cy="78" rx="13" ry="4" fill="var(--accent)" fill-opacity=".2"/>
+                </g>
+                <g class="shuttle">
+                  <path d="M-4 -3L-19 -9Q-23 -8 -20 -5Q-24 -3 -21 0Q-24 3 -20 5Q-23 8 -19 9L-4 3Z" fill="#f7fffe"/>
+                  <path d="M-20 -5L-5 -1M-21 0H-5M-20 5L-5 1M-11 -6V6" stroke="#57999d" fill="none"/>
+                  <path d="M-6 -4H-4A4 4 0 0 1 -4 4H-6Z" fill="var(--accent)" stroke="#173543"/>
+                </g>
+              </svg>
+              <span>Play a shot <span aria-hidden="true">↗</span><span class="shot-name" aria-live="polite"></span></span>
+            </button>
             <h3 class="education-heading">Education</h3>
             <div class="education-list">
               <article class="education-entry">
