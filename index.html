@@ -387,6 +387,97 @@
             <a href="https://www.youtube.com/@yongyiyan" target="_blank" rel="noreferrer" aria-label="YouTube"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M21.58 7.19a2.99 2.99 0 0 0-2.1-2.12C17.63 4.57 12 4.57 12 4.57s-5.63 0-7.48.5a3 3 0 0 0-2.1 2.12C1.92 9.06 1.92 12 1.92 12s0 2.94.5 4.81a3 3 0 0 0 2.1 2.12c1.85.5 7.48.5 7.48.5s5.63 0 7.48-.5a2.99 2.99 0 0 0 2.1-2.12c.5-1.87.5-4.81.5-4.81s0-2.94-.5-4.81ZM10.16 15.04V8.96L15.5 12l-5.34 3.04Z"/></svg></a>
             <a href="https://x.com/yongyi_121" target="_blank" rel="noreferrer" aria-label="X"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4.8 3h3.83l3.72 5.1L16.7 3h2.5l-5.7 6.55L20 21h-3.83l-4.13-5.67L7.1 21H4.6l6.31-7.25L4.8 3Zm2.73 1.75 8.79 14.5h1.95L9.48 4.75H7.53Z"/></svg></a>
           </nav>
+          <div id="postcard" lang="en" role="group" aria-label="Slow travel postcard">
+            <svg id="postcard-art" xmlns="http://www.w3.org/2000/svg" width="2000" height="1040" viewBox="0 0 1000 520" role="img" aria-label="A sailboat passing a lighthouse on the coast at dusk">
+              <defs>
+                <linearGradient id="card-sky" x2="0" y2="1">
+                  <stop stop-color="var(--sky, #28345e)"/>
+                  <stop offset=".58" stop-color="var(--cloud, #c57780)"/>
+                  <stop offset="1" stop-color="var(--horizon, #ffc478)"/>
+                </linearGradient>
+                <linearGradient id="card-sea" x2="0" y2="1">
+                  <stop stop-color="var(--water, #bb828a)"/>
+                  <stop offset=".48" stop-color="#405372"/>
+                  <stop offset="1" stop-color="#102a44"/>
+                </linearGradient>
+                <linearGradient id="card-beam">
+                  <stop stop-color="#fff9bf" stop-opacity=".8"/>
+                  <stop offset="1" stop-color="#fff9bf" stop-opacity="0"/>
+                </linearGradient>
+                <radialGradient id="card-glow">
+                  <stop stop-color="#fff6c3" stop-opacity=".68"/>
+                  <stop offset="1" stop-color="#fff6c3" stop-opacity="0"/>
+                </radialGradient>
+                <mask id="card-edge">
+                  <rect width="1000" height="520" fill="white" stroke="black" stroke-width="12" stroke-linecap="round" stroke-dasharray=".01 19.99"/>
+                </mask>
+              </defs>
+              <g mask="url(#card-edge)">
+                <rect width="1000" height="520" fill="#f6ead1"/>
+                <rect y="19" x="19" width="962" height="295" fill="url(#card-sky)"/>
+                <g fill="#fff6d9">
+                  <text x="63" y="109" font-family="Georgia,serif" font-style="italic" font-size="64">Snowstorm</text>
+                  <text x="69" y="147" font-size="16" font-family="sans-serif" letter-spacing="7">SLOW TRAVEL</text>
+                  <g opacity="var(--stars, .38)">
+                    <path d="M458 52l2 9 7 2-7 2-2 9-2-9-7-2 7-2zm201 48 2 6 5 2-5 2-2 6-2-6-5-2 5-2z"/>
+                    <path stroke="#fff" stroke-linecap="round" stroke-width="3" d="M388 111h.1M418 82h.1M560 43h.1M770 74h.1M600 148h.1M504 137h.1M840 128h.1M693 65h.1M355 168h.1M942 190h.1M590 92h.1"/>
+                  </g>
+                  <circle cx="574" cy="267" r="172" fill="url(#card-glow)"/>
+                  <circle cx="574" cy="267" r="48" opacity="var(--sun, 1)"/>
+                  <path opacity="var(--moon, 0)" d="M593 221a47 47 0 1 0 28 55 41 41 0 0 1-28-55"/>
+                  <path opacity=".32" d="M320 203l98-4 31-6 60 2 45 7zm288 45 85-9 19 4 116 5zm-168 29 60-5 93 5z"/>
+                </g>
+                <path fill="#34385c" opacity=".47" d="M19 226l91-26 74 32 53-3 97 46 69 4 82 35H19zm606 88 85-33 36 5 99-55 54 9 82-40v114z"/>
+                <path fill="#334464" d="M19 255l137-3 105 32 55 1 73 29H19zm692 59 89-37 70-6 111-29v72z"/>
+                <path fill="url(#card-sea)" d="M19 314h962v187H19z"/>
+                <path stroke="#ffefd0" opacity=".45" d="M331 315h438M271 327h186m201 4h158M402 350h122m100 14h74M256 399h188m-71 23h106m161 42h195M461 476h95"/>
+                <path fill="#fff1c7" opacity=".85" d="M508 315h136l-84 6 60 4-106 2 68-6zm26 18h74l-47 4 64 4-123 2 73-5zm16 17h43l-14 4h48l-119 5 61-6zm-26 21 69-4-12 5 57 1-92 4zm20 22 38-6 40 4zm24 12 74 2-91 4zm-52 32 60-5 37 4zm47 41 72 1-47 3z"/>
+                <g transform="translate(716 300)">
+                  <path fill="#ffedd1" d="M0 0v53h-35Q-12 32 0 0m5 10 21 42H5z"/>
+                  <path fill="#152d49" d="M-42 57h75l-14 10h-51z"/>
+                  <path stroke="#ffe2b4" d="M-19 71h56m-71 5h39"/>
+                </g>
+                <path fill="#152e47" d="M19 288l98-27 78 12 68 33 72 19 47 33 58 15 28 20H19z"/>
+                <path fill="url(#card-beam)" d="M207 184L586 92v115l-379-14z"/>
+                <g transform="translate(207 188)">
+                  <circle r="55" fill="url(#card-glow)"/>
+                  <path fill="#f9dec0" d="M-15 17h30l13 107h-56z"/>
+                  <path fill="#cc5946" d="M-18 43h36l4 29h-44z"/>
+                  <path fill="#263655" opacity=".6" d="M-15 17H2l-5 107h-25z"/>
+                  <path stroke="#182844" stroke-width="4" d="M0-17v-18M8 29v9M8 83v10M-25 14h50M-22 19h44"/>
+                  <path fill="#172942" d="M-21-11L0-28l21 17h-7v24h-28v-24z"/>
+                  <path fill="#fff9ae" d="M-10-8h7V9h-7zM1-8h9V9H1z"/>
+                  <path fill="none" stroke="#152943" stroke-width="2" d="M-23 12V3h46v9M-19 16v-12m38 0v12"/>
+                </g>
+                <path fill="#0e2037" d="M19 285l57 17 63-9 35 11 63-2 51 22-49 7 58 15 49 44 69 16 40 34 78 25 53 36H19zm962 95-74 45-58 10-54 36-102 30h288z"/>
+                <path fill="#35516a" d="M19 285l57 17 63-9 35 11-90 14 30 25-95-33zm220 46 58 15 49 44-74-34zm742 49-74 45-58 10-54 36 88-29 44-4z"/>
+                <path stroke="#fff2d2" stroke-width="3" fill="none" d="M368 221q11-5 21 4 3-12 17-15m7 20q8-4 16 3 5-9 14-10"/>
+                <g id="postcard-mark" opacity="0">
+                  <g transform="translate(867 118) rotate(-12)" stroke="#fff6db" fill="none" stroke-width="3">
+                    <circle r="83"/><circle r="75" stroke-width="1.5"/>
+                    <path d="M-72-21H72M-72 21H72M-88-18c-46-27-76 25-126-4m126 22c-46-27-76 25-126-4m126 22c-46-27-76 25-126-4"/>
+                    <g fill="#fff6db" stroke="none" text-anchor="middle" font-family="monospace" font-weight="bold">
+                      <text y="-34" font-size="17" letter-spacing="3">COAST</text>
+                      <text id="postcard-date" y="8" font-size="22"></text>
+                      <text y="49" font-size="17" letter-spacing="3">POST</text>
+                    </g>
+                  </g>
+                </g>
+              </g>
+            </svg>
+            <div class="postcard-controls">
+              <div role="group" aria-label="Time of day">
+                <button type="button" data-scene="dawn" aria-pressed="false">Dawn</button>
+                <button type="button" data-scene="dusk" aria-pressed="true">Dusk</button>
+                <button type="button" data-scene="night" aria-pressed="false">Night</button>
+              </div>
+              <div>
+                <button type="button" id="postcard-stamp">Stamp</button>
+                <button type="button" id="postcard-save">Save PNG</button>
+              </div>
+            </div>
+            <div id="postcard-status" role="status"></div>
+          </div>
           <aside class="visitor-counter" aria-labelledby="visitor-counter-title" aria-busy="true">
             <h3 id="visitor-counter-title" class="visitor-counter-label">VISITOR LOG</h3>
             <dl class="visitor-counter-stats">

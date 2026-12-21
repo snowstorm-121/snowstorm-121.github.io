@@ -1925,3 +1925,66 @@ test("Life court alternates racket contacts, cycles shots, and resets in either 
     assert.equal(count(), "Rally 0");
   }
 });
+
+test("coastal postcard keeps the local stamp across scenes and exports the current art", async () => {
+  assert.ok(html.indexOf('id="postcard"') > html.indexOf('class="social-links"'));
+  assert.ok(html.indexOf('id="postcard"') < html.indexOf('class="visitor-counter"'));
+  assert.match(html, /data-scene="dusk" aria-pressed="true"/);
+  assert.match(html, /id="postcard-mark" opacity="0"/);
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const { querySelector, querySelectorAll, createElement } = document;
+  const nodes = new Map();
+  const get = document.querySelector = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, querySelector(selector));
+    return nodes.get(selector);
+  };
+  const scenes = ["dawn", "dusk", "night"].map(scene => {
+    const button = get(scene);
+    button.dataset.scene = scene;
+    return button;
+  });
+  document.querySelectorAll = selector => selector === "[data-scene]" ? scenes : querySelectorAll(selector);
+  const downloads = [], released = [], snapshots = [];
+  const canvas = { getContext: () => ({ drawImage() {} }), toDataURL: () => "data:image/png;base64,abc" };
+  const link = { click() { downloads.push(this.href); } };
+  document.createElement = tag => ({ canvas, a: link }[tag] ?? createElement(tag));
+  const art = get("#postcard-art");
+  const date = get("#postcard-date");
+  const context = {
+    ...runtime, fetch: async () => ({ ok: false }), navigator: {}, Blob,
+    Date: class extends Date { constructor() { super(2026, 2, 4, 0, 5); } },
+    Image: class { async decode() {} },
+    URL: { createObjectURL: () => "blob:art", revokeObjectURL: url => released.push(url) },
+    XMLSerializer: class { serializeToString(node) {
+      assert.equal(node, art);
+      snapshots.push(date.textContent);
+      return "<svg/>";
+    } },
+  };
+  vm.runInNewContext(script, context);
+  const save = get("#postcard-save").listeners.get("click");
+  await save();
+  const stamp = get("#postcard-stamp");
+  let presses = 0;
+  get("#postcard-mark").animate = () => { presses++; };
+  stamp.dispatch("click");
+  stamp.dispatch("click");
+  assert.equal(presses, 2);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  stamp.dispatch("click");
+  assert.equal(presses, 2);
+  const dusk = art.style.getPropertyValue("--sky");
+  scenes[2].dispatch("click");
+  assert.notEqual(art.style.getPropertyValue("--sky"), dusk);
+  assert.deepEqual(scenes.map(button => button.getAttribute("aria-pressed")), ["false", "false", "true"]);
+  assert.equal(get("#postcard-mark").getAttribute("opacity"), "1");
+  await save();
+  assert.deepEqual(snapshots, ["", "2026.03.04"]);
+  assert.deepEqual(downloads, Array(2).fill("data:image/png;base64,abc"));
+  assert.ok(canvas.width >= 1800);
+  context.Image = class { async decode() { throw Error(); } };
+  await save();
+  assert.match(get("#postcard-status").textContent, /could not/i);
+  assert.deepEqual(released, Array(3).fill("blob:art"));
+});

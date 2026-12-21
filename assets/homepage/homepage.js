@@ -1158,3 +1158,67 @@ if (court) {
   document.querySelector(".rally-reset").addEventListener("click", resetRally);
   reduceMotionQuery.addEventListener("change", stopRally);
 }
+
+const postcard = document.querySelector("#postcard-art");
+if (postcard) {
+  const scenes = document.querySelectorAll("[data-scene]");
+  const status = document.querySelector("#postcard-status");
+  const palettes = {
+    dawn: ["#276986", "#83bdc0", "#ffdfae", "#71b5bd", 0],
+    dusk: ["#28345e", "#c57780", "#ffc478", "#bb828a", .38],
+    night: ["#08122f", "#243769", "#6688aa", "#536d99", 1],
+  };
+  scenes.forEach(button => button.addEventListener("click", () => {
+    const scene = button.dataset.scene;
+    scenes.forEach(option => option.setAttribute("aria-pressed", option === button));
+    ["sky", "cloud", "horizon", "water", "stars"].forEach((key, i) => {
+      postcard.style.setProperty("--" + key, palettes[scene][i]);
+    });
+    postcard.style.setProperty("--sun", scene === "night" ? 0 : 1);
+    postcard.style.setProperty("--moon", scene === "night" ? 1 : 0);
+    postcard.setAttribute("aria-label", "A sailboat passing a lighthouse on the coast at " + scene);
+  }));
+
+  const mark = document.querySelector("#postcard-mark");
+  let press;
+  document.querySelector("#postcard-stamp").addEventListener("click", () => {
+    const now = new Date();
+    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(value => String(value).padStart(2, "0")).join(".");
+    document.querySelector("#postcard-date").textContent = date;
+    mark.setAttribute("opacity", "1");
+    status.textContent = "Stamped · " + date;
+    press?.cancel();
+    if (!reduceMotionQuery.matches) {
+      press = mark.animate?.({ transform: ["scale(1.45)", "scale(.96)", "scale(1)"], opacity: [0, 1, 1] },
+        { duration: 310, easing: "ease-out" });
+    }
+  });
+
+  const save = document.querySelector("#postcard-save");
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    let url;
+    try {
+      const svg = new XMLSerializer().serializeToString(postcard);
+      url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = 2000;
+      canvas.height = 1040;
+      canvas.getContext("2d").drawImage(image, 0, 0);
+      const link = document.createElement("a");
+      link.download = "Snowstorm-postcard.png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      status.textContent = "PNG ready";
+    } catch {
+      status.textContent = "Could not save PNG. Please try again.";
+    } finally {
+      if (url) URL.revokeObjectURL(url);
+      save.disabled = false;
+    }
+  });
+}
