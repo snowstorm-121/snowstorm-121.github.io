@@ -568,12 +568,20 @@
       <div id="music-track-list" aria-label="九首本地音乐" hidden></div>
     </div>
   </section>
-  <section id="wechat-popover" hidden role="dialog" aria-modal="true" aria-labelledby="wechat-popover-title">
-    <p id="wechat-popover-title">微信</p>
-    <p>微信号：<span data-wechat-id>yan_yongyi</span></p>
-    <div class="wechat-actions">
-      <button id="wechat-copy" type="button">复制微信号</button>
-      <button id="wechat-close" type="button">关闭</button>
+  <section id="wechat-popover" hidden role="dialog" aria-modal="true" aria-labelledby="wechat-popover-title" aria-describedby="wechat-guide">
+    <div class="wechat-card">
+      <svg class="wechat-postmark" aria-hidden="true" viewBox="0 0 90 56" fill="none" stroke="currentColor">
+        <circle cx="60" cy="28" r="26"/><circle cx="60" cy="28" r="22" stroke-dasharray="2 2"/>
+        <path d="M48 30a12 12 0 0 1 24 0M44 30h32M50 34h20M56 38h8"/>
+        <path d="M2 23q9-6 18 0t18 0M2 28q9-6 18 0t18 0M2 33q9-6 18 0t18 0"/>
+      </svg>
+      <p id="wechat-popover-title" lang="en">WeChat ID</p>
+      <p data-wechat-id>yan_yongyi</p>
+      <p id="wechat-guide">打开微信，在「添加朋友」中搜索此微信号。</p>
+      <div class="wechat-actions">
+        <button id="wechat-copy" type="button" aria-live="polite">复制微信号</button>
+        <button id="wechat-close" type="button">关闭</button>
+      </div>
     </div>
   </section>
 </body>

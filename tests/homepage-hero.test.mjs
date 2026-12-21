@@ -2022,3 +2022,46 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
   assert.match(get("#postcard-status").textContent, /could not/i);
   assert.deepEqual(released, Array(3).fill("blob:art"));
 });
+
+test("WeChat card resets copy feedback and closes on backdrop clicks", async () => {
+  const runtime = createMusicRuntime();
+  let copied;
+  const navigator = { clipboard: { async writeText(value) { copied = value; } } };
+  runtime.wechatPopover.queryElements.set("[data-wechat-id]", { textContent: "yan_yongyi" });
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator });
+  const copy = runtime.document.querySelector("#wechat-copy");
+  runtime.musicPanel.hidden = false;
+  runtime.wechatTrigger.dispatchEvent({ type: "click", bubbles: true });
+  assert.equal(runtime.musicPanel.hidden, true);
+  assert.equal(runtime.document.activeElement, copy);
+  copy.dispatch("click");
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(copied, "yan_yongyi");
+  assert.equal(copy.textContent, "已复制");
+  runtime.document.dispatch("click", { target: runtime.wechatPopover });
+  assert.equal(runtime.wechatPopover.hidden, true);
+  runtime.wechatTrigger.dispatch("click");
+  assert.equal(copy.textContent, "复制微信号");
+  navigator.clipboard = undefined;
+  copy.dispatch("click");
+  assert.equal(copy.textContent, "请手动复制");
+});
+
+test("Escape dismisses WeChat before an expanded archive preview", () => {
+  const runtime = createMusicRuntime();
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  const [card] = runtime.archiveCards;
+  card.querySelector(".archive-preview-toggle").dispatch("click");
+  runtime.wechatTrigger.dispatch("click");
+  runtime.document.dispatch("keydown", { key: "Escape" });
+  assert.equal(runtime.wechatPopover.hidden, true);
+  assert.equal(runtime.document.activeElement, runtime.wechatTrigger);
+  assert.equal(card.classList.contains("is-expanded"), true);
+});
+
+test("WeChat card offers a selectable ID and search guidance", () => {
+  const card = html.match(/<section id="wechat-popover"[\s\S]*?<\/section>/)?.[0] ?? "";
+  assert.match(card, /微信[\s\S]*搜索/);
+  assert.match(card, /data-wechat-id>yan_yongyi</);
+  assert.match(styles, /\[data-wechat-id\]\s*\{[^}]*user-select:\s*all/);
+});

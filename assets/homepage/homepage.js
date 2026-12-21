@@ -272,6 +272,8 @@ function closeArchivePreview({ returnFocus }) {
 }
 
 function openWeChatPopover() {
+  if (!musicPanel.hidden) closeMusicPanel({ returnFocus: false });
+  wechatCopy.textContent = "复制微信号";
   wechatPopover.hidden = false;
   wechatTrigger.setAttribute("aria-expanded", "true");
   wechatCopy.focus();
@@ -480,7 +482,7 @@ document.addEventListener("click", (event) => {
   if (!musicPanel.hidden && !musicPanel.contains(event.target) && !musicDock.contains(event.target)) {
     closeMusicPanel({ returnFocus: true });
   }
-  if (!wechatPopover.hidden && !wechatPopover.contains(event.target) && !wechatTrigger.contains(event.target)) {
+  if (!wechatPopover.hidden && (event.target === wechatPopover || (!wechatPopover.contains(event.target) && !wechatTrigger.contains(event.target)))) {
     closeWeChatPopover({ returnFocus: true });
   }
 });
@@ -495,11 +497,11 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key === "Escape") {
-    if (closeArchivePreview({ returnFocus: true })) return;
     if (!wechatPopover.hidden) {
       closeWeChatPopover({ returnFocus: true });
       return;
     }
+    if (closeArchivePreview({ returnFocus: true })) return;
     if (!musicPanel.hidden && musicQueueToggle.getAttribute("aria-expanded") === "true") {
       setMusicQueueOpen(false);
       musicQueueToggle.focus();

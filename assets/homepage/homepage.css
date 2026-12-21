@@ -712,9 +712,8 @@ html[data-motion="full"] :is(.education-entry, .social-links a, .social-links bu
 #music-dock-play[aria-pressed="true"] .icon-play, #music-play[aria-pressed="true"] .icon-play { display: none; }
 #music-dock-play[aria-pressed="true"] .icon-pause, #music-play[aria-pressed="true"] .icon-pause { display: block; }
 #music-dock button[aria-pressed="true"], .music-transport button[aria-pressed="true"] { border-color: #8fc5d6; color: #8fc5d6; background: rgba(143, 197, 214, .12); }
-#music-panel, #wechat-popover { position: fixed; z-index: 5; padding: 18px; border: 1px solid var(--line); background: #0a1728; box-shadow: 0 18px 48px rgba(0, 0, 0, .35); }
 #music-panel[hidden] { display: none; }
-#music-panel { right: 22px; bottom: calc(var(--dock-height) + 24px + env(safe-area-inset-bottom)); isolation: isolate; display: flex; flex-direction: column; width: min(360px, calc(100vw - 44px)); height: min(380px, calc(100dvh - 118px)); max-height: min(620px, calc(100dvh - 118px)); overflow: hidden; border-color: color-mix(in srgb, var(--track-accent) 28%, var(--line)); border-radius: 22px; background: rgba(6, 17, 31, .42); box-shadow: 0 20px 52px rgba(0, 0, 0, .24), inset 0 1px rgba(240, 249, 255, .16); backdrop-filter: blur(26px) saturate(135%); animation: tidal-island-open .28s ease-out; transition: border-color .8s ease, background-color .8s ease, box-shadow .8s ease; }
+#music-panel { position: fixed; z-index: 5; padding: 18px; border: 1px solid var(--line); right: 22px; bottom: calc(var(--dock-height) + 24px + env(safe-area-inset-bottom)); isolation: isolate; display: flex; flex-direction: column; width: min(360px, calc(100vw - 44px)); height: min(380px, calc(100dvh - 118px)); max-height: min(620px, calc(100dvh - 118px)); overflow: hidden; border-color: color-mix(in srgb, var(--track-accent) 28%, var(--line)); border-radius: 22px; background: rgba(6, 17, 31, .42); box-shadow: 0 20px 52px rgba(0, 0, 0, .24), inset 0 1px rgba(240, 249, 255, .16); backdrop-filter: blur(26px) saturate(135%); animation: tidal-island-open .28s ease-out; transition: border-color .8s ease, background-color .8s ease, box-shadow .8s ease; }
 #music-panel::before { position: absolute; z-index: 0; inset: 0; pointer-events: none; content: ""; background: radial-gradient(ellipse at 18% -10%, rgba(240, 249, 255, .28), transparent 42%), linear-gradient(128deg, color-mix(in srgb, var(--track-accent) 22%, transparent), transparent 46%); opacity: .92; transition: background .8s ease; }
 #music-panel > * { position: relative; z-index: 1; }
 #music-panel p { margin: 0; }
@@ -751,11 +750,36 @@ html[data-motion="full"] :is(.education-entry, .social-links a, .social-links bu
 .music-track { width: 100%; padding: 8px 10px; border: 0; border-radius: 12px; background: rgba(255, 255, 255, .04); text-align: left; }
 #music-panel .music-track { background: rgba(255, 255, 255, .08); box-shadow: inset 0 1px rgba(255, 255, 255, .07); }
 .music-track[aria-current="true"] { color: var(--accent); background: rgba(215, 178, 138, .08); box-shadow: inset 2px 0 var(--accent); }
-#wechat-popover { left: 50%; bottom: 30px; width: min(320px, calc(100vw - 40px)); transform: translateX(-50%); }
-#wechat-popover p { margin: 0; }
-#wechat-popover p + p { margin-top: 10px; color: var(--muted); }
-.wechat-actions { display: flex; gap: 8px; margin-top: 16px; }
-.wechat-actions button { padding: 8px 10px; }
+#wechat-popover:not([hidden]) {
+  position: fixed; inset: 0; z-index: 12; display: grid; place-items: center;
+  padding: 16px; background: rgba(2, 10, 22, .46); backdrop-filter: blur(6px);
+}
+.wechat-card {
+  position: relative; width: min(384px, 100%); min-width: 0; max-height: calc(100dvh - 32px);
+  overflow: auto; overscroll-behavior: contain; padding: clamp(20px, 6vw, 30px);
+  border: 1px solid rgba(191, 232, 241, .28); border-radius: 24px;
+  background: radial-gradient(ellipse at top right, rgba(95, 209, 177, .18), transparent 60%),
+    linear-gradient(150deg, rgba(18, 51, 73, .88), rgba(6, 19, 38, .95));
+  box-shadow: inset 0 1px rgba(255, 255, 255, .14), 0 24px 72px rgba(0, 0, 0, .36);
+  backdrop-filter: blur(24px) saturate(135%);
+}
+.wechat-postmark { position: absolute; right: 6%; top: 7%; width: 23%; color: #99e6ce; opacity: .62; transform: rotate(-12deg); }
+#wechat-popover-title { margin: 0; color: #98e8c7; font: 600 12px/1.5 system-ui; letter-spacing: .16em; text-transform: uppercase; }
+[data-wechat-id] {
+  margin: 24px 0 10px; font: 500 clamp(26px, 8vw, 36px)/1.2 ui-monospace, monospace;
+  overflow-wrap: anywhere; -webkit-user-select: all; user-select: all;
+}
+#wechat-guide { margin: 0; font-size: 14px; line-height: 1.7; color: var(--muted); }
+.wechat-actions { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 24px; padding-top: 18px; border-top: 1px dashed var(--line); }
+.wechat-actions button { min-height: 44px; border-radius: 13px; font-size: 14px; }
+#wechat-popover #wechat-copy { background: #9aeac9; color: #082d2a; font-weight: 600; }
+.wechat-actions button:hover { filter: brightness(1.12); }
+@keyframes wechat-arrive {
+  from { opacity: 0; transform: translateY(10px) scale(.98); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wechat-card { animation: wechat-arrive .24s ease-out; }
+}
 html[data-playing="true"] #music-dock { animation: dock-breathe var(--playback-duration) ease-in-out infinite alternate; }
 html[data-playing="true"] #music-cover { animation: cover-turn 12s linear infinite; }
 html[data-playing="true"] .page-backdrop::after { animation: spectrum-breathe var(--playback-duration) ease-in-out infinite alternate; }
