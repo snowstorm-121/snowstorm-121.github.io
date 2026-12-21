@@ -1981,8 +1981,13 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
     } },
   };
   vm.runInNewContext(script, context);
+  const line = () => ["first", "second"].map(part => get("#postcard-line-" + part).textContent).join("/");
+  const initial = line();
+  assert.match(initial, /^.+\/.+。$/);
+  assert.ok(html.match(/<svg id="postcard-art"[\s\S]*?<\/svg>/)[0].includes('id="postcard-line"'));
   const save = get("#postcard-save").listeners.get("click");
   await save();
+  assert.equal(line(), initial);
   const stamp = get("#postcard-stamp");
   let presses = 0;
   get("#postcard-mark").animate = () => { presses++; };
@@ -1993,6 +1998,8 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
   stamp.dispatch("click");
   assert.equal(presses, 2);
   runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+  const stamped = line();
+  assert.notEqual(stamped, initial);
   const motion = get("#postcard-motion");
   motion.dispatch("click");
   assert.ok(art.classList.contains("is-paused"));
@@ -2004,7 +2011,9 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
   assert.equal(get("#postcard-name").textContent, "Email");
   contacts[3].dispatch("click");
   assert.equal(icon.children.length, 4);
+  assert.equal(line(), stamped);
   get("#postcard-next").dispatch("click");
+  assert.notEqual(line(), stamped);
   assert.deepEqual(contacts.filter(c => c.classList.contains("is-stamped")), [contacts[4]]);
   const dusk = art.style.getPropertyValue("--sky");
   scenes[2].dispatch("click");
@@ -2020,6 +2029,18 @@ test("coastal postcard keeps the local stamp across scenes and exports the curre
   await save();
   assert.match(get("#postcard-status").textContent, /could not/i);
   assert.deepEqual(released, Array(3).fill("blob:art"));
+
+  const changeLine = get("#postcard-line-next");
+  const round = new Set();
+  for (let i = 5; i < 36; i++) {
+    const previous = line();
+    [changeLine, stamp, get("#postcard-next")][i % 3].dispatch("click");
+    assert.notEqual(line(), previous);
+    assert.ok(changeLine.getAttribute("aria-label").includes(line().replace("/", "")));
+    if (i % 12 === 0) round.clear();
+    round.add(line());
+    if (i >= 12) assert.equal(round.size, i % 12 + 1);
+  }
 });
 
 test("WeChat card resets copy feedback and closes on backdrop clicks", async () => {

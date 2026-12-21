@@ -622,6 +622,22 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
 #postcard { position: relative; width: min(100%, 610px); }
 #postcard-art { display: block; width: 100%; height: auto; filter: drop-shadow(0 10px 16px #03122566); }
 #postcard-mark { transform-origin: 867px 118px; }
+#postcard-line-next {
+  position: absolute;
+  top: 0;
+  left: 4%;
+  margin-top: 36%;
+  width: 39%;
+  aspect-ratio: 3.4;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+#postcard-line-next:hover { background: #fff6db12; }
+#postcard-line-next:focus-visible { outline: 2px solid #fff6db; }
 #postcard-next {
   position: absolute;
   top: 0;

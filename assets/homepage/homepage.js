@@ -1185,6 +1185,36 @@ if (postcard) {
     postcard.setAttribute("aria-label", "A sailboat passing a lighthouse on the coast at " + scene);
   }));
 
+  const lines = [
+    "走得慢些，/才认得回去的路。",
+    "风停的时候，/也适合辨认方向。",
+    "有些路，走过以后/才知道自己为何出发。",
+    "潮水退去，/才看清脚下的礁石。",
+    "绕过那道山弯，/我又看见了海。",
+    "走了很远才懂，/平常的日子也值得期待。",
+    "愿你偶尔停步，/只为看一会儿晚霞。",
+    "灯塔只照亮一段，/余下的路，慢慢走。",
+    "今天走过的这一小段，/也算数。",
+    "真正难得的，/是明天还愿意再试一次。",
+    "不必等风向合意，/先把帆修好。",
+    "远行教会我的，/是怎样过好寻常的一天。",
+  ];
+  const changeLine = document.querySelector("#postcard-line-next");
+  let remaining = [];
+  let current;
+  function showNextLine() {
+    if (!remaining.length) remaining = lines;
+    const choices = remaining.filter(line => line !== current);
+    current = choices[Math.floor(Math.random() * choices.length)];
+    remaining = remaining.filter(line => line !== current);
+    const [first, second] = current.split("/");
+    document.querySelector("#postcard-line-first").textContent = first;
+    document.querySelector("#postcard-line-second").textContent = second;
+    changeLine.setAttribute("aria-label", first + second + " 换一句");
+  }
+  showNextLine();
+  changeLine.addEventListener("click", showNextLine);
+
   const mark = document.querySelector("#postcard-mark");
   const next = document.querySelector("#postcard-next");
   const contacts = document.querySelectorAll(".social-links [data-stamp]");
@@ -1204,7 +1234,10 @@ if (postcard) {
         { duration: 310, easing: "ease-out" });
     }
   }
-  document.querySelector("#postcard-stamp").addEventListener("click", stamp);
+  document.querySelector("#postcard-stamp").addEventListener("click", () => {
+    stamp();
+    showNextLine();
+  });
 
   function selectIcon(index) {
     selected = index;
@@ -1219,7 +1252,10 @@ if (postcard) {
       contact.addEventListener(event, () => selectIcon(index));
     }
   });
-  next.addEventListener("click", () => selectIcon((selected + 1) % contacts.length));
+  next.addEventListener("click", () => {
+    selectIcon((selected + 1) % contacts.length);
+    showNextLine();
+  });
 
   const motion = document.querySelector("#postcard-motion");
   motion.addEventListener("click", () => {
