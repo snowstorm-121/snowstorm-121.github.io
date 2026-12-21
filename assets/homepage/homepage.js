@@ -149,6 +149,8 @@ async function syncVisitorCounter() {
   }
 }
 
+let stopRally;
+
 function syncMotionPreferences() {
   const root = document.documentElement;
   root.dataset.motion = reduceMotionQuery.matches ? "reduced" : "full";
@@ -162,6 +164,8 @@ function syncMotionPreferences() {
   if (!reduceMotionQuery.matches) {
     pointerGlassEnabled = pointerQuery.matches;
     root.dataset.pointerGlass = String(pointerGlassEnabled);
+  } else {
+    stopRally?.();
   }
 }
 
@@ -1095,10 +1099,10 @@ if (court) {
   let index, rally, contact;
   let flight, swing;
 
-  function stopRally() {
+  stopRally = () => {
     flight?.cancel();
     swing?.cancel();
-  }
+  };
 
   function racketPose(x, y, angle) {
     return `translate(${x}px, ${y}px) rotate(${angle}deg)`;

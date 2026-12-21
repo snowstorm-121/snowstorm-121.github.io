@@ -1881,7 +1881,8 @@ test("Life court alternates racket contacts, cycles shots, and resets in either 
         return animation;
       };
     }
-    vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+    const context = { ...runtime, fetch: async () => ({ ok: false }), navigator: {} };
+    vm.runInNewContext(script, context);
     const path = () => court.querySelector(".shot-path").getAttribute("d");
     const initial = path();
     const count = () => controls.get(".rally-count").textContent;
@@ -1906,6 +1907,14 @@ test("Life court alternates racket contacts, cycles shots, and resets in either 
     if (!reducedMotion) {
       assert.equal(animations.filter(a => !a.cancelled).length, 2);
       runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+      assert.ok(animations.every(a => a.cancelled));
+      runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+      controls.get(choices[0]).dispatch("click");
+      assert.equal(animations.filter(a => !a.cancelled).length, 2);
+      // A swarm frame can observe reduced motion before the change event arrives.
+      runtime.window.matchMedia("(prefers-reduced-motion: reduce)").matches = true;
+      context.syncMotionPreferences();
+      assert.equal(document.documentElement.dataset.motion, "reduced");
       assert.ok(animations.every(a => a.cancelled));
       runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
       court.dispatch("click");
