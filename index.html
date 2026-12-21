@@ -555,15 +555,20 @@
       </div>
       <div class="music-timing" aria-label="播放时间">
         <output id="music-elapsed">0:00</output>
+        <span id="lyric-hint" hidden>点按歌词跳转</span>
         <output id="music-duration">0:00</output>
       </div>
-      <progress id="music-progress" value="0" max="1">0%</progress>
+      <div class="music-timeline">
+        <progress id="music-progress" value="0" max="1" aria-hidden="true">0%</progress>
+        <span id="lyric-tide" aria-hidden="true"></span>
+        <input id="music-seek" type="range" min="0" step="any" value="0" aria-label="播放进度" disabled>
+      </div>
     </div>
     <div class="music-panel-scroll">
       <div class="music-lyrics" aria-label="歌词">
-        <p id="previous-lyric">—</p>
-        <p id="current-lyric" aria-live="polite">选择一首歌查看歌词</p>
-        <p id="next-lyric">—</p>
+        <button type="button" disabled id="previous-lyric">—</button>
+        <button type="button" disabled id="current-lyric" aria-live="polite">选择一首歌查看歌词</button>
+        <button type="button" disabled id="next-lyric">—</button>
       </div>
       <button id="music-queue-toggle" type="button" aria-label="展开播放队列" aria-controls="music-track-list" aria-expanded="false">
         <svg class="music-control-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 7h9M5 12h9M5 17h9M18 14v6m-3-3h6" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"/></svg>

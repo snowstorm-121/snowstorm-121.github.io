@@ -206,7 +206,7 @@ test("music panel has deterministic close and lyric interfaces", () => {
 test("unavailable lyrics remain unavailable after time updates without pausing audio", () => {
   const loadLyrics = script.match(/async function loadLyrics\(track\) \{[\s\S]*?\n\}\n\nfunction loadTrack/)?.[0] ?? "";
   assert.match(script, /let lyricStatus = "";/);
-  assert.match(script, /function syncLyrics\(\) \{\s*if \(lyricStatus\) \{\s*renderLyricStatus\(lyricStatus\);\s*\} else \{\s*const activeIndex/);
+  assert.match(script, /function syncLyrics\(\) \{\s*syncTimeline\(\);\s*if \(lyricStatus\) \{\s*renderLyricStatus\(lyricStatus\);\s*\} else \{\s*const activeIndex/);
   assert.match(loadLyrics, /if \(!lyricLines\.length\) \{\s*lyricStatus = "歌词暂不可用";\s*return renderLyricStatus\(lyricStatus\);\s*\}/);
   assert.match(loadLyrics, /catch \{\s*if \(request === lyricLoad\) \{\s*lyricStatus = "歌词暂不可用";\s*renderLyricStatus\(lyricStatus\);\s*\}\s*\}/);
   assert.doesNotMatch(loadLyrics, /profileAudio\.pause\(\)/);
@@ -276,6 +276,7 @@ function createMusicRuntime({
       this.queryElements = new Map();
     }
 
+    replaceChildren(...children) { this.children = []; this.append(...children); }
     cloneNode() { return new FakeElement(); }
     get offsetWidth() { layoutReads += 1; return 0; }
 
@@ -325,7 +326,7 @@ function createMusicRuntime({
   for (const id of [
     "music-dock", "music-dock-cover", "music-dock-title", "music-dock-play", "music-dock-expand",
     "music-panel", "music-close", "music-track-list", "music-cover", "music-now-playing",
-    "music-previous", "music-play", "music-next", "music-progress", "previous-lyric", "current-lyric",
+    "music-previous", "music-play", "music-next", "music-progress", "music-seek", "lyric-tide", "lyric-hint", "previous-lyric", "current-lyric",
     "next-lyric", "music-queue-toggle", "music-elapsed", "music-duration", "wechat-trigger",
     "wechat-popover", "wechat-copy", "wechat-close", "hero-search-form",
     "hero-search-input", "search-status", "quote-meta", "quote-progress",
@@ -633,6 +634,55 @@ test("homepage removes the obsolete night-navigation moon control", () => {
   assert.doesNotMatch(styles, /#moon-ripple|night-navigation|night-navigating|is-moonlit/);
 });
 
+test("lyric tide follows LRC timing and seeking preserves playback state", async () => {
+  const runtime = createMusicRuntime();
+  const { audio, document, currentLyric, musicDock } = runtime;
+  audio.duration = NaN;
+  vm.runInNewContext(script, {
+    ...runtime, navigator: {},
+    fetch: async () => ({ ok: true, text: async () => "[00:03.25]First\n[00:30]Translation\n[00:30]Translation\n[00:30]Second\n[00:45]  \n[00:38]Third" }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const seek = document.querySelector("#music-seek");
+  const tide = document.querySelector("#lyric-tide");
+  const next = document.querySelector("#next-lyric");
+  assert.equal(seek.disabled, true);
+  assert.equal(next.disabled, true);
+  audio.duration = 120;
+  audio.dispatch("loadedmetadata");
+  assert.equal(seek.disabled, false);
+  assert.equal(currentLyric.disabled, true);
+  assert.equal(next.disabled, false);
+  assert.equal(tide.children.length, 3);
+  const second = tide.children[1];
+  assert.equal(second.style.left, "25%");
+  assert.ok(parseFloat(second.style.height) < parseFloat(tide.children[0].style.height));
+  seek.value = "36";
+  seek.dispatch("input");
+  assert.equal(audio.currentTime, 36);
+  assert.equal(second.classList.contains("played"), true);
+  assert.equal(currentLyric.textContent, "Second · Translation");
+  assert.equal(currentLyric.title, currentLyric.textContent);
+  assert.equal(musicDock.style.getPropertyValue("--dock-progress"), "0.3");
+  assert.equal(tide.style.getPropertyValue("--played"), "30%");
+  assert.match(seek.getAttribute("aria-valuetext"), /0:36.*2:00/);
+  currentLyric.dispatch("click");
+  assert.equal(audio.currentTime, 30);
+  document.querySelector("#previous-lyric").dispatch("click");
+  assert.equal(audio.currentTime, 3.25);
+  assert.equal(second.classList.contains("played"), false);
+  assert.equal(audio.paused, true);
+  audio.paused = false;
+  next.dispatch("click");
+  assert.equal(audio.currentTime, 30);
+  assert.equal(audio.paused, false);
+  audio.dispatch("timeupdate");
+  assert.equal(tide.children[1], second);
+  runtime.musicNext.dispatch("click");
+  assert.equal(tide.children.length, 0);
+  assert.equal(currentLyric.disabled, true);
+});
+
 test("failed lyric fetch remains visible through timeupdate and outside-close restores Dock focus", async () => {
   const runtime = createMusicRuntime();
   vm.runInNewContext(script, {
@@ -647,6 +697,13 @@ test("failed lyric fetch remains visible through timeupdate and outside-close re
   runtime.audio.dispatch("timeupdate");
   assert.equal(runtime.currentLyric.textContent, "歌词暂不可用");
   assert.equal(runtime.audio.paused, false);
+
+  assert.equal(runtime.currentLyric.disabled, true);
+  const seek = runtime.document.querySelector("#music-seek");
+  seek.value = "42";
+  seek.dispatch("input");
+  assert.equal(runtime.audio.currentTime, 42);
+  assert.equal(runtime.currentLyric.textContent, "歌词暂不可用");
 
   runtime.musicDockExpand.dispatch("click");
   runtime.document.dispatch("click", { target: {} });
@@ -1288,7 +1345,7 @@ test("track and lyric changes drive short-lived motion states while reduced moti
 test("tidal-island desktop panel stays compact when lyric metadata is long", () => {
   const panelRules = styles.match(/#music-panel\s*\{[^}]*\}/)?.[0] ?? "";
   const lyricsRules = styles.match(/\.music-lyrics\s*\{[^}]*\}/)?.[0] ?? "";
-  const lyricLineRules = styles.match(/\.music-lyrics p\s*\{[^}]*\}/)?.[0] ?? "";
+  const lyricLineRules = styles.match(/\.music-lyrics button\s*\{[^}]*\}/)?.[0] ?? "";
   const compactHeight = panelRules.match(/(?:^|[;{])\s*height:\s*min\((\d+)px,\s*calc\(100dvh - 118px\)\)/);
 
   assert.ok(compactHeight, "desktop panel needs a viewport-safe explicit height");
@@ -1302,7 +1359,7 @@ test("tidal-island desktop panel stays compact when lyric metadata is long", () 
 
 test("tidal-island reduced motion explicitly disables every new player effect", () => {
   const reducedMotion = styles.match(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
-  const playerEffects = reducedMotion.match(/#music-panel,\s*#music-track-list,\s*\.music-cover-orbit,\s*#music-cover,\s*\.music-panel-mood,\s*\.music-lyrics,\s*\.music-lyrics p\s*\{[^}]*\}/)?.[0] ?? "";
+  const playerEffects = reducedMotion.match(/#music-panel,\s*#music-track-list,\s*\.music-cover-orbit,\s*#music-cover,\s*\.music-panel-mood,\s*\.music-lyrics,\s*\.music-lyrics button\s*\{[^}]*\}/)?.[0] ?? "";
 
   assert.match(playerEffects, /animation:\s*none !important/);
   assert.match(playerEffects, /transition:\s*none !important/);

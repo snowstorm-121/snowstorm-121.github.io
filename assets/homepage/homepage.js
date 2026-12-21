@@ -25,6 +25,9 @@ const musicNowPlaying = document.querySelector("#music-now-playing");
 const musicPrevious = document.querySelector("#music-previous");
 const musicPlay = document.querySelector("#music-play");
 const musicNext = document.querySelector("#music-next");
+const musicSeek = document.querySelector("#music-seek");
+const lyricTide = document.querySelector("#lyric-tide");
+const lyricHint = document.querySelector("#lyric-hint");
 const musicProgress = document.querySelector("#music-progress");
 const musicElapsed = document.querySelector("#music-elapsed");
 const musicDuration = document.querySelector("#music-duration");
@@ -57,6 +60,8 @@ const VISITOR_COUNTER_ENDPOINT = document.documentElement.dataset.visitorCounter
 const VISITOR_COOKIE_NAME = "homepage_visitor_id";
 const VISITOR_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 let trackIndex = 0;
+const lyricButtons = [previousLyric, currentLyric, nextLyric];
+let tideDuration = 0;
 let lyricLines = [];
 let lyricLoad = 0;
 let lyricStatus = "";
@@ -310,21 +315,34 @@ function renderTrack() {
 }
 
 function parseLrc(source) {
-  return source.split(/\r?\n/).flatMap((line) => {
+  const groups = new Map();
+  for (const line of source.split(/\r?\n/)) {
     const text = line.replace(/^(\[\d{2}:\d{2}(?:\.\d{1,3})?\])+/, "").trim();
-    return [...line.matchAll(/\[(\d{2}):(\d{2}(?:\.\d{1,3})?)\]/g)]
-      .map((match) => ({ time: Number(match[1]) * 60 + Number(match[2]), text }))
-      .filter((entry) => entry.text);
-  }).sort((a, b) => a.time - b.time);
+    if (!text) continue;
+    for (const match of line.matchAll(/\[(\d{2}):(\d{2}(?:\.\d{1,3})?)\]/g)) {
+      const time = Number(match[1]) * 60 + Number(match[2]);
+      if (!groups.has(time)) groups.set(time, []);
+      groups.get(time).push(text);
+    }
+  }
+  return [...groups].map(([time, lines]) => ({
+    time, text: [...new Set(lines.reverse())].join(" · "),
+  })).sort((a, b) => a.time - b.time);
 }
 
 function renderLyricLines(index) {
-  const key = `${trackIndex}:${index}`;
+  const key = `${trackIndex}:${index}:${tideDuration}`;
   if (key === renderedLyricKey) return;
   renderedLyricKey = key;
-  previousLyric.textContent = lyricLines[index - 1]?.text ?? "—";
-  currentLyric.textContent = lyricLines[index]?.text ?? "等待歌词开始";
-  nextLyric.textContent = lyricLines[index + 1]?.text ?? "—";
+  lyricButtons.forEach((button, offset) => {
+    const line = lyricLines[index + offset - 1];
+    button.textContent = line?.text ?? (offset === 1 ? "等待歌词开始" : "—");
+    button.disabled = !line || !tideDuration || line.time > tideDuration;
+    button.title = line?.text ?? "";
+    button.value = line?.time ?? "";
+  });
+  [...lyricTide.children].forEach((tick, i) => tick.classList.toggle("played", i <= index));
+  lyricHint.hidden = lyricButtons.every(button => button.disabled);
   triggerPlayerMotion(musicLyrics, "is-lyric-transitioning");
   if (index !== renderedLyricAccentIndex) {
     renderedLyricAccentIndex = index;
@@ -338,6 +356,12 @@ function renderLyricStatus(message) {
   const key = `${trackIndex}:status:${message}`;
   if (key === renderedLyricKey) return;
   renderedLyricKey = key;
+  lyricHint.hidden = true;
+  lyricButtons.forEach(button => {
+    button.disabled = true;
+    button.title = "";
+    button.value = "";
+  });
   previousLyric.textContent = "—";
   currentLyric.textContent = message;
   nextLyric.textContent = "—";
@@ -356,24 +380,50 @@ function syncPlaybackTime() {
   musicDuration.textContent = formatMusicTime(profileAudio.duration);
 }
 
+function syncTimeline() {
+  syncPlaybackTime();
+  const { duration, currentTime } = profileAudio;
+  const length = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const progress = length ? currentTime / length : 0;
+  musicProgress.value = progress;
+  lyricTide.style.setProperty("--played", `${progress * 100}%`);
+  musicDock.style.setProperty("--dock-progress", String(progress));
+  musicSeek.disabled = !length;
+  musicSeek.max = length;
+  musicSeek.value = length ? currentTime : 0;
+  musicSeek.setAttribute("aria-valuetext", `${musicElapsed.textContent} / ${musicDuration.textContent}`);
+  if (length !== tideDuration) {
+    tideDuration = length;
+    const lines = length ? lyricLines.filter(line => line.time <= length) : [];
+    lyricTide.replaceChildren(...lines.map((line, index) => {
+      const tick = document.createElement("i");
+      const span = (lines[index + 1]?.time ?? length) - line.time;
+      tick.style.height = `${Math.min(20, 5 + span * 1.7)}px`;
+      tick.style.left = `${line.time / length * 100}%`;
+      return tick;
+    }));
+  }
+}
+
 function syncLyrics() {
+  syncTimeline();
   if (lyricStatus) {
     renderLyricStatus(lyricStatus);
   } else {
     const activeIndex = lyricLines.reduce((last, line, index) => line.time <= profileAudio.currentTime ? index : last, -1);
     renderLyricLines(activeIndex);
   }
-  if (Number.isFinite(profileAudio.duration) && profileAudio.duration > 0) {
-    const progress = profileAudio.currentTime / profileAudio.duration;
-    musicProgress.value = progress;
-    musicDock.style.setProperty("--dock-progress", String(progress));
-  }
-  syncPlaybackTime();
 }
 
 async function loadLyrics(track) {
   const request = ++lyricLoad;
   lyricLines = [];
+  lyricTide.replaceChildren();
+  lyricTide.style.setProperty("--played", "0%");
+  tideDuration = 0;
+  musicSeek.disabled = true;
+  musicSeek.value = 0;
+  musicSeek.setAttribute("aria-valuetext", "0:00 / 0:00");
   lyricStatus = "加载歌词…";
   renderLyricStatus(lyricStatus);
   try {
@@ -386,6 +436,7 @@ async function loadLyrics(track) {
     }
     if (request !== lyricLoad) return;
     lyricLines = lines;
+    tideDuration = 0;
     if (!lyricLines.length) {
       lyricStatus = "歌词暂不可用";
       return renderLyricStatus(lyricStatus);
@@ -450,6 +501,16 @@ function createTrackList() {
   });
 }
 
+function seekMusic(event) {
+  const control = event.target;
+  if (control.disabled) return;
+  profileAudio.currentTime = Number(control.value);
+  syncLyrics();
+}
+
+musicSeek.addEventListener("input", seekMusic);
+lyricButtons.forEach(button => button.addEventListener("click", seekMusic));
+profileAudio.addEventListener("durationchange", syncLyrics);
 profileAudio.addEventListener("play", renderTrack);
 profileAudio.addEventListener("pause", renderTrack);
 profileAudio.addEventListener("timeupdate", syncLyrics);
