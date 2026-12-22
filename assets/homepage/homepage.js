@@ -585,10 +585,13 @@ profileAudio.addEventListener("error", () => {
 });
 profileAudio.addEventListener("durationchange", syncLyrics);
 profileAudio.addEventListener("play", renderTrack);
-profileAudio.addEventListener("pause", renderTrack);
+profileAudio.addEventListener("pause", () => {
+  if (profileAudio.paused && !profileAudio.error) activePlay = null;
+  renderTrack();
+  scheduleLyricLoop();
+});
 profileAudio.addEventListener("timeupdate", syncLyrics);
 profileAudio.addEventListener("play", scheduleLyricLoop);
-profileAudio.addEventListener("pause", scheduleLyricLoop);
 profileAudio.addEventListener("ratechange", scheduleLyricLoop);
 profileAudio.addEventListener("ended", () => {
   if (!loopRange) return void selectTrack(trackIndex + 1);

@@ -2235,6 +2235,24 @@ for (const outcome of ["resolve", "reject"]) {
   });
 }
 
+test("only a genuine native pause cancels automatic audio retry", () => {
+  for (const reason of ["native", "stale", "error"]) {
+    const runtime = createMusicRuntime();
+    const { audio, document } = runtime;
+    vm.runInNewContext(script, { ...runtime, navigator: {}, fetch: async () => ({ ok: false }) });
+    document.querySelector("#music-play").dispatch("click");
+    let retries = 0;
+    audio.load = () => { retries++; audio.error = null; };
+    if (reason === "error") audio.error = { code: 4 };
+    if (reason === "stale") audio.dispatch("pause");
+    else audio.pause();
+    audio.error = { code: 4 };
+    audio.dispatch("error");
+    assert.equal(retries, reason === "native" ? 0 : 1, reason);
+    assert.equal(audio.paused, reason === "native", reason);
+  }
+});
+
 test("audio errors retry once, keep position and lyrics, then allow manual reload", async () => {
   const runtime = createMusicRuntime();
   const { audio, document, currentLyric } = runtime;
