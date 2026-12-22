@@ -1866,30 +1866,53 @@ test("the active diagram follows the project and respects reduced motion on entr
   assert.equal(button.textContent, "继续");
 });
 
-test("shoal veers away from a local touch and rejoins its course on the same swarm frame", () => {
-  function scene(matches = false) {
-    const listeners = {}, positions = [];
-    const addEventListener = (type, fn) => { listeners[type] = fn; };
-    const ctx = {
-      clearRect() { positions.length = 0; },
-      translate(x, y) { if (y) positions.push([x, y]); },
-      save() {}, restore() {}, rotate() {}, scale() {}, setTransform() {}, fillRect() {},
-      createRadialGradient: () => ({ addColorStop() {} }),
-    };
-    const canvas = { clientWidth: 1200, clientHeight: 800, getContext: () => ctx,
-      getBoundingClientRect: () => ({ left: 20, top: 40 }) };
-    let next;
-    vm.runInNewContext(script.slice(script.indexOf("function setupSwarm()"), script.indexOf("setupSwarm();") + "setupSwarm();".length), {
-      window: { addEventListener }, reduceMotionQuery: { matches, addEventListener },
-      document: { addEventListener, querySelector: () => canvas, createElementNS: () => ({
-        setAttribute() {}, getTotalLength: () => 500, getPointAtLength: x => ({ x, y: 0 }),
-      }) },
-      devicePixelRatio: 1, performance: { now: () => 0 },
-      requestAnimationFrame(fn) { assert.ok(!next); next = fn; }, cancelAnimationFrame() { next = null; },
-    });
-    return { positions, listeners, step(time) { const draw = next; next = null; draw(time); }, pending: () => !!next };
+function swarmScene(matches = false, dots = null) {
+  const listeners = {}, positions = [];
+  const addEventListener = (type, fn) => { listeners[type] = fn; };
+  const ctx = {
+    clearRect() { positions.length = 0; if (dots) dots.length = 0; },
+    translate(x, y) { if (y) positions.push([x, y]); },
+    save() {}, restore() {}, rotate() {}, scale() {}, setTransform() {}, fillRect(x, y, size) {
+      if (dots && positions.length === 1 && size < 10) dots.push({ x, y, color: this.fillStyle, alpha: this.globalAlpha });
+    },
+    createRadialGradient: () => ({ addColorStop() {} }),
+  };
+  const canvas = { clientWidth: 1200, clientHeight: 800, getContext: () => ctx,
+    getBoundingClientRect: () => ({ left: 20, top: 40 }) };
+  let next;
+  vm.runInNewContext(script.slice(script.indexOf("function setupSwarm()"), script.indexOf("setupSwarm();") + "setupSwarm();".length), {
+    window: { addEventListener }, reduceMotionQuery: { matches, addEventListener },
+    document: { addEventListener, querySelector: () => canvas, createElementNS: () => ({
+      setAttribute() {}, getTotalLength: () => 500, getPointAtLength: x => ({ x, y: 0 }),
+    }) },
+    devicePixelRatio: 1, performance: { now: () => 0 },
+    requestAnimationFrame(fn) { assert.ok(!next); next = fn; }, cancelAnimationFrame() { next = null; },
+  });
+  return { positions, listeners, step(time) { const draw = next; next = null; draw(time); }, pending: () => !!next };
+}
+
+test("the jellyfish pulses across the turn without the whale wake", () => {
+  const dots = [];
+  const scene = swarmScene(false, dots);
+  const whaleCount = dots.length;
+  const span = axis => Math.max(...dots.map(p => p[axis])) - Math.min(...dots.map(p => p[axis]));
+  const heights = [];
+  for (let t = 100; t <= 14000; t += 100) {
+    scene.step(t);
+    if (t === 7500) assert.ok(span("x") > 220, "particles disperse through the turn");
+    if (t >= 10000) {
+      heights.push(span("y"));
+      assert.ok(dots.every(p => p.alpha <= 1), "pulse opacity stays in the canvas range");
+    }
   }
-  const free = scene(), touched = scene();
+  assert.equal(scene.positions.length, 10);
+  assert.equal(dots.length, whaleCount - 260);
+  assert.ok(Math.min(...heights) > 140 && Math.max(...heights) - Math.min(...heights) > 40);
+  assert.ok(new Set(dots.map(p => p.color)).size >= 5);
+});
+
+test("shoal veers away from a local touch and rejoins its course on the same swarm frame", () => {
+  const free = swarmScene(), touched = swarmScene();
   assert.ok(free.positions.length >= 4, "several fish accompany the whale");
   const [x, y] = free.positions[1];
   touched.listeners.pointerdown({ clientX: x + 45, clientY: y + 20, pointerType: "touch" });
@@ -1903,7 +1926,7 @@ test("shoal veers away from a local touch and rejoins its course on the same swa
     }
   }
   assert.ok(Math.abs(touched.positions[1][1] - free.positions[1][1]) < 1);
-  const still = scene(true);
+  const still = swarmScene(true);
   assert.equal(still.pending(), false);
   const before = still.positions.slice();
   still.listeners.pointermove?.({ clientX: x, clientY: y });

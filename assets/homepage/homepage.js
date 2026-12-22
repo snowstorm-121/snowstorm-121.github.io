@@ -1115,20 +1115,17 @@ function setupSwarm() {
     return fraction => path.getPointAtLength(length * fraction);
   }
 
-  function strand(count, whale, ray, spread = 1.3) {
+  function strand(count, whale, spread = 1.3) {
     const from = sample(whale);
-    const to = sample(ray);
     for (let i = 0; i < count; i++) {
       const u = (i + Math.random()) / count;
       const a = from(u);
-      const b = to(u);
       const phase = Math.random() * Math.PI * 2;
       const jitter = spread * Math.random() ** 2;
       particles.push({
         x: a.x + jitter * Math.cos(phase), y: a.y + jitter * Math.sin(phase),
-        dx: b.x - a.x, dy: b.y - a.y, phase,
+        phase,
         tail: Math.max(0, 1 - a.x / 285) ** 2,
-        wing: Math.abs(b.y) / 160,
         size: .75 + Math.random() ** 3 * 1.65,
         gold: Math.random() < .11, alpha: spread > 10 ? .32 : .74
       });
@@ -1136,26 +1133,59 @@ function setupSwarm() {
   }
 
   strand(620,
-    "M72 -20 C128 19 172 -15 204 -29 Q219 -37 209 -53 Q229 -53 242 -41 C333 -73 480 -69 498 -17 C508 14 437 64 342 57 C204 51 144 38 72 -8 Q39 17 0 1 Q33 0 53 -23 Q38 -38 33 -77 Q78 -61 72 -20Z",
-    "M0 26 Q144 -16 241 -9 C320 -43 362 -49 419 -37 Q453 -28 485 -51 Q477 -23 454 -18 L463 4 Q478 19 500 8 Q491 37 448 33 C378 59 315 55 241 -3 Q152 -12 0 26Z");
+    "M72 -20 C128 19 172 -15 204 -29 Q219 -37 209 -53 Q229 -53 242 -41 C333 -73 480 -69 498 -17 C508 14 437 64 342 57 C204 51 144 38 72 -8 Q39 17 0 1 Q33 0 53 -23 Q38 -38 33 -77 Q78 -61 72 -20Z");
   strand(200,
-    "M351 24 C318 44 275 83 198 82 Q256 63 304 17",
-    "M250 -11 C289 -32 269 -110 186 -155 Q315 -144 394 -36");
+    "M351 24 C318 44 275 83 198 82 Q256 63 304 17");
   strand(210,
-    "M83 -10 Q246 47 350 19 Q449 15 497 -12",
-    "M250 1 C298 31 267 119 181 156 Q324 154 420 23");
+    "M83 -10 Q246 47 350 19 Q449 15 497 -12");
   for (let i = 0; i < 5; i++) {
     strand(75,
-      `M340 ${29 + i * 6} Q444 ${24 + i * 9} 495 -6`,
-      `M${362 + i * 13} -12 q-14 10 -4 26`);
+      `M340 ${29 + i * 6} Q444 ${24 + i * 9} 495 -6`);
   }
   strand(720,
-    "M76 -13 C224 39 316 -47 486 -13",
-    "M173 -5 Q311 -11 457 -3", 40);
+    "M76 -13 C224 39 316 -47 486 -13", 40);
   strand(330,
-    "M204 12 Q362 -12 462 9",
-    "M230 -132 Q395 0 225 139", 24);
-  strand(15, "M397 5 a3 3 0 1 0 .1 0", "M433 -18 a3 3 0 1 0 .1 0");
+    "M204 12 Q362 -12 462 9", 24);
+  strand(15, "M397 5 a3 3 0 1 0 .1 0");
+
+  // Side view: a translucent bell, scalloped opening and trailing filaments.
+  const colors = ["#94faff", "#67ddff", "#83bcff", "#a49bff", "#c291ff", "#e0afff"];
+  let cursor = 0;
+  function jelly(x, y, opacity, lag = 0, curl = 0) {
+    const p = particles[cursor++];
+    p.jx = x;
+    p.jy = y;
+    p.opacity = opacity;
+    p.lag = lag;
+    p.curl = curl;
+    p.color = colors[Math.min(5, Math.floor((490 - x + Math.abs(y) * .3) / 48 + Math.random()))];
+  }
+  for (let i = 0; i < 440; i++) {
+    const angle = Math.PI * (i / 440 - .5);
+    const layer = i % 3 ? 1 : .9;
+    jelly(330 + 152 * layer * Math.cos(angle), 116 * layer * Math.sin(angle), layer === 1 ? .82 : .36);
+  }
+  for (let i = 0; i < 320; i++) {
+    const angle = Math.PI * 2 * i / 320;
+    jelly(330 + 31 * Math.cos(angle) + 6 * Math.cos(12 * angle), 116 * Math.sin(angle), .8);
+  }
+  for (let rib = -3; rib <= 3; rib++) {
+    for (let i = 0; i < 60; i++) {
+      const angle = i / 60 * Math.PI / 2;
+      jelly(330 + 145 * Math.cos(angle), rib * 33 * Math.sin(angle), .57);
+    }
+  }
+  [185, 266, 222, 319, 280, 238, 295, 174].forEach((length, i) => {
+    for (let j = 0; j < 100; j++) {
+      const u = j / 100;
+      jelly(330 - length * u, (i - 3.5) * (22 - 7 * u), .81 - .39 * u, u, i * 1.7);
+    }
+  });
+  while (cursor < particles.length) {
+    const angle = Math.PI * (Math.random() - .5);
+    const r = Math.sqrt(Math.random());
+    jelly(330 + 152 * r * Math.cos(angle), 116 * r * Math.sin(angle), .22);
+  }
 
   let width, height, scale, frame, previous, time = 0;
   // Stagger the lanes so the shoal keeps its spacing even through a turn.
@@ -1214,13 +1244,15 @@ function setupSwarm() {
     ctx.clearRect(0, 0, width, height);
     const cycle = time * Math.PI / 14 - .12;
     const morph = .5 - .5 * Math.cos(Math.PI * Math.min(1, Math.max(0, .5 - Math.cos(cycle + .12) * 1.45)));
-    const wing = .71 + .27 * Math.cos(time * 2.1);
+    const pulse = time * 2.6;
+    const squeeze = (.5 + .5 * Math.cos(pulse)) ** 2;
+    const flash = Math.max(0, Math.cos(pulse)) ** 8;
     const beat = time * 2.65;
-    const center = width * (.5 + (width < 720 ? .19 : .31) * Math.sin(cycle));
+    const center = width * (.5 + (width < 720 ? .19 : .31) * Math.sin(cycle)) - morph * 13 * scale * Math.sin(pulse);
     const level = height * (width < 720 ? .82 : .875) - 60 * scale * morph + 16 * Math.sin(cycle * 4);
     const facing = Math.tanh(5 * Math.cos(cycle));
     const turn = 1 - facing * facing;
-    const drift = 1.4 + 75 * morph * (1 - morph) + turn * 20;
+    const drift = 1.4 + 115 * morph * (1 - morph);
     ctx.save();
     ctx.translate(center, level);
     ctx.rotate(-.07 + .045 * Math.sin(cycle * 4));
@@ -1235,21 +1267,30 @@ function setupSwarm() {
     ctx.scale(1, 1 / .48);
     const sweep = (time * 125) % 820 - 65;
     for (const p of particles) {
-      const x = p.x + morph * p.dx + drift * Math.cos(time + p.phase);
-      const y = p.y + morph * p.dy + drift * Math.sin(beat + p.phase)
-        + 46 * (1 - morph) * p.tail * Math.sin(beat + p.x * .018)
-        + morph * p.wing * ((wing - 1) * (p.y + p.dy) + 28 * Math.sin(time * 2.1));
-      const light = p.alpha > .5 ? Math.max(0, 1 - Math.abs(x - sweep) / 56) ** 2 : 0;
-      ctx.globalAlpha = p.alpha * (.72 + .28 * Math.sin(beat + p.phase)) + light * .25;
-      ctx.fillStyle = light > .4 ? "#e1ffff" : p.gold ? "#ffcd71" : "#76e3ff";
+      const jx = p.jx + Math.max(0, p.jx - 330) * .15 * squeeze;
+      let jy = p.jy * (1 - .29 * squeeze * (1 - p.lag));
+      let glowPhase = flash;
+      if (morph && p.lag) {
+        const wave = pulse - 7 * p.lag;
+        jy += p.lag * (23 * Math.sin(wave) + 13 * Math.sin(wave * 1.6 + p.curl));
+        glowPhase = Math.max(0, Math.cos(wave)) ** 8;
+      }
+      const x = p.x + morph * (jx - p.x) + drift * Math.cos(time + p.phase);
+      const y = p.y + morph * (jy - p.y) + drift * Math.sin(beat + p.phase)
+        + 46 * (1 - morph) * p.tail * Math.sin(beat + p.x * .018);
+      const sweepLight = p.alpha > .5 ? Math.max(0, 1 - Math.abs(x - sweep) / 56) ** 2 : 0;
+      const light = (1 - morph) * sweepLight + morph * glowPhase * (p.opacity + .22 * p.lag);
+      const alpha = (p.alpha + morph * (p.opacity - p.alpha)) * (.72 + .28 * Math.sin(beat + p.phase));
+      ctx.globalAlpha = Math.min(1, alpha + light * (.25 + .17 * morph));
+      ctx.fillStyle = light > .4 + .15 * morph ? "#e1ffff" : morph * 2 * Math.PI > p.phase ? p.color : p.gold ? "#ffcd71" : "#76e3ff";
       const size = p.size * Math.min(1.35, Math.max(.8, scale)) + light * 1.35;
-      const projected = 250 + (x - 250) * facing + turn * Math.cos(p.phase) * (45 + morph * 65);
+      const projected = 250 + (x - 250) * facing + turn * (60 + p.size * 42) * Math.cos(p.phase);
       ctx.fillRect(projected * scale, y * scale, size, size);
     }
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; morph < 1 && i < 260; i++) {
       const age = (i / 260 + time * .21) % 1;
       const y = 40 * Math.sin(beat - 9 * age) + (14 + 55 * age) * Math.sin(i * 72);
-      ctx.globalAlpha = .56 * (1 - turn) * (1 - age) ** 2;
+      ctx.globalAlpha = .56 * (1 - morph) * (1 - turn) * (1 - age) ** 2;
       ctx.fillStyle = i % 6 ? "#58dcff" : "#ffce86";
       ctx.fillRect((250 - (196 + age * 330) * facing) * scale, (y - 12) * scale, 1.6, 1.6);
     }
