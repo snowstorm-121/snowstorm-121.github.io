@@ -1241,17 +1241,29 @@ if (court) {
   const shots = [
     { name: "Clear", curve: [145, 7, 212, 7], x: 262, y: 34, duration: 1250 },
     { name: "Drop", curve: [145, 20, 181, 23], x: 191, y: 40, duration: 820 },
-    { name: "Smash", curve: [140, 22, 179, 24], x: 238, y: 48, duration: 360 },
+    { name: "Smash", curve: [140, 18, 179, 27], x: 238, y: 48, duration: 175 },
   ];
   const shuttle = court.querySelector(".shuttle");
   const rackets = [court.querySelector(".racket-left"), court.querySelector(".racket-right")];
   const count = document.querySelector(".rally-count");
   let index, rally, contact;
-  let flight, swing;
+  const animations = [];
+
+  function animate(element, frames, duration, delay = 0) {
+    animations.push(element.animate(frames, { duration, delay, fill: "backwards" }));
+  }
+
+  function burst(selector, x, y, delay, duration) {
+    const origin = `translate(${x}px, ${y}px)`;
+    animate(court.querySelector(selector), {
+      transform: [`${origin} scale(.25)`, `${origin} scale(1.5)`],
+      opacity: [0, 1, 1, 0],
+    }, duration, delay);
+  }
 
   stopRally = () => {
-    flight?.cancel();
-    swing?.cancel();
+    for (const animation of animations) animation.cancel();
+    animations.length = 0;
   };
 
   function racketPose(x, y, angle) {
@@ -1267,8 +1279,11 @@ if (court) {
     const receiver = rackets[1 - left];
     const previous = receiver.style.transform;
     const angle = left ? 32 : -32;
-    const path = `M${contact}C${mirror(a)} ${b} ${mirror(c)} ${d} ${mirror(x)} ${y}`;
-    contact = `${mirror(x)} ${y}`;
+    const smash = name === "Smash";
+    const [sx, sy] = contact;
+    const hitY = smash ? 16 : sy;
+    const path = `M${sx} ${hitY}C${mirror(a)} ${b} ${mirror(c)} ${d} ${mirror(x)} ${y}`;
+    contact = [mirror(x), y];
     receiver.style.transform = racketPose(mirror(x), y, angle);
     court.querySelector(".shot-name").textContent = name;
     court.querySelector(".shot-path").setAttribute("d", path);
@@ -1277,19 +1292,45 @@ if (court) {
     count.textContent = `Rally ${rally}`;
     if (!rally || reduceMotionQuery.matches) return;
 
-    flight = shuttle.animate({ offsetDistance: ["0%", "100%"] }, {
-      duration, easing: "cubic-bezier(.16,.34,.64,.64)",
-    });
-    swing = receiver.animate([
+    const delay = smash ? 80 : 110;
+    const arrival = delay + duration;
+    const hitter = rackets[left];
+    const direction = Math.sign(angle);
+    const swingTime = delay + 180;
+    court.querySelector(".strike").style.color = smash ? "#ffda62" : name === "Clear" ? "#96ffef" : "#80dfff";
+    animate(hitter, [
+      { transform: hitter.style.transform },
+      { transform: racketPose(sx - direction * 12, hitY, -angle * .4), offset: delay * .55 / swingTime },
+      { transform: racketPose(sx, hitY, -angle), offset: delay / swingTime },
+      { transform: racketPose(sx + direction * 17, smash ? 44 : hitY - 8, -angle * 2), offset: (delay + 65) / swingTime },
+      { transform: hitter.style.transform },
+    ], swingTime);
+    burst(".strike", sx, hitY, delay, 240);
+    if (smash) {
+      animate(court.querySelector(".lift"), { transform: [`translateY(${sy - hitY}px)`, "translateY(0)"] }, delay);
+      animate(court.querySelector(".speed-lines"), { opacity: [0, 1, 1, 1, 0] }, duration, delay);
+    } else if (name === "Clear") {
+      const arc = court.querySelector(".clear-arc");
+      arc.setAttribute("d", path);
+      animate(arc, { opacity: [0, .9, .6, 0] }, duration, delay);
+    } else {
+      burst(".drop-ripple", mirror(x), 78, arrival, 540);
+    }
+    animate(shuttle, {
+      offsetDistance: ["0%", "100%"],
+      easing: smash ? "ease-out" : "cubic-bezier(.16,.34,.64,.64)",
+    }, duration, delay);
+    animate(receiver, [
       { transform: previous },
-      { transform: racketPose(mirror(x), y, angle * .45), offset: 1 - 140 / duration },
+      { transform: racketPose(mirror(x), y, angle * .45), offset: 1 - 140 / arrival },
       { transform: receiver.style.transform },
-    ], { duration });
+    ], arrival);
+    burst(".catch-ring", mirror(x), y, arrival, 280);
   }
 
   function resetRally() {
     rally = 0;
-    contact = "55 42";
+    contact = [55, 42];
     rackets[0].style.transform = racketPose(55, 42, 32);
     playShot(0);
   }

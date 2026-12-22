@@ -1989,11 +1989,15 @@ test("Life court alternates racket contacts, cycles shots, and resets in either 
     const { querySelector } = document;
     document.querySelector = s => controls.get(s) ?? querySelector(s);
     const animations = [];
-    for (const s of [".shot-name", ".shot-path", ".shuttle", ".landing", ".racket-left", ".racket-right"]) {
+    for (const s of [
+      ".shot-name", ".shot-path", ".shuttle", ".landing", ".racket-left", ".racket-right",
+      ".lift", ".strike", ".catch-ring", ".speed-lines", ".clear-arc", ".drop-ripple",
+    ]) {
+      assert.ok(life.includes(`class="${s.slice(1)}"`));
       const element = document.createElement("g");
       court.queryElements.set(s, element);
-      element.animate = (_, { duration }) => {
-        const animation = { s, duration, cancel() { this.cancelled = true; } };
+      element.animate = (frames, { duration, delay = 0 }) => {
+        const animation = { s, frames, duration, delay, cancel() { this.cancelled = true; } };
         animations.push(animation);
         return animation;
       };
@@ -2010,24 +2014,47 @@ test("Life court alternates racket contacts, cycles shots, and resets in either 
       assert.equal(count(), `Rally ${i}`);
       assert.equal(court.querySelector(".shot-name").textContent, name);
       assert.ok(court.querySelector(".shuttle").style.offsetPath.includes(path()));
-      if (last) assert.ok(path().startsWith(`M${last}C`));
+      if (last) {
+        const [sx, sy] = last;
+        const smash = name === "Smash";
+        const hitY = smash ? 16 : sy;
+        assert.ok(path().startsWith(`M${sx} ${hitY}C`));
+        const live = animations.filter(a => !a.cancelled);
+        if (reducedMotion) assert.equal(live.length, 0);
+        else {
+          const active = selector => live.find(a => a.s === selector);
+          const flight = active(".shuttle");
+          assert.ok(active(".strike"), "missing impact flash");
+          assert.equal(active(".strike").delay, flight.delay);
+          assert.equal(active(".catch-ring").delay, flight.delay + flight.duration);
+          assert.ok(active({ Clear: ".clear-arc", Drop: ".drop-ripple", Smash: ".speed-lines" }[name]));
+          const swing = active(i % 2 ? ".racket-right" : ".racket-left");
+          assert.ok(swing.frames[2].transform.startsWith(`translate(${sx}px, ${hitY}px)`));
+          assert.equal(live.length, smash ? 7 : 6);
+          if (smash) {
+            assert.ok(flight.delay > 0 && flight.delay <= 100);
+            assert.equal(active(".lift").duration, flight.delay);
+            assert.equal(active(".lift").frames.transform[0], `translateY(${sy - hitY}px)`);
+          }
+        }
+      }
       const [x, y] = path().split(" ").slice(-2).map(Number);
       assert.equal(x, target);
       assert.equal(x, Number(court.querySelector(".landing").getAttribute("cx")));
       assert.ok(y < 59);
       const racket = court.querySelector(i % 2 ? ".racket-left" : ".racket-right");
       assert.ok(racket.style.transform.startsWith(`translate(${x}px, ${y}px)`));
-      last = `${x} ${y}`;
+      last = [x, y];
     }
     assert.deepEqual(animations.filter(a => a.s === ".shuttle").map(a => a.duration),
-      reducedMotion ? [] : [820, 360, 1250, 360]);
+      reducedMotion ? [] : [820, 175, 1250, 175]);
     if (!reducedMotion) {
-      assert.equal(animations.filter(a => !a.cancelled).length, 2);
+      assert.equal(animations.filter(a => !a.cancelled).length, 7);
       runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
       assert.ok(animations.every(a => a.cancelled));
       runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
       controls.get(choices[0]).dispatch("click");
-      assert.equal(animations.filter(a => !a.cancelled).length, 2);
+      assert.equal(animations.filter(a => !a.cancelled).length, 6);
       // A swarm frame can observe reduced motion before the change event arrives.
       runtime.window.matchMedia("(prefers-reduced-motion: reduce)").matches = true;
       context.syncMotionPreferences();

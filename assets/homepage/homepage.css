@@ -568,6 +568,9 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
 .rally-controls button:is(:hover, :focus-visible) { border-color: var(--accent); color: var(--accent); }
 .rally-count { margin-left: auto; font-variant-numeric: tabular-nums; }
 .rally-controls .rally-reset { border: none; padding: 0; width: 40px; font-size: 20px; }
+.badminton-court :is(.strike, .speed-lines, .clear-arc, .drop-ripple, .catch-ring) {
+  filter: drop-shadow(0 0 3px currentColor);
+}
 .shuttle { offset-anchor: 0 0; offset-distance: 100%; }
 .education-heading { margin: 0 0 10px; }
 .education-entry { border-top: 1px solid var(--line); display: grid; grid-template-columns: 104px 1fr; gap: 5px 14px; padding: 15px 0; align-items: baseline; }
