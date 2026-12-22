@@ -108,6 +108,7 @@ function resetSceneLight() {
 function setVisitorCounterUnavailable() {
   visitorTotal.textContent = "—";
   visitorToday.textContent = "—";
+  visitorCounterStatus.classList.remove("sr-only");
   visitorCounterStatus.textContent = "统计暂时不可用";
   visitorCounter.setAttribute("aria-busy", "false");
 }
@@ -152,6 +153,10 @@ async function syncVisitorCounter() {
     const formatter = new Intl.NumberFormat("zh-CN");
     visitorTotal.textContent = formatter.format(counts.totalVisitors);
     visitorToday.textContent = formatter.format(counts.todayVisitors);
+    const windows = document.querySelectorAll(".visitor-window");
+    windows.forEach((lamp, index) => lamp.classList.toggle("is-lit", index < counts.todayVisitors));
+    const extra = counts.todayVisitors - windows.length;
+    document.querySelector("#visitor-overflow").textContent = extra > 0 ? "+" + formatter.format(extra) : "";
     visitorCounterStatus.textContent = "匿名访客统计已同步";
     visitorCounter.setAttribute("aria-busy", "false");
   } catch {

@@ -330,11 +330,13 @@ function createMusicRuntime({
     "next-lyric", "music-queue-toggle", "music-elapsed", "music-duration", "wechat-trigger",
     "wechat-popover", "wechat-copy", "wechat-close", "hero-search-form",
     "hero-search-input", "search-status", "quote-meta", "quote-progress",
-    "visitor-total", "visitor-today", "visitor-counter-status",
+    "visitor-total", "visitor-today", "visitor-overflow", "visitor-counter-status",
   ]) elements.set(`#${id}`, new FakeElement(id));
   for (const selector of [".music-lyrics", ".music-panel-mood", ".music-track-title", ".music-track-artist"]) {
     elements.set(selector, new FakeElement(selector.slice(1)));
   }
+  const visitorWindows = Array.from({ length: 20 }, () => new FakeElement());
+  elements.get("#visitor-counter-status").classList.add("sr-only");
   elements.set(".visitor-counter", new FakeElement("visitor-counter"));
   elements.get("#music-panel").hidden = true;
   elements.get("#wechat-popover").hidden = true;
@@ -354,6 +356,7 @@ function createMusicRuntime({
     listeners: documentListeners,
     querySelector(selector) { return elements.get(selector) ?? new FakeElement(); },
     querySelectorAll(selector) {
+      if (selector === ".visitor-window") return visitorWindows;
       if (selector === ".click-stars") return document.body.children.filter(child => child.className === "click-stars");
       if (selector === ".sentence-line") return [new FakeElement(), new FakeElement()];
       if (selector === ".archive-card[data-preview]") return archiveCards;
@@ -480,6 +483,8 @@ function createMusicRuntime({
     setSelection(value) { selectedText = String(value); },
     wechatPopover: elements.get("#wechat-popover"),
     wechatTrigger: elements.get("#wechat-trigger"),
+    visitorWindows,
+    visitorOverflow: elements.get("#visitor-overflow"),
     visitorStatus: elements.get("#visitor-counter-status"),
     visitorToday: elements.get("#visitor-today"),
     visitorTotal: elements.get("#visitor-total"),
@@ -506,11 +511,31 @@ test("homepage places one semantic anonymous visitor card after contact links", 
   assert.match(connection, /<dt>今日<\/dt>[\s\S]*?<output id="visitor-today">—<\/output>/);
   assert.match(connection, /id="visitor-counter-status" class="sr-only" role="status"/);
   assert.match(connection, /仅作匿名统计，不记录 IP/);
+  assert.match(connection, /<svg class="visitor-harbor" aria-hidden="true"/);
+  assert.equal(connection.match(/class="visitor-window"/g)?.length, 20);
+  assert.match(connection, /今日每位访客点亮一盏灯/);
   assert.match(counterRules, /width:\s*min\(100%,\s*300px\)/);
   assert.match(counterRules, /display:\s*flex/);
   assert.doesNotMatch(styles, /\.visitor-counter-stats div\s*\{[^}]*padding:/);
   assert.match(styles, /@media \(max-width: 480px\)[\s\S]*?\.visitor-counter\s*\{[^}]*max-width:\s*100%/);
   assert.doesNotMatch(script, /geolocation|fingerprint|userAgent|location\.pathname|analytics/i);
+});
+
+test("harbor lights show today's visitors in order and count the excess", async () => {
+  const endpoint = "https://example.workers.dev/v1/visit";
+  for (const [todayVisitors, lit, excess] of [[0, 0, ""], [7, 7, ""], [20, 20, ""], [1021, 20, "+1,001"]]) {
+    const runtime = createMusicRuntime({ visitorEndpoint: endpoint, visitorCookie: "homepage_visitor_id=" + "a".repeat(32) });
+    vm.runInNewContext(script, {
+      ...runtime, location: { protocol: "https:" }, navigator: {},
+      fetch: async url => url === endpoint
+        ? { ok: true, json: async () => ({ totalVisitors: 2000, todayVisitors }) }
+        : { ok: false, text: async () => "" },
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    runtime.visitorWindows.forEach((lamp, i) => assert.equal(lamp.classList.contains("is-lit"), i < lit));
+    assert.equal(runtime.visitorOverflow.textContent, excess);
+    assert.ok(runtime.visitorStatus.classList.contains("sr-only"));
+  }
 });
 
 test("visitor counter creates a first-party random cookie and posts only it to a configured endpoint", async () => {
@@ -577,6 +602,9 @@ test("visitor counter reuses its cookie and fails safely without a usable endpoi
   assert.equal(runtime.visitorTotal.textContent, "—");
   assert.equal(runtime.visitorToday.textContent, "—");
   assert.equal(runtime.visitorStatus.textContent, "统计暂时不可用");
+  assert.ok(!runtime.visitorStatus.classList.contains("sr-only"));
+  assert.ok(runtime.visitorWindows.every(lamp => !lamp.classList.contains("is-lit")));
+  assert.equal(runtime.visitorOverflow.textContent, "");
 
   const offline = createMusicRuntime();
   let fetched = false;
