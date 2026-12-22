@@ -41,7 +41,11 @@
 <li class="toc-level-2"><a href="#section-5">3.5 同一对回答，求和与均值算出了相反的符号</a></li>
 <li class="toc-level-2"><a href="#section-6">3.6 两个 75% 各自说明什么</a></li>
 <li class="toc-level-2"><a href="#section-7">3.7 KTO 怎样用零散的好评和差评</a></li>
-<li class="toc-level-2"><a href="#section-8">复习卡片</a></li>
+<li class="toc-level-2"><a href="#section-8">3.8 第 17 节里，32 个偏好对最后变成几个数</a></li>
+<li class="toc-level-2"><a href="#section-9">3.9 第 50 节里，谁把胜率交给最终判断</a></li>
+<li class="toc-level-2"><a href="#section-10">3.10 第 84 节里，最低分差为什么要单独看</a></li>
+<li class="toc-level-2"><a href="#section-11">3.11 4.3 的四次 CPU 验证</a></li>
+<li class="toc-level-2"><a href="#section-12">复习卡片</a></li>
           </ol>
         </details>
       </aside>
@@ -52,9 +56,9 @@
 <a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/50_Preference_Data_and_Evaluation.ipynb">第 50 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/17_DPO_Loss_Tutorial.ipynb">第 17 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/84_DPO_Preference_Project.ipynb">第 84 节</a></p>
 </aside>
 <h1>为什么 chosen 的概率降低了，DPO 损失也能下降</h1>
-<p><em>Task 3　·　偏好数据与离线优化　｜　课堂手算与代码拆解</em></p>
+<p><em>Task 3　·　偏好数据与离线优化　｜　课堂手算、代码拆解与 CPU 测试</em></p>
 <p>如果把 10 万条偏好数据里的 rejected 全删了，拿 chosen 去做 SFT，还剩下什么？我当时答「保留了示范，损失了偏好」。直到算出一组数，我才看清这个区别。<strong>策略 B 生成好回答的概率更低，DPO 损失却从 0.693 降到了 0.313。</strong></p>
-<p><strong>回看</strong>　<a href="#section-1">偏好对</a>　→　<a href="#section-2">序列概率</a>　→　<a href="#section-3">取值与掩码</a>　→　<a href="#section-4">DPO</a>　→　<a href="#section-5">长度</a>　→　<a href="#section-6">评测</a>　→　<a href="#section-7">KTO</a>　→　<a href="#section-8">自测</a></p>
+<p><strong>回看</strong>　<a href="#section-1">偏好对</a>　→　<a href="#section-2">序列概率</a>　→　<a href="#section-3">取值与掩码</a>　→　<a href="#section-4">DPO</a>　→　<a href="#section-5">长度</a>　→　<a href="#section-6">评测</a>　→　<a href="#section-7">KTO</a>　→　<a href="#section-8">第17节</a>　→　<a href="#section-9">第50节</a>　→　<a href="#section-10">第84节</a>　→　<a href="#section-11">CPU验证</a>　→　<a href="#section-12">自测</a></p>
 <hr />
 <h2 id="section-1">3.1 删掉 rejected 后，两条示范完全一样</h2>
 <p>用户问「昨天买的商品不喜欢了，可以退款吗？」假定这家店允许符合条件的商品在七天内退货。</p>
@@ -260,7 +264,159 @@ B 的 d = 3 − 2 = 1，Loss = −ln(0.731) ≈ 0.313
 </code></pre>
 <p>固定 z 时，好评希望 r 增大，差评希望 r 减小。DPO 用同一道题的两个回答做比较，KTO 让每条带标签的回答都能单独贡献损失。</p>
 <p>我在停止梯度那题选了 B。<code>z.detach()</code> 让这次反传只沿着 r 更新，避免通过移动参照值来改变损失。下一批用更新后的模型仍然可以重新估计 z。</p>
-<h2 id="section-8">复习卡片</h2>
+<h2 id="section-8">3.8 第 17 节里，32 个偏好对最后变成几个数</h2>
+<p>我第一次答错了两道题。我以为要让当前模型重新生成回答，还以为 <code>dpo_loss()</code> 直接返回一个标量。把输入和返回值写在一起就清楚了。32 个问题各有现成的 chosen 和 rejected，共 64 条回答。两个模型都给这些回答打分，<strong>需要新生成的回答是 0 条</strong>。</p>
+<pre><code class="language-text">每个分支已取出的 token 对数概率     [32, 256]
+按回答 mask 聚合                   [32]
+策略和参考分别给两种回答打分         4 组 [32]
+每对算一次损失                     [32]
+losses.mean()                     标量
+</code></pre>
+<p>我在 <code>masked_fill</code> 那道题选反了。<code>True</code> 表示目标要留下，而 <code>masked_fill</code> 会替换条件为真的位置，所以要把 mask 取反。直接乘零也有坑，官方测试故意把被屏蔽的位置设成负无穷，乘零会得到 NaN。</p>
+<pre><code class="language-python">counts = mask.sum(-1)
+scores = token_logps.masked_fill(~mask, 0.0).sum(-1)
+if normalize:
+    scores = scores / counts
+</code></pre>
+<p>第二个错是我想除以 batch size。这里每行求自己的平均值，分母是这一行的有效目标数。第 17 节默认 <code>normalize=False</code>，第 84 节按保留下来的回答 token 取均值。两种做法都和最后对 32 个偏好对求平均有区别。</p>
+<pre><code class="language-python">good = beta * (policy_chosen - ref_chosen.detach())
+bad = beta * (policy_rejected - ref_rejected.detach())
+losses = -F.logsigmoid(good - bad)
+</code></pre>
+<p>当前策略的两个分支都能收到梯度，参考分支在这里断开。第 17 节函数的 β 默认是 0.1，打卡手算题指定的是 1，复算前要先对齐这个参数。</p>
+<h2 id="section-9">3.9 第 50 节里，谁把胜率交给最终判断</h2>
+<p>三个函数各看一份不同的输入。最后由 <code>classify_preference_evidence</code> 接收评测统计、数据与安全检查结果和评审一致性。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>函数</th>
+<th>输入</th>
+<th>我会先查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>audit_preference_dataset</code></td>
+<td>已经配好的偏好样本</td>
+<td>统一大小写和空白后，训练和评测问题是否重叠。还要查空回答、重复 ID、来源与偏好理由</td>
+</tr>
+<tr>
+<td><code>compute_pairwise_outcomes</code></td>
+<td>逐题双方评分和计划数</td>
+<td>计划 4 条，实际一胜一平一负。覆盖率 3/4，明确判决率 2/3，非平局胜率 1/2</td>
+</tr>
+<tr>
+<td><code>compute_judge_consistency</code></td>
+<td>首次、复评、换序后映射回模型身份的判决</td>
+<td>比较两次一致率，取较低值。复评 95%、换序 65%，最终只算 65%</td>
+</tr>
+</tbody>
+</table></div>
+<p>漏传计划数时，函数默认用实际评测数，覆盖率就成了 100%。全平局时，代码把非平局胜率记成 0，读报告还得看明确判决数，才能区分全输和根本没分出胜负。</p>
+<p>数据或安全检查失败直接 <code>reject</code>。其他条件达标但一致性只有 65%，低于示例的 80%，进入 <code>review</code>。全部通过是 <code>qualified</code>。这三个名字属于第 50 节。</p>
+<h2 id="section-10">3.10 第 84 节里，最低分差为什么要单独看</h2>
+<p>我一开始分不清何时继续调、何时直接拒绝。后来把三个函数的返回值放在一起看，先区分数据与产物是否可靠，再看训练效果。</p>
+<ol>
+<li><code>check_preference_partition</code> 分别检查 pair ID 和 prompt ID 的交集，再核对有效率和相同回答数，返回 <code>admitted</code>。</li>
+<li><code>evaluate_dpo_candidate</code> 比较同一批留出偏好对更新前后的得分，还检查执行状态、截断率和显存，返回 <code>eligible</code> 和 <code>execution_ok</code>。</li>
+<li><code>decide_dpo_delivery</code> 收到前两份结果与产物记录。数据未通过、执行失败或产物记录缺失，返回 <code>reject</code>。其余指标未达标时返回 <code>tune</code>，全通过才 <code>accept</code>。</li>
+</ol>
+<p>每条回答的分数是有效 token 对数概率的均值。用 chosen 分数减 rejected 分数，得到这道题的 margin。第 84 节的偏好准确率只数 margin 严格大于零的题，零也在分母里。第 50 节的非平局胜率则从分母里去掉了平局。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>留出题</th>
+<th style="text-align:right">SFT 基线</th>
+<th style="text-align:right">正常候选</th>
+<th style="text-align:right">最小边际退化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td style="text-align:right">-0.20</td>
+<td style="text-align:right">-0.19</td>
+<td style="text-align:right">-0.21</td>
+</tr>
+<tr>
+<td>2</td>
+<td style="text-align:right">0.00</td>
+<td style="text-align:right">0.05</td>
+<td style="text-align:right">0.05</td>
+</tr>
+<tr>
+<td>3</td>
+<td style="text-align:right">0.20</td>
+<td style="text-align:right">0.25</td>
+<td style="text-align:right">0.25</td>
+</tr>
+<tr>
+<td>4</td>
+<td style="text-align:right">0.40</td>
+<td style="text-align:right">0.45</td>
+<td style="text-align:right">0.47</td>
+</tr>
+<tr>
+<td>偏好准确率</td>
+<td style="text-align:right">50%</td>
+<td style="text-align:right">75%</td>
+<td style="text-align:right">75%</td>
+</tr>
+<tr>
+<td>平均边际</td>
+<td style="text-align:right">0.10</td>
+<td style="text-align:right">0.14</td>
+<td style="text-align:right">0.14</td>
+</tr>
+<tr>
+<td>最小边际</td>
+<td style="text-align:right">-0.20</td>
+<td style="text-align:right">-0.19</td>
+<td style="text-align:right">-0.21</td>
+</tr>
+</tbody>
+</table></div>
+<p>异常组里第 4 题多出的 0.02 正好抵消了第 1 题少掉的 0.02。只看平均数完全看不出来。代码比较 <code>min(candidate) - min(baseline)</code>，也就是两次最小值之差。它们可能来自不同题，逐题退化仍要看每对记录。</p>
+<h2 id="section-11">3.11 4.3 的四次 CPU 验证</h2>
+<p>用第 84 节 Step 4 的测试数据和参考函数，每次从正常基准重新开始。有效率为 100%，回答不相同，执行成功，截断率和模拟显存均在门槛内。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>实验</th>
+<th>单独改动</th>
+<th>触发项</th>
+<th>最终结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正常</td>
+<td>训练问题 p1，评测问题 p2，产物记录齐全</td>
+<td>无</td>
+<td><code>accept</code></td>
+</tr>
+<tr>
+<td>问题重叠</td>
+<td>偏好对 ID 仍为 a、b，评测问题改成 p1</td>
+<td><code>prompt_isolation → partition</code></td>
+<td><code>reject</code></td>
+</tr>
+<tr>
+<td>最低分差退化</td>
+<td>使用上一表的异常候选，最小边际增量从 +0.01 变成 -0.01，门槛为 0</td>
+<td><code>margin_floor → candidate</code></td>
+<td><code>tune</code></td>
+</tr>
+<tr>
+<td>缺少校验记录</td>
+<td>保留 adapter 路径，只去掉 sha256</td>
+<td><code>artifact</code></td>
+<td><code>reject</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>判断时要区分最小边际和它的变化量。正常候选的最小值仍是 -0.19，但它比基线改善了 0.01，所以通过了这项检查。产物测试也有边界，这里只检查路径和校验字段非空，示例中的 abc 是占位值，不能证明实际文件校验成功。</p>
+<h2 id="section-12">复习卡片</h2>
 <details class="aside question"><summary>预测「您好」用的是角色标记位置的 logits。应该查谁的 mask？</summary>
 <p>查目标「您好」的 mask。输入保留角色标记，计算时 labels 和 mask 一起向后取一位。</p>
 </details>
@@ -270,7 +426,10 @@ B 的 d = 3 − 2 = 1，Loss = −ln(0.731) ≈ 0.313
 <details class="aside question"><summary>有 20 条平局和 20 条未完成，哪些进入明确判决率的分母？</summary>
 <p>平局属于有效判决，进入分母。未完成的样本只计入计划总数。</p>
 </details>
-<p><strong>学习进度</strong>　已完成 4.1 手算和 4.2 概念练习。上面的张量片段用于复盘。还要对照第 17、84 节的具体实现，完成 4.3 的数据隔离、偏好边际和产物校验练习。本篇没有记录真实训练或 Notebook 测试结果。</p>
+<details class="aside question"><summary>两个候选的准确率和平均边际都相同，为什么一个 accept，另一个 tune？</summary>
+<p>最小边际增量分别为 +0.01 和 -0.01，只有前者达到零门槛。若还缺产物校验记录，拒绝条件优先，结果变成 reject。</p>
+</details>
+<p><strong>学习进度</strong>　已复盘 4.1～4.3。AI 助手在本地 CPU 上运行了第 17、50、84 节 Step 4 的官方参考实现和测试，并用构造数据验证了四个交付场景。没有运行真实模型训练或测量 GPU 显存。</p>
 
         </div>
       </article>
