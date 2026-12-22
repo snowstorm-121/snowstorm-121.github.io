@@ -206,9 +206,9 @@ test("music panel has deterministic close and lyric interfaces", () => {
 test("unavailable lyrics remain unavailable after time updates without pausing audio", () => {
   const loadLyrics = script.match(/async function loadLyrics\(track\) \{[\s\S]*?\n\}\n\nfunction loadTrack/)?.[0] ?? "";
   assert.match(script, /let lyricStatus = "";/);
-  assert.match(script, /function syncLyrics\(\) \{\s*syncTimeline\(\);\s*if \(lyricStatus\) \{\s*renderLyricStatus\(lyricStatus\);\s*\} else \{\s*const activeIndex/);
-  assert.match(loadLyrics, /if \(!lyricLines\.length\) \{\s*lyricStatus = "歌词暂不可用";\s*return renderLyricStatus\(lyricStatus\);\s*\}/);
-  assert.match(loadLyrics, /catch \{\s*if \(request === lyricLoad\) \{\s*lyricStatus = "歌词暂不可用";\s*renderLyricStatus\(lyricStatus\);\s*\}\s*\}/);
+  assert.match(script, /if \(lyricStatus\) \{\s*renderLyricStatus\(lyricStatus\);/);
+  assert.match(loadLyrics, /lyricStatus = lyricLines\.length \? "" : "歌词暂不可用";/);
+  assert.match(loadLyrics, /catch \{\s*if \(request !== lyricLoad\) return;\s*lyricStatus = "歌词暂不可用";\s*\}\s*syncLyrics\(\);/);
   assert.doesNotMatch(loadLyrics, /profileAudio\.pause\(\)/);
 });
 
@@ -2173,3 +2173,62 @@ for (const outcome of ["resolve", "reject"]) {
     assert.equal(copy.textContent, "复制微信号");
   });
 }
+
+test("audio errors retry once, keep position and lyrics, then allow manual reload", async () => {
+  const runtime = createMusicRuntime();
+  const { audio, document, currentLyric } = runtime;
+  let loads = 0;
+  let lyrics = 0;
+  audio.load = () => { loads++; audio.currentTime = 0; audio.error = null; };
+  const fail = () => { audio.error = { code: 4 }; audio.dispatch("error"); };
+  vm.runInNewContext(script, { ...runtime, navigator: {}, fetch: async url => {
+    if (url.endsWith(".lrc")) lyrics++;
+    return { ok: true, text: async () => "[00:00]First" };
+  } });
+  fail();
+  assert.equal(audio.paused, true);
+  assert.equal(loads, 1);
+  const play = audio.play;
+  let rejectPlay;
+  audio.play = () => new Promise((_, reject) => { rejectPlay = reject; });
+  document.querySelector("#music-play").dispatch("click");
+  assert.equal(loads, 2);
+  audio.play = play;
+  audio.currentTime = 17;
+  fail();
+  rejectPlay(new Error("same failure"));
+  await Promise.resolve();
+  assert.equal(loads, 3);
+  assert.equal(audio.currentTime, 17);
+  assert.equal(audio.paused, false);
+  fail();
+  await new Promise(resolve => setImmediate(resolve));
+  audio.dispatch("timeupdate");
+  assert.equal(loads, 3);
+  assert.equal(currentLyric.textContent, "播放失败，点击播放重试");
+  assert.equal(audio.paused, true);
+  document.querySelector("#music-dock-play").dispatch("click");
+  assert.equal(loads, 4);
+  assert.equal(audio.paused, false);
+  assert.equal(currentLyric.textContent, "First");
+  assert.equal(lyrics, 1);
+});
+
+test("late play rejection after pause or track change cannot disturb playback", async () => {
+  for (const control of ["#music-play", "#music-next"]) {
+    const runtime = createMusicRuntime();
+    const { audio, document, currentLyric } = runtime;
+    vm.runInNewContext(script, { ...runtime, navigator: {}, fetch: async () => ({ ok: false }) });
+    const play = audio.play;
+    let rejectPlay;
+    audio.play = () => new Promise((_, reject) => { audio.paused = false; rejectPlay = reject; });
+    document.querySelector("#music-play").dispatch("click");
+    audio.play = play;
+    document.querySelector(control).dispatch("click");
+    await new Promise(resolve => setImmediate(resolve));
+    rejectPlay(new Error("obsolete"));
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(audio.paused, control === "#music-play");
+    assert.equal(currentLyric.textContent, "歌词暂不可用");
+  }
+});

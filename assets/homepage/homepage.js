@@ -65,6 +65,8 @@ let tideDuration = 0;
 let lyricLines = [];
 let lyricLoad = 0;
 let lyricStatus = "";
+let activePlay = null;
+let playbackFailed = false;
 let renderedLyricKey = "";
 let renderedLyricAccentIndex = -1;
 let pointerGlassEnabled = false;
@@ -407,6 +409,7 @@ function syncTimeline() {
 
 function syncLyrics() {
   syncTimeline();
+  if (playbackFailed) return renderLyricStatus("播放失败，点击播放重试");
   if (lyricStatus) {
     renderLyricStatus(lyricStatus);
   } else {
@@ -437,24 +440,20 @@ async function loadLyrics(track) {
     if (request !== lyricLoad) return;
     lyricLines = lines;
     tideDuration = 0;
-    if (!lyricLines.length) {
-      lyricStatus = "歌词暂不可用";
-      return renderLyricStatus(lyricStatus);
-    }
-    lyricStatus = "";
-    syncLyrics();
+    lyricStatus = lyricLines.length ? "" : "歌词暂不可用";
   } catch {
-    if (request === lyricLoad) {
-      lyricStatus = "歌词暂不可用";
-      renderLyricStatus(lyricStatus);
-    }
+    if (request !== lyricLoad) return;
+    lyricStatus = "歌词暂不可用";
   }
+  syncLyrics();
 }
 
 function loadTrack(index, { autoplay = false } = {}) {
   const previousAccent = document.documentElement.style.getPropertyValue("--track-accent") || TRACKS[trackIndex].accent;
   trackIndex = (index + TRACKS.length) % TRACKS.length;
   const track = TRACKS[trackIndex];
+  activePlay = null;
+  playbackFailed = false;
   profileAudio.pause();
   profileAudio.src = track.src;
   profileAudio.load();
@@ -470,13 +469,32 @@ function loadTrack(index, { autoplay = false } = {}) {
   if (autoplay) void playCurrentTrack();
 }
 
-async function playCurrentTrack() {
+function handlePlaybackFailure() {
+  if (!activePlay) return;
+  if (profileAudio.error && !activePlay.retried) return void playCurrentTrack(true);
+  activePlay = null;
+  playbackFailed = true;
+  profileAudio.pause();
+  renderTrack();
+  syncLyrics();
+}
+
+async function playCurrentTrack(retried = false) {
   if (!profileAudio.src) loadTrack(trackIndex);
+  const request = { retried };
+  activePlay = request;
+  if (profileAudio.error || playbackFailed) {
+    playbackFailed = false;
+    const position = profileAudio.currentTime;
+    profileAudio.load();
+    if (position > 0) profileAudio.currentTime = position;
+    syncLyrics();
+  }
   try {
     await profileAudio.play();
-  } catch {
-    renderLyricStatus("此浏览器无法播放");
-    renderTrack();
+  } catch (error) {
+    if (request !== activePlay || error.name === "AbortError") return;
+    handlePlaybackFailure();
   }
 }
 
@@ -486,7 +504,10 @@ function selectTrack(index) {
 
 async function toggleNativePlayback() {
   if (profileAudio.paused) await playCurrentTrack();
-  else profileAudio.pause();
+  else {
+    activePlay = null;
+    profileAudio.pause();
+  }
 }
 
 function createTrackList() {
@@ -510,6 +531,9 @@ function seekMusic(event) {
 
 musicSeek.addEventListener("input", seekMusic);
 lyricButtons.forEach(button => button.addEventListener("click", seekMusic));
+profileAudio.addEventListener("error", () => {
+  if (profileAudio.error) handlePlaybackFailure();
+});
 profileAudio.addEventListener("durationchange", syncLyrics);
 profileAudio.addEventListener("play", renderTrack);
 profileAudio.addEventListener("pause", renderTrack);
