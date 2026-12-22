@@ -2030,6 +2030,10 @@ test("Life court alternates racket contacts, cycles shots, and resets in either 
           assert.ok(active({ Clear: ".clear-arc", Drop: ".drop-ripple", Smash: ".speed-lines" }[name]));
           const swing = active(i % 2 ? ".racket-right" : ".racket-left");
           assert.ok(swing.frames[2].transform.startsWith(`translate(${sx}px, ${hitY}px)`));
+          const swingX = frame => parseFloat(swing.frames[frame].transform.slice("translate(".length));
+          const direction = Math.sign(target - sx);
+          assert.equal(Math.sign(sx - swingX(1)), direction, "backswing should start behind contact");
+          assert.equal(Math.sign(swingX(3) - sx), direction, "follow-through should track the shuttle");
           assert.equal(live.length, smash ? 7 : 6);
           if (smash) {
             assert.ok(flight.delay > 0 && flight.delay <= 100);

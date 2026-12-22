@@ -1295,7 +1295,7 @@ if (court) {
     const delay = smash ? 80 : 110;
     const arrival = delay + duration;
     const hitter = rackets[left];
-    const direction = Math.sign(angle);
+    const direction = Math.sign(mirror(x) - sx);
     const swingTime = delay + 180;
     court.querySelector(".strike").style.color = smash ? "#ffda62" : name === "Clear" ? "#96ffef" : "#80dfff";
     animate(hitter, [
