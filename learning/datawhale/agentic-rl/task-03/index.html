@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0e9">
   <script src="/assets/reading-theme.js"></script>
-  <title>Task 3 学习笔记：Vision GRPO 在 GeoQA 上的 10 分提升从哪来 · Agentic RL Lab · SNOWSTORM</title>
+  <title>Task 3 学习笔记：Vision GRPO 多模态训练与 GeoQA 评测 · Agentic RL Lab · SNOWSTORM</title>
   <meta name="description" content="用两次单步试跑看懂组内优势，再逐题核对 GeoQA 评测中新增的 13 分与丢掉的 3 分。">
   <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
   <link rel="stylesheet" href="/assets/reading-theme.css">
@@ -28,7 +28,7 @@
   </header>
   <main class="library-shell">
     <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 3　Vision GRPO</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 3　Vision GRPO 多模态训练与 GeoQA 评测</span></nav>
     <div class="reading-layout">
       <aside class="reading-toc">
         <details class="reading-toc-details" open>
@@ -54,7 +54,7 @@
 <aside class="aside info"><strong>Datawhale 教程 · Agentic RL Lab</strong><p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/vision-grpo/">Task 03｜Vision GRPO 多模态强化学习：GeoQA 图文推理实战</a></strong><br>
 <a href="https://github.com/datawhalechina/agentic-rl-lab/tree/main/experiments/vision-grpo">实验目录</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/vision-grpo/train.py">训练源码</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/vision-grpo/eval.py">评测源码</a></p>
 </aside>
-<h1>Vision GRPO 在 GeoQA 上的 10 分提升从哪来？</h1>
+<h1>Vision GRPO 多模态训练与 GeoQA 评测</h1>
 <p><em>Task 3　·　2026-12-21　｜　Qwen3.5-4B　·　100 步训练与 100 题配对评测</em></p>
 <p>同一套几何题，原始模型答对 73 题，训练后答对 83 题。逐题核对才发现，<strong>新答对的 13 题，原来全部没能提取出选项。另有 3 题走了相反的路。</strong> 如果只看总分，就会错过这个细节。</p>
 <p><strong>实验</strong>　<a href="#section-1">图文输入</a>　→　<a href="#section-2">单步验证</a>　→　<a href="#section-3">训练原图</a><br>

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0e9">
   <script src="/assets/reading-theme.js"></script>
-  <title>Task 2 学习笔记：从 GSM8K 采样到 GRPO 策略梯度 · Agentic RL Lab · SNOWSTORM</title>
+  <title>Task 2 学习笔记：GRPO 原理与 GSM8K 训练实战 · Agentic RL Lab · SNOWSTORM</title>
   <meta name="description" content="从 GSM8K 的判分和组内优势到 Datum 对齐，用 PyTorch 对照 IS、PPO、CISPO，理解为什么 PPO 要取较小值。">
   <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
   <link rel="stylesheet" href="/assets/reading-theme.css">
@@ -28,7 +28,7 @@
   </header>
   <main class="library-shell">
     <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 2　GRPO 策略梯度</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 2　GRPO 原理与 GSM8K 训练实战</span></nav>
     <div class="reading-layout">
       <aside class="reading-toc">
         <details class="reading-toc-details" open>
@@ -64,7 +64,7 @@
 <p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/grpo/">Task 02｜GRPO 代码实战：用 PyTRIO 在 GSM8K 上训练</a></strong><br>
 <a href="https://github.com/datawhalechina/agentic-rl-lab">课程仓库</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py">同步训练源码</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/02-demo-async.py">异步版对照</a></p>
 </aside>
-<h1>从一道数学题追到一个 token 的梯度</h1>
+<h1>GRPO 原理与 GSM8K 训练实战</h1>
 <p><em>Task 2　·　2026-12-20　｜　GRPO 训练完成　·　测试集对照待做</em></p>
 <p>一道题采样 4 次，4 次都答对了，为什么模型反而学不到这组回答的相对优劣？还有一种更容易混淆的情况，<strong>PPO 的 Loss 明明是 0.8，梯度却是 0。</strong> 这两种“零”发生在训练的不同环节。</p>
 <p><strong>数据</strong>　<a href="#section-1">判分</a>　→　<a href="#section-2">采样</a>　→　<a href="#section-4">组内优势</a>　→　<a href="#section-7">Datum</a><br>

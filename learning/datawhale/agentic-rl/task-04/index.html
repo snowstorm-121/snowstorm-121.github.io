@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 4 学习笔记：General OPD 在线策略蒸馏与策略更新 · Agentic RL Lab · SNOWSTORM</title>
+  <meta name="description" content="用二选一手算理解在线策略蒸馏中的教师打分、Reverse KL 采样估计和逐 token 优势。">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 4　General OPD 在线策略蒸馏与策略更新</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">4.1 学生采样与教师打分</a></li>
+<li class="toc-level-3"><a href="#section-2">学生每回答一次，教师都要打分吗？</a></li>
+<li class="toc-level-2"><a href="#section-3">4.2 逐 token 概率对齐</a></li>
+<li class="toc-level-3"><a href="#section-4">为什么有时切 100，有时切 99？</a></li>
+<li class="toc-level-2"><a href="#section-5">4.3 Reverse KL 与采样估计</a></li>
+<li class="toc-level-3"><a href="#section-6">两个 logprob 相减，求和和概率加权去了哪里？</a></li>
+<li class="toc-level-2"><a href="#section-7">4.4 优势与策略更新</a></li>
+<li class="toc-level-3"><a href="#section-8">为什么要把差值取负？</a></li>
+<li class="toc-level-3"><a href="#section-9">同一条回答里有两次概率比较</a></li>
+<li class="toc-level-2"><a href="#section-10">4.5 实验准备与验收计划</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Agentic RL Lab</strong><p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/general-opd/">General OPD｜在线策略蒸馏</a></strong><br>
+<a href="https://github.com/datawhalechina/agentic-rl-lab/tree/main/experiments/general-opd">实验目录</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/general-opd/01-demo-sync.py">同步训练源码</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/general-opd/02-demo-async.py">异步版对照</a></p>
+</aside>
+<h1>General OPD 在线策略蒸馏与策略更新</h1>
+<p><em>Task 4　·　公开仓库 LAB 05　｜　原理与手算已学习　·　远端训练和评测待做</em></p>
+<p>Task 3 的最后一轮采样中，8 道题只有 2 道出现了组内分差。假如每道题只生成一条回答，还能得到训练信号吗？</p>
+<p><strong>可以。</strong> 在这次在线策略蒸馏（On-Policy Distillation，OPD）中，学生自己生成回答。教师沿着这条回答，在每个位置评价学生选中的 token。即使只有一条回答，也能比较师生在同一上下文中的选择倾向。</p>
+<p><strong>流程</strong>　<a href="#section-1">采样与打分</a>　→　<a href="#section-3">概率对齐</a>　→　<a href="#section-5">采样估计</a><br>
+<strong>更新</strong>　<a href="#section-7">优势与策略更新</a>　·　<a href="#section-10">实验准备</a></p>
+<hr>
+<h2 id="section-1">4.1 学生采样与教师打分</h2>
+<p>假设题目是“每个苹果 3 元，买 5 个共花多少钱？”学生生成了 <code>3 + 5 = 8</code>。为方便手算，假设数字和符号各占一个 token，下面的概率均为示例。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>题目之后已经生成的内容</th>
+<th>学生采到</th>
+<th style="text-align:right">学生概率</th>
+<th style="text-align:right">教师概率</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>空</td>
+<td><code>3</code></td>
+<td style="text-align:right">0.90</td>
+<td style="text-align:right">0.95</td>
+</tr>
+<tr>
+<td><code>3</code></td>
+<td><code>+</code></td>
+<td style="text-align:right">0.60</td>
+<td style="text-align:right">0.02</td>
+</tr>
+<tr>
+<td><code>3 +</code></td>
+<td><code>5</code></td>
+<td style="text-align:right">0.80</td>
+<td style="text-align:right">0.90</td>
+</tr>
+<tr>
+<td><code>3 + 5</code></td>
+<td><code>=</code></td>
+<td style="text-align:right">0.95</td>
+<td style="text-align:right">0.98</td>
+</tr>
+<tr>
+<td><code>3 + 5 =</code></td>
+<td><code>8</code></td>
+<td style="text-align:right">0.85</td>
+<td style="text-align:right">0.99</td>
+</tr>
+</tbody>
+</table></div>
+<p>教师很少会在这里选加号。一旦前缀已经写成了 <code>3 + 5 =</code>，接着写 <code>8</code> 又很合理。<strong>整道题答错了，最后一个 token 仍然可以得到正优势。</strong> 教师概率描述给定前缀后的选择倾向，不能当作每一步推理正确的证明。</p>
+<h3 id="section-2">学生每回答一次，教师都要打分吗？</h3>
+<p>训练中，每条用于蒸馏的回答都需要对应的教师反馈。假设每步 8 题、每题 4 条回答，就有 32 条轨迹需要打分。请求可以并发，教师也可以在一次前向计算中给一条完整轨迹的多个位置打分。学生独立部署后可以直接回答用户。</p>
+<p>学生生成时还不知道下一个 token，只能逐步采样。教师拿到完整序列后，因果注意力掩码保证每个预测位置只能读取当时可见的前缀。这样既能并行计算，又不会提前看到目标答案。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>对照项</th>
+<th>Task 3 的 Vision GRPO</th>
+<th>本章 General OPD</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>谁提供反馈</td>
+<td>规则判分器检查最终选项</td>
+<td>冻结的教师模型评价采样 token</td>
+</tr>
+<tr>
+<td>优势怎样算</td>
+<td>回答奖励减去同题平均奖励</td>
+<td>教师 logprob 减去采样时学生 logprob</td>
+</tr>
+<tr>
+<td>同题多次采样的作用</td>
+<td>形成组内比较</td>
+<td>增加学生实际走过的轨迹</td>
+</tr>
+<tr>
+<td>何时没有直接信号</td>
+<td>全组奖励相同</td>
+<td>该位置师生对选中 token 给出的概率相同</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-3">4.2 逐 token 概率对齐</h2>
+<p>学生调用 <code>sample()</code> 后保存 <code>seq.tokens</code> 和 <code>seq.logprobs</code>。教师通过 <code>compute_logprobs()</code> 读取相同的题目和回答。下面用简化代码标出需要保留的区间。</p>
+<pre><code class="language-python">completion_ids = list(seq.tokens)
+student_lps = list(seq.logprobs)
+all_ids = prompt_ids + completion_ids
+scores = teacher_client.compute_logprobs(
+    trio.ModelInput.from_ints(all_ids)
+).result()
+teacher_lps = scores[len(prompt_ids):]
+
+assert len(student_lps) == len(teacher_lps) == len(completion_ids)
+assert all(x is not None for x in teacher_lps)
+</code></pre>
+<p><strong>长度相同只是第一步。</strong> 同一个下标还要对应同一段前缀和同一个目标 token。直接复用学生的 ID 序列时，两边的词表、分词规则和特殊 token 约定必须兼容。</p>
+<h3 id="section-4">为什么有时切 100，有时切 99？</h3>
+<p>假设题目占 100 个 token，回答占 5 个。第一枚回答 token 的序列下标是 100，负责预测它的却是下标 99 的输出。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>手上的数据</th>
+<th>第一枚回答 token 对应的位置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PyTRIO 按输入 token 对齐的分数</td>
+<td><code>scores[100:]</code></td>
+</tr>
+<tr>
+<td>手写 PyTorch，把 <code>logits[:, :-1]</code> 和 <code>input_ids[:, 1:]</code> 配对并用 <code>gather</code> 取分</td>
+<td><code>token_logprobs[:, 99:]</code></td>
+</tr>
+</tbody>
+</table></div>
+<p>构造训练 Datum 时，输入为完整序列去掉最后一枚 token。上例保留 104 个预测位置，前 99 个位置的优势置零，最后 5 个位置填入各自的优势。题目仍参与上下文计算。</p>
+<h2 id="section-5">4.3 Reverse KL 与采样估计</h2>
+<h3 id="section-6">两个 logprob 相减，求和和概率加权去了哪里？</h3>
+<p>先固定同一个前缀，假设只有 A、B 两个候选。用 S 表示学生分布，T 表示教师分布。以下使用自然对数。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>候选</th>
+<th style="text-align:right">S</th>
+<th style="text-align:right">T</th>
+<th style="text-align:right">ln S − ln T</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align:right">0.8</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">+1.386</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">0.8</td>
+<td style="text-align:right">−1.386</td>
+</tr>
+</tbody>
+</table></div>
+<p>完整的反向 KL 要对所有候选求和，并按学生概率加权。</p>
+<pre><code class="language-text">D_KL(S ‖ T) = Σ S(x) × [ln S(x) − ln T(x)]
+            ≈ 0.8 × 1.386 + 0.2 × (−1.386)
+            ≈ 0.832
+</code></pre>
+<p>现在让学生在这个固定前缀下独立采样 10 次。假如恰好出现 8 次 A、2 次 B，把每次记录的差值加起来再平均。</p>
+<pre><code class="language-text">A  A  A  A  A  A  A  A  B  B
+(8 × 1.386 + 2 × (−1.386)) / 10 ≈ 0.832
+</code></pre>
+<p><strong>加权体现在采样频率里，求和体现在对多次采样结果取平均的过程中。</strong> 如果这次抽到 7 个 A、3 个 B，估计值就变成约 0.555。采样本身有波动，再乘一次 S(x) 反而会重复加权。</p>
+<p>完整 KL 非负。只抽到 B 时，记录的差值是 −1.386，有限样本的均值也可能为负。实际回答每生成一个 token，上下文都会变化。整段回答的平均差值描述沿途多个位置，不能解释为对同一前缀反复采样得到的精确 KL。</p>
+<h2 id="section-7">4.4 优势与策略更新</h2>
+<h3 id="section-8">为什么要把差值取负？</h3>
+<p>训练希望减小学生相对教师的反向 KL。对固定前缀，若某个候选在学生那里出现得过于频繁，就希望降低它的概率。用下面的符号约定，正优势鼓励该选择，负优势抑制该选择。</p>
+<pre><code class="language-text">逐 token 采样项 = ln S_old(x) − ln T(x)
+优势 A          = ln T(x) − ln S_old(x)
+                = ln[T(x) / S_old(x)]
+</code></pre>
+<p>我第一次判断时，看到学生给出了 0.8，就以为应该继续提高它的概率。漏掉的是教师只给了 0.2。代入公式得到 <code>ln(0.2 / 0.8) ≈ −1.386</code>。如果学生采到 B，优势就变成了 +1.386。</p>
+<p><strong>为什么这样更新能减小 KL？</strong> 在固定上下文中，把学生对 A 的概率从 0.8 降到 0.7，B 的概率随之升到 0.3。用同一个教师分布重新计算，完整 KL 从约 0.832 降到了 0.583。这是一个方向正确的例子。实际模型共享参数，一次更新会同时影响多个位置。</p>
+<h3 id="section-9">同一条回答里有两次概率比较</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>比较</th>
+<th>公式</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>教师与采样时的学生</td>
+<td><code>A = ln T − ln S_old</code></td>
+<td>决定这条样本鼓励还是抑制该选择</td>
+</tr>
+<tr>
+<td>当前学生与采样时的学生</td>
+<td><code>ratio = S_current / S_old</code></td>
+<td>衡量该选择的概率相对采样时变化了多少</td>
+</tr>
+</tbody>
+</table></div>
+<p>本实验用 <code>importance_sampling</code>，单个位置的简化损失为 <code>loss = −ratio × A</code>。把旧概率和优势视作固定值，只让当前学生参与求导。</p>
+<p>继续看采到 A 的例子，旧概率为 0.8，优势为 −1.386。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:right">当前概率</th>
+<th style="text-align:right">ratio</th>
+<th style="text-align:right">单位置损失</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">0.8</td>
+<td style="text-align:right">1.000</td>
+<td style="text-align:right">1.386</td>
+</tr>
+<tr>
+<td style="text-align:right">0.7</td>
+<td style="text-align:right">0.875</td>
+<td style="text-align:right">1.213</td>
+</tr>
+</tbody>
+</table></div>
+<p>刚开始更新时 ratio 等于 1，损失仍然随当前概率变化，所以梯度可以非零。表中第二行只是试算，优化器不会直接把概率指定成 0.7。更新后刷新学生采样器，再生成下一轮回答。</p>
+<h2 id="section-10">4.5 实验准备与验收计划</h2>
+<aside class="aside note"><strong>进度</strong><p>本节记录教程配置和验证计划。尚未运行 Task 4 的训练与评测，前面的手算数值均为教学示例。</p>
+</aside>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>环节</th>
+<th>计划</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>魔搭 CPU</td>
+<td>读取 DeepMath-103K 的 question，构造提示、计算优势并整理 Datum</td>
+</tr>
+<tr>
+<td>PyTRIO 学生</td>
+<td>Qwen3.5-4B 负责采样，训练 rank 32 的 LoRA</td>
+</tr>
+<tr>
+<td>PyTRIO 教师</td>
+<td>冻结 Qwen3.8-27B，为学生生成的轨迹计算 logprob</td>
+</tr>
+<tr>
+<td>SwanLab</td>
+<td>观察采样得到的平均 logprob 差、生成长度和训练指标</td>
+</tr>
+</tbody>
+</table></div>
+<p>实验前先核对登录状态、当前可用模型、费率和余额，再确认分词器兼容。最低成本的远端验证可以只取一道短题、生成一条短回答，检查两列 logprob 的长度、位置和优势符号。采样与教师打分都可能计费，确认后再执行。</p>
+<p><strong>最后怎样判断学生有没有学得更好？</strong> 训练脚本只读取题目，无法直接报告数学正确率。计划固定一批未参与训练的题目，保持提示模板、解码参数和长度上限一致，对比基础模型和训练后的学生。沿用 Task 3 的配对方法，分别统计答对、选错或算错、未解析的题目，再抽查变化样本。这样可以区分师生偏好更接近、输出格式改善和数学得分提高这三个结果。</p>
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#agentic-rl">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
