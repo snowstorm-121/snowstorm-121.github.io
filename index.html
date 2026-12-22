@@ -555,7 +555,10 @@
       </div>
       <div class="music-timing" aria-label="播放时间">
         <output id="music-elapsed">0:00</output>
-        <span id="lyric-hint" hidden>点按歌词跳转</span>
+        <span class="lyric-actions">
+          <span id="lyric-hint" hidden>点按歌词跳转</span>
+          <button id="lyric-loop" type="button" aria-pressed="false" disabled>单句循环</button>
+        </span>
         <output id="music-duration">0:00</output>
       </div>
       <div class="music-timeline">

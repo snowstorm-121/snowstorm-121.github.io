@@ -27,6 +27,7 @@ const musicPlay = document.querySelector("#music-play");
 const musicNext = document.querySelector("#music-next");
 const musicSeek = document.querySelector("#music-seek");
 const lyricTide = document.querySelector("#lyric-tide");
+const lyricLoop = document.querySelector("#lyric-loop");
 const lyricHint = document.querySelector("#lyric-hint");
 const musicProgress = document.querySelector("#music-progress");
 const musicElapsed = document.querySelector("#music-elapsed");
@@ -61,6 +62,8 @@ const VISITOR_COOKIE_NAME = "homepage_visitor_id";
 const VISITOR_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
 let trackIndex = 0;
 const lyricButtons = [previousLyric, currentLyric, nextLyric];
+let loopRange = null;
+let loopTimer;
 let tideDuration = 0;
 let lyricLines = [];
 let lyricLoad = 0;
@@ -355,6 +358,7 @@ function renderLyricLines(index) {
 }
 
 function renderLyricStatus(message) {
+  lyricLoop.disabled = true;
   const key = `${trackIndex}:status:${message}`;
   if (key === renderedLyricKey) return;
   renderedLyricKey = key;
@@ -407,18 +411,59 @@ function syncTimeline() {
   }
 }
 
+function stopLyricLoop() {
+  if (!loopRange) return;
+  window.clearTimeout(loopTimer);
+  loopRange = null;
+  lyricLoop.setAttribute("aria-pressed", "false");
+  lyricTide.style.removeProperty("--loop-start");
+  lyricTide.style.removeProperty("--loop-end");
+}
+
+function scheduleLyricLoop() {
+  window.clearTimeout(loopTimer);
+  if (!loopRange || profileAudio.paused) return;
+  const { currentTime, playbackRate = 1 } = profileAudio;
+  if (playbackRate <= 0) return;
+  const remaining = (loopRange.end - currentTime) / playbackRate;
+  loopTimer = window.setTimeout(() => {
+    // A stalled track will resume scheduling on its next timeupdate.
+    if (profileAudio.currentTime > currentTime || currentTime >= loopRange.end) syncLyrics();
+  }, Math.max(16, remaining * 1000));
+}
+
+lyricLoop.addEventListener("click", () => {
+  if (loopRange) return stopLyricLoop();
+  if (lyricLoop.disabled) return;
+  const start = Number(currentLyric.value);
+  const end = nextLyric.disabled ? tideDuration : Number(nextLyric.value);
+  loopRange = { start, end };
+  lyricLoop.setAttribute("aria-pressed", "true");
+  lyricTide.style.setProperty("--loop-start", `${start / tideDuration * 100}%`);
+  lyricTide.style.setProperty("--loop-end", `${end / tideDuration * 100}%`);
+  profileAudio.currentTime = start;
+  syncLyrics();
+});
+
 function syncLyrics() {
+  if (loopRange && (profileAudio.duration !== tideDuration || playbackFailed || profileAudio.error)) stopLyricLoop();
+  if (loopRange && profileAudio.currentTime >= loopRange.end && !profileAudio.paused) {
+    profileAudio.currentTime = loopRange.start;
+  }
   syncTimeline();
+  if (loopRange) return scheduleLyricLoop();
   if (playbackFailed) return renderLyricStatus("播放失败，点击播放重试");
   if (lyricStatus) {
     renderLyricStatus(lyricStatus);
   } else {
     const activeIndex = lyricLines.reduce((last, line, index) => line.time <= profileAudio.currentTime ? index : last, -1);
     renderLyricLines(activeIndex);
+    lyricLoop.disabled = !!profileAudio.error || currentLyric.disabled || Number(currentLyric.value) >= tideDuration;
   }
 }
 
 async function loadLyrics(track) {
+  stopLyricLoop();
   const request = ++lyricLoad;
   lyricLines = [];
   lyricTide.replaceChildren();
@@ -525,6 +570,7 @@ function createTrackList() {
 function seekMusic(event) {
   const control = event.target;
   if (control.disabled) return;
+  stopLyricLoop();
   profileAudio.currentTime = Number(control.value);
   syncLyrics();
 }
@@ -532,13 +578,23 @@ function seekMusic(event) {
 musicSeek.addEventListener("input", seekMusic);
 lyricButtons.forEach(button => button.addEventListener("click", seekMusic));
 profileAudio.addEventListener("error", () => {
-  if (profileAudio.error) handlePlaybackFailure();
+  if (!profileAudio.error) return;
+  stopLyricLoop();
+  lyricLoop.disabled = true;
+  handlePlaybackFailure();
 });
 profileAudio.addEventListener("durationchange", syncLyrics);
 profileAudio.addEventListener("play", renderTrack);
 profileAudio.addEventListener("pause", renderTrack);
 profileAudio.addEventListener("timeupdate", syncLyrics);
-profileAudio.addEventListener("ended", () => void selectTrack(trackIndex + 1));
+profileAudio.addEventListener("play", scheduleLyricLoop);
+profileAudio.addEventListener("pause", scheduleLyricLoop);
+profileAudio.addEventListener("ratechange", scheduleLyricLoop);
+profileAudio.addEventListener("ended", () => {
+  if (!loopRange) return void selectTrack(trackIndex + 1);
+  profileAudio.currentTime = loopRange.start;
+  void playCurrentTrack();
+});
 profileAudio.addEventListener("loadedmetadata", syncLyrics);
 musicDockExpand.addEventListener("click", openMusicPanel);
 musicClose.addEventListener("click", () => closeMusicPanel({ returnFocus: true }));

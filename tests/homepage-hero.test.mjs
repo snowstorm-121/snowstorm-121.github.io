@@ -326,7 +326,7 @@ function createMusicRuntime({
   for (const id of [
     "music-dock", "music-dock-cover", "music-dock-title", "music-dock-play", "music-dock-expand",
     "music-panel", "music-close", "music-track-list", "music-cover", "music-now-playing",
-    "music-previous", "music-play", "music-next", "music-progress", "music-seek", "lyric-tide", "lyric-hint", "previous-lyric", "current-lyric",
+    "music-previous", "music-play", "music-next", "music-progress", "music-seek", "lyric-tide", "lyric-hint", "lyric-loop", "previous-lyric", "current-lyric",
     "next-lyric", "music-queue-toggle", "music-elapsed", "music-duration", "wechat-trigger",
     "wechat-popover", "wechat-copy", "wechat-close", "hero-search-form",
     "hero-search-input", "search-status", "quote-meta", "quote-progress",
@@ -683,6 +683,66 @@ test("lyric tide follows LRC timing and seeking preserves playback state", async
   assert.equal(currentLyric.disabled, true);
 });
 
+test("single-line repeat locks distinct timestamps and releases on explicit navigation", async () => {
+  const runtime = createMusicRuntime();
+  const { audio, document, currentLyric } = runtime;
+  vm.runInNewContext(script, {
+    ...runtime, navigator: {},
+    fetch: async () => ({ ok: true, text: async () => "[00:30]First\n[00:30]Translation\n[00:32]Last" }),
+  });
+  await new Promise(resolve => setImmediate(resolve));
+  const loop = document.querySelector("#lyric-loop");
+  const tide = document.querySelector("#lyric-tide");
+  const seek = document.querySelector("#music-seek");
+  assert.equal(loop.disabled, true);
+  audio.currentTime = 31;
+  audio.dispatch("timeupdate");
+  assert.equal(loop.disabled, false);
+  loop.dispatch("click");
+  assert.equal(loop.getAttribute("aria-pressed"), "true");
+  assert.equal(audio.currentTime, 30);
+  assert.equal(audio.paused, true);
+  assert.equal(tide.style.getPropertyValue("--loop-start"), "25%");
+  await audio.play();
+  audio.currentTime = 32;
+  runtime.runTimers(2000);
+  assert.equal(audio.currentTime, 30);
+  audio.currentTime = 32.2;
+  audio.dispatch("timeupdate");
+  assert.equal(audio.currentTime, 30);
+  assert.equal(currentLyric.textContent, "Translation · First");
+  audio.currentTime = 31;
+  loop.dispatch("click");
+  assert.equal(audio.currentTime, 31);
+  assert.equal(loop.getAttribute("aria-pressed"), "false");
+  loop.dispatch("click");
+  document.querySelector("#next-lyric").dispatch("click");
+  assert.equal(loop.getAttribute("aria-pressed"), "false");
+  loop.dispatch("click");
+  assert.equal(tide.style.getPropertyValue("--loop-end"), "100%");
+  audio.currentTime = 120;
+  audio.pause();
+  audio.dispatch("ended");
+  assert.equal(audio.currentTime, 32);
+  assert.equal(audio.paused, false);
+  seek.value = "31";
+  seek.dispatch("input");
+  assert.equal(loop.getAttribute("aria-pressed"), "false");
+  loop.dispatch("click");
+  runtime.musicNext.dispatch("click");
+  assert.equal(loop.getAttribute("aria-pressed"), "false");
+  assert.equal(loop.disabled, true);
+  await new Promise(resolve => setImmediate(resolve));
+  audio.currentTime = 31;
+  audio.dispatch("timeupdate");
+  loop.dispatch("click");
+  document.querySelector("#music-play").dispatch("click");
+  audio.error = { code: 4 };
+  audio.dispatch("error");
+  assert.equal(loop.getAttribute("aria-pressed"), "false");
+  assert.equal(loop.disabled, true);
+});
+
 test("failed lyric fetch remains visible through timeupdate and outside-close restores Dock focus", async () => {
   const runtime = createMusicRuntime();
   vm.runInNewContext(script, {
@@ -698,6 +758,7 @@ test("failed lyric fetch remains visible through timeupdate and outside-close re
   assert.equal(runtime.currentLyric.textContent, "歌词暂不可用");
   assert.equal(runtime.audio.paused, false);
 
+  assert.equal(runtime.document.querySelector("#lyric-loop").disabled, true);
   assert.equal(runtime.currentLyric.disabled, true);
   const seek = runtime.document.querySelector("#music-seek");
   seek.value = "42";
