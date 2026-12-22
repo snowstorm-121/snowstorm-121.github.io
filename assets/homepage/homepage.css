@@ -748,12 +748,12 @@ html[data-motion="full"] :is(.education-entry, .social-links a, .social-links bu
 .music-track-artist { color: var(--muted); font-size: 12px; }
 .music-transport { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
 .music-transport button, #music-close { display: grid; width: 38px; height: 38px; padding: 0; place-items: center; border-radius: 50%; }
-.music-timing { display: flex; justify-content: space-between; margin-top: 6px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.music-timing { display: flex; justify-content: space-between; align-items: center; margin-top: 2px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
 #music-panel :is(.music-transport button, #music-close, #music-queue-toggle) { border-color: rgba(230, 243, 251, .2); background: rgba(255, 255, 255, .1); box-shadow: inset 0 1px rgba(255, 255, 255, .1); backdrop-filter: blur(12px) saturate(120%); }
 .music-timeline { position: relative; display: grid; align-items: center; height: 26px; }
 #lyric-tide { position: absolute; inset: 6px 0; }
 .lyric-actions { display: flex; align-items: center; gap: 8px; }
-#lyric-loop { height: 24px; margin-block: -5px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+#lyric-loop { height: 24px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 #lyric-loop:disabled { cursor: default; opacity: .52; }
 #lyric-loop[aria-pressed="true"] { background: var(--track-accent); color: #06111f; }
 #lyric-tide::before { position: absolute; top: 2px; bottom: 2px; left: var(--loop-start, 0%); width: calc(var(--loop-end, 0%) - var(--loop-start, 0%)); content: ""; border-radius: 5px; background: var(--track-accent); box-shadow: 0 0 6px var(--track-accent); }
