@@ -1866,6 +1866,51 @@ test("the active diagram follows the project and respects reduced motion on entr
   assert.equal(button.textContent, "继续");
 });
 
+test("shoal veers away from a local touch and rejoins its course on the same swarm frame", () => {
+  function scene(matches = false) {
+    const listeners = {}, positions = [];
+    const addEventListener = (type, fn) => { listeners[type] = fn; };
+    const ctx = {
+      clearRect() { positions.length = 0; },
+      translate(x, y) { if (y) positions.push([x, y]); },
+      save() {}, restore() {}, rotate() {}, scale() {}, setTransform() {}, fillRect() {},
+      createRadialGradient: () => ({ addColorStop() {} }),
+    };
+    const canvas = { clientWidth: 1200, clientHeight: 800, getContext: () => ctx,
+      getBoundingClientRect: () => ({ left: 20, top: 40 }) };
+    let next;
+    vm.runInNewContext(script.slice(script.indexOf("function setupSwarm()"), script.indexOf("setupSwarm();") + "setupSwarm();".length), {
+      window: { addEventListener }, reduceMotionQuery: { matches, addEventListener },
+      document: { addEventListener, querySelector: () => canvas, createElementNS: () => ({
+        setAttribute() {}, getTotalLength: () => 500, getPointAtLength: x => ({ x, y: 0 }),
+      }) },
+      devicePixelRatio: 1, performance: { now: () => 0 },
+      requestAnimationFrame(fn) { assert.ok(!next); next = fn; }, cancelAnimationFrame() { next = null; },
+    });
+    return { positions, listeners, step(time) { const draw = next; next = null; draw(time); }, pending: () => !!next };
+  }
+  const free = scene(), touched = scene();
+  assert.ok(free.positions.length >= 4, "several fish accompany the whale");
+  const [x, y] = free.positions[1];
+  touched.listeners.pointerdown({ clientX: x + 45, clientY: y + 20, pointerType: "touch" });
+  for (let t = 40; t <= 2000; t += 40) {
+    free.step(t);
+    touched.step(t);
+    if (t === 160) {
+      assert.ok(touched.positions[1][1] > free.positions[1][1] + 5);
+      assert.ok(touched.positions[2][1] < free.positions[2][1] - 5);
+      assert.deepEqual(touched.positions[0], free.positions[0]);
+    }
+  }
+  assert.ok(Math.abs(touched.positions[1][1] - free.positions[1][1]) < 1);
+  const still = scene(true);
+  assert.equal(still.pending(), false);
+  const before = still.positions.slice();
+  still.listeners.pointermove?.({ clientX: x, clientY: y });
+  assert.deepEqual(still.positions, before);
+  assert.equal(still.pending(), false);
+});
+
 test("swarm stops before drawing when the motion preference changes between frames", () => {
   const tick = script.match(/function tick\(now\) \{([\s\S]*?)\n  \}/)[1];
   const query = { matches: true };

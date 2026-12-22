@@ -1158,6 +1158,58 @@ function setupSwarm() {
   strand(15, "M397 5 a3 3 0 1 0 .1 0", "M433 -18 a3 3 0 1 0 .1 0");
 
   let width, height, scale, frame, previous, time = 0;
+  // Stagger the lanes so the shoal keeps its spacing even through a turn.
+  const shoal = [-107, -146, -119, -170, -135, -105, -154, -118, -93].map(y => ({ y, offset: 0 }));
+  let pointer;
+  function disturb(event) {
+    if (document.hidden || reduceMotionQuery.matches) return;
+    const rect = canvas.getBoundingClientRect();
+    pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top, until: time + .45 };
+  }
+  window.addEventListener("pointermove", disturb, { passive: true });
+  window.addEventListener("pointerdown", disturb, { passive: true });
+
+  function drawShoal(center, level, cycle) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    shoal.forEach((fish, i) => {
+      const phase = time * (.94 + i * .045) - i * .8;
+      const x = center + ((i - 4) * 59 + 18 * Math.sin(phase)) * scale;
+      const y = level + (fish.y + 14 * Math.sin(phase + 1)) * scale;
+      let target = 0;
+      if (pointer && time < pointer.until) {
+        const distance = Math.hypot(x - pointer.x, y - pointer.y);
+        target = (y < pointer.y ? -1 : 1) * Math.max(0, 100 - distance) * .72;
+      }
+      fish.offset += (target - fish.offset) * (target ? .24 : .1);
+      const facing = Math.tanh(6 * Math.cos(cycle + (i - 4) * .08));
+      const size = Math.min(1.45, Math.max(.66, scale)) * (.68 + (i * 3 % 5) * .12);
+      const gold = i % 4 === 1;
+      ctx.save();
+      ctx.translate(x, y + fish.offset);
+      ctx.rotate(facing * (.23 * Math.cos(phase + 1) + (target - fish.offset) * .006));
+      ctx.scale(size * facing, size);
+      const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 22);
+      halo.addColorStop(0, gold ? "#ffb74050" : "#29bcff55");
+      halo.addColorStop(1, "transparent");
+      ctx.fillStyle = halo;
+      ctx.fillRect(-22, -22, 44, 44);
+      ctx.fillStyle = gold ? "#ffda89" : "#94ecff";
+      ctx.globalAlpha = .8;
+      const flick = 4 * Math.sin(time * 6 + i);
+      for (let j = 0; j <= 16; j++) {
+        const half = j <= 12 ? 4 * Math.sin(Math.PI * j / 12) : (j - 12) * 1.35;
+        const bend = flick * (j / 16) ** 4;
+        ctx.fillRect(14 - j * 2, bend - half, 1.5, 1.5);
+        ctx.fillRect(14 - j * 2, bend + half, 1.5, 1.5);
+      }
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(8, -.5, 2, 2);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
   function draw() {
     ctx.clearRect(0, 0, width, height);
     const cycle = time * Math.PI / 14 - .12;
@@ -1181,14 +1233,16 @@ function setupSwarm() {
     ctx.fillStyle = glow;
     ctx.fillRect(70 * scale, -220 * scale, 450 * scale, 440 * scale);
     ctx.scale(1, 1 / .48);
+    const sweep = (time * 125) % 820 - 65;
     for (const p of particles) {
       const x = p.x + morph * p.dx + drift * Math.cos(time + p.phase);
       const y = p.y + morph * p.dy + drift * Math.sin(beat + p.phase)
         + 46 * (1 - morph) * p.tail * Math.sin(beat + p.x * .018)
         + morph * p.wing * ((wing - 1) * (p.y + p.dy) + 28 * Math.sin(time * 2.1));
-      ctx.globalAlpha = p.alpha * (.72 + .28 * Math.sin(beat + p.phase));
-      ctx.fillStyle = p.gold ? "#ffcd71" : "#76e3ff";
-      const size = p.size * Math.min(1.35, Math.max(.8, scale));
+      const light = p.alpha > .5 ? Math.max(0, 1 - Math.abs(x - sweep) / 56) ** 2 : 0;
+      ctx.globalAlpha = p.alpha * (.72 + .28 * Math.sin(beat + p.phase)) + light * .25;
+      ctx.fillStyle = light > .4 ? "#e1ffff" : p.gold ? "#ffcd71" : "#76e3ff";
+      const size = p.size * Math.min(1.35, Math.max(.8, scale)) + light * 1.35;
       const projected = 250 + (x - 250) * facing + turn * Math.cos(p.phase) * (45 + morph * 65);
       ctx.fillRect(projected * scale, y * scale, size, size);
     }
@@ -1200,6 +1254,7 @@ function setupSwarm() {
       ctx.fillRect((250 - (196 + age * 330) * facing) * scale, (y - 12) * scale, 1.6, 1.6);
     }
     ctx.restore();
+    drawShoal(center, level, cycle);
   }
 
   function tick(now) {
@@ -1220,6 +1275,8 @@ function setupSwarm() {
   function sync() {
     cancelAnimationFrame(frame);
     if (document.hidden) return;
+    pointer = null;
+    for (const fish of shoal) fish.offset = 0;
     width = canvas.clientWidth;
     height = canvas.clientHeight;
     const ratio = Math.min(devicePixelRatio, 2);
