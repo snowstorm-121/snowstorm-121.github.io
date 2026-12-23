@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0e9">
   <script src="/assets/reading-theme.js"></script>
-  <title>Task 0 学习笔记：模型总漏填字段，什么时候值得做 SFT · Hugging-Infra 后训练优化 · SNOWSTORM</title>
-  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 0 · 模型总漏填字段，什么时候值得做 SFT">
+  <title>Task 0 学习笔记：后训练基础与 SFT 需求判断 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 0 · 后训练基础与 SFT 需求判断">
   <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
   <link rel="stylesheet" href="/assets/reading-theme.css">
   <link rel="stylesheet" href="/assets/library.css">
@@ -28,7 +28,7 @@
   </header>
   <main class="library-shell">
     <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 0　模型总漏填字段，什么时候值得做 SFT</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 0　后训练基础与 SFT 需求判断</span></nav>
     <div class="reading-layout">
       <aside class="reading-toc">
         <details class="reading-toc-details" open>
@@ -45,10 +45,10 @@
       <article class="note-article">
         <div class="note-content">
 <aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
-<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/350">Task 0｜模型总漏填字段，什么时候值得做 SFT</a></strong><br />
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/350">Task 0｜后训练基础与 SFT 需求判断</a></strong><br />
 <a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/33_Fine_Tuning_Readiness.ipynb">第 33 节</a></p>
 </aside>
-<h1>模型总漏填字段，什么时候值得做 SFT</h1>
+<h1>后训练基础与 SFT 需求判断</h1>
 <p><em>Task 0　·　从政策问答到第 33 节 Notebook</em></p>
 <p>如果模型把退款政策说对了，却总漏掉「办理时限」，我会拿什么数据去微调它？我一开始只想到写一条示范，把输入和期望输出列清楚。追问下去才发现，还有个问题得先回答。<strong>我怎么知道漏填是个反复出现的问题？</strong></p>
 <p><strong>回看</strong>　<a href="#section-1">训练信号</a>　→　<a href="#section-2">复测</a>　→　<a href="#section-3">筛选与验收</a>　→　<a href="#section-4">内核排查</a>　→　<a href="#section-5">自测</a></p>

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0e9">
   <script src="/assets/reading-theme.js"></script>
-  <title>Task 1 学习笔记：从重复样本到 SFT 的监督位置 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
-  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 1 · 从重复样本到 SFT 的监督位置">
+  <title>Task 1 学习笔记：SFT 数据治理与监督掩码 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 1 · SFT 数据治理与监督掩码">
   <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
   <link rel="stylesheet" href="/assets/reading-theme.css">
   <link rel="stylesheet" href="/assets/library.css">
@@ -28,7 +28,7 @@
   </header>
   <main class="library-shell">
     <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 1　从重复样本到 SFT 的监督位置</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 1　SFT 数据治理与监督掩码</span></nav>
     <div class="reading-layout">
       <aside class="reading-toc">
         <details class="reading-toc-details" open>
@@ -46,10 +46,10 @@
       <article class="note-article">
         <div class="note-content">
 <aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
-<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/351">Task 1｜从重复样本到 SFT 的监督位置</a></strong><br />
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/351">Task 1｜SFT 数据治理与监督掩码</a></strong><br />
 <a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/32_Data_Engineering_for_SFT.ipynb">第 32 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/13_SFT_Training_Loop.ipynb">第 13 节</a></p>
 </aside>
-<h1>从重复样本到 SFT 的监督位置</h1>
+<h1>SFT 数据治理与监督掩码</h1>
 <p><em>Task 1　·　数据去重、采样权重与因果语言模型</em></p>
 <p>做 SST-2 时，我习惯了一条影评对应一个分类标签。把它改成生成「正面评价」以后，我得先数清楚两件事。<strong>同一道题会被训练多少次？每次又有几个位置真的在算 loss？</strong></p>
 <p><strong>回看</strong>　<a href="#section-1">两种指纹</a>　→　<a href="#section-2">采样与梯度</a>　→　<a href="#section-3">错位预测</a>　→　<a href="#section-4">监督位置</a>　→　<a href="#section-5">数据检查</a>　→　<a href="#section-6">自测</a></p>

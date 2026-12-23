@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 4 学习笔记：PPO、GRPO 与 RLOO 在线策略优化 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 4 · PPO、GRPO 与 RLOO 在线策略优化">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../../agentic-rl/task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 4　PPO、GRPO 与 RLOO 在线策略优化</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">4.1 从最后一分往前算回报</a></li>
+<li class="toc-level-2"><a href="#section-2">4.2 我把奖励模型和 Critic 混在了一起</a></li>
+<li class="toc-level-2"><a href="#section-3">4.3 Critic 的训练目标从哪里来</a></li>
+<li class="toc-level-2"><a href="#section-4">4.4 PPO Clip 在哪一侧停止提供梯度</a></li>
+<li class="toc-level-2"><a href="#section-5">4.5 GRPO 用同一道题的多次采样构造基线</a></li>
+<li class="toc-level-2"><a href="#section-6">4.6 RLOO 留出自己之后再比较</a></li>
+<li class="toc-level-2"><a href="#section-7">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/355">Task 4｜PPO、GRPO 与 RLOO 在线策略优化</a></strong><br />
+<a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/PT-REWARD-SIGNAL_Reward_Model_Value_and_Advantage.ipynb">奖励与价值</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/16_RLHF_PPO_Memory.ipynb">第 16 节 PPO</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/18_GRPO_Loss_Tutorial.ipynb">第 18 节 GRPO</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/PT-RLOO_Leave_One_Out_Policy_Optimization.ipynb">RLOO</a></p>
+</aside>
+<h1>PPO、GRPO 与 RLOO 在线策略优化</h1>
+<p><em>Task 4　·　4.1～4.6 原理与手算　｜　4.7 采样效率与项目练习待学</em></p>
+<p>Task 3 里，给我 32 个偏好对，DPO 要重新生成几条回答？答案是 0。到了在线 PPO，哪怕题库一字没改，只要用近期策略重新采样，模型就能从自己这次生成的回答中学习。</p>
+<p>我在这里卡了三次。Critic 用 Return 训练，那 Return 又是谁算的？裁剪以后为什么梯度会变成 0？如果优势是正的，为什么模型反而可能降低这个 token 的概率？</p>
+<p><strong>回看</strong>　<a href="#section-1">回报</a>　→　<a href="#section-2">RLHF</a>　→　<a href="#section-3">Critic</a>　→　<a href="#section-4">PPO裁剪</a>　→　<a href="#section-5">GRPO</a>　→　<a href="#section-6">RLOO</a>　→　<a href="#section-7">自测</a></p>
+<hr />
+<h2 id="section-1">4.1 从最后一分往前算回报</h2>
+<p>假设「答案」「是」「5」是三个动作。验证器等到回答结束，才给出 1 分。题目说轨迹真实终止，所以末尾之后的回报是 0，不用再估计。</p>
+<pre><code class="language-text">即时奖励 r = [0, 0, 1]     折扣因子 γ = 0.9
+G₂ = 1
+G₁ = 0 + 0.9 × 1   = 0.90
+G₀ = 0 + 0.9 × 0.9 = 0.81
+</code></pre>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>动作</th>
+<th style="text-align:right">Reward 即时奖励</th>
+<th style="text-align:right">Return 实际折扣回报</th>
+<th style="text-align:right">Value 动作前的价值估计</th>
+<th style="text-align:right">简化优势 G − V</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>答案</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.81</td>
+<td style="text-align:right">0.50</td>
+<td style="text-align:right">0.31</td>
+</tr>
+<tr>
+<td>是</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.90</td>
+<td style="text-align:right">0.70</td>
+<td style="text-align:right">0.20</td>
+</tr>
+<tr>
+<td>5</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">1.00</td>
+<td style="text-align:right">0.80</td>
+<td style="text-align:right">0.20</td>
+</tr>
+</tbody>
+</table></div>
+<p>前两个动作都没有即时奖励，却能分到最终答对的回报。把 γ 改成 1，三步回报就都是 1。反过来，如果实际拿到 0.6、原本预计能拿 0.9，优势就是 −0.3。<strong>得了正分，也可能低于预期。</strong></p>
+<h2 id="section-2">4.2 我把奖励模型和 Critic 混在了一起</h2>
+<p>第一次做题，我选了 Reward Model 来预测未来回报，又以为 PPO 阶段要更新 Actor 和 Reward Model。把训练拆成两个阶段以后，才看清它们各自学的是什么。</p>
+<p>经典 RLHF 先用同一问题的偏好对训练奖励模型，使 chosen 得分高于 rejected。到 PPO 更新时，奖励模型通常固定。Actor 学着生成回报更高的回答，Critic 学着预测从当前状态出发能获得的回报。数学题也可以直接用程序判对错。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>比较项</th>
+<th>离线 DPO</th>
+<th>在线 PPO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数据从哪来</td>
+<td>现成的同题回答对</td>
+<td>用近期策略从问题出发采样，定期刷新轨迹</td>
+</tr>
+<tr>
+<td>反馈长什么样</td>
+<td>哪条回答更受偏好</td>
+<td>奖励模型或验证器给分，再估计优势</td>
+</tr>
+<tr>
+<td>优化什么</td>
+<td>扩大相对参考策略的偏好差</td>
+<td>提高预期回报，用裁剪限制单批数据上的过度更新激励</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-3">4.3 Critic 的训练目标从哪里来</h2>
+<p>我问过「用 Return 更新 Critic，那 Return 不也是 Critic 算的吗？」先回到 4.1。哪怕把 Critic 暂时拿掉，拿到三个奖励后仍然可以算出 0.81、0.90、1.00。这就是完整轨迹的蒙特卡洛回报。</p>
+<pre><code class="language-python"># 示意。values 和 returns 只包含有效动作对应的位置
+advantages = (returns - values).detach()
+value_loss = F.mse_loss(values, returns.detach())
+</code></pre>
+<p>第一步 Critic 猜 0.5，实际采样得到 0.81，回归误差来自这两者的差。多次采样可能得到不同的回报，Critic 学的是给定状态后未来回报的期望。</p>
+<p>我的疑问在 TD 里确实会遇到。非终止状态的一步目标可以写成 <code>r + γ × V(下一状态)</code>，利用现有价值估计构造训练目标，叫作自举。目标侧停止梯度，当前状态的预测仍参与反传。真实终止时没有后续价值，序列因长度限制被截断时要另行判断。</p>
+<p><strong>还有三份容易混淆的策略。</strong> 假设 θ₀ 是 SFT 起点，θ₄ 采了本批回答，更新一次得到 θ₅。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>策略</th>
+<th>版本</th>
+<th>用途</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>当前策略</td>
+<td>θ₅</td>
+<td>重新计算已采样动作的概率，接收策略梯度</td>
+</tr>
+<tr>
+<td>旧策略</td>
+<td>θ₄</td>
+<td>提供本批采样概率，作为 PPO 比率的分母</td>
+</tr>
+<tr>
+<td>参考策略</td>
+<td>θ₀</td>
+<td>经典 RLHF 中用作 KL 约束的参照</td>
+</tr>
+</tbody>
+</table></div>
+<p>我曾把保存旧 log probability 理解成计算文本相似度。实际要查的是<strong>同一段前文下，同一个 token 的概率变了多少</strong>。可以缓存旧对数概率，不必为这个比率一直保留整份旧模型。</p>
+<h2 id="section-4">4.4 PPO Clip 在哪一侧停止提供梯度</h2>
+<pre><code class="language-python">ratio = (new_logp - old_logp.detach()).exp()
+raw = ratio * advantage
+clipped = ratio.clamp(0.8, 1.2) * advantage
+objective = torch.minimum(raw, clipped)
+</code></pre>
+<p>以下都是要最大化的单项替代目标。实现损失时对有效位置聚合，再取负号。表里的导数是最终目标对 ratio 的导数。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>情况</th>
+<th style="text-align:right">ratio</th>
+<th style="text-align:right">优势</th>
+<th style="text-align:right">原始项</th>
+<th style="text-align:right">裁剪项</th>
+<th style="text-align:right">取较小值</th>
+<th style="text-align:right">导数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align:right">1.4</td>
+<td style="text-align:right">+1</td>
+<td style="text-align:right">1.4</td>
+<td style="text-align:right">1.2</td>
+<td style="text-align:right">1.2</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align:right">0.6</td>
+<td style="text-align:right">+1</td>
+<td style="text-align:right">0.6</td>
+<td style="text-align:right">0.8</td>
+<td style="text-align:right">0.6</td>
+<td style="text-align:right">+1</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align:right">1.4</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">−1.4</td>
+<td style="text-align:right">−1.2</td>
+<td style="text-align:right">−1.4</td>
+<td style="text-align:right">−1</td>
+</tr>
+<tr>
+<td>D</td>
+<td style="text-align:right">0.6</td>
+<td style="text-align:right">−1</td>
+<td style="text-align:right">−0.6</td>
+<td style="text-align:right">−0.8</td>
+<td style="text-align:right">−0.8</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>为什么裁剪以后梯度为零？</strong> 看 A。ratio 从 1.4 变成 1.5，选中的值一直是 1.2，水平线斜率为零。换成 C，虽然 ratio 同样超出上界，乘负数以后 −1.4 比 −1.2 更小，选中的是原始项，仍有梯度纠正概率过高的问题。</p>
+<p><strong>优势为正，为什么 ratio 还能小于 1？</strong> 优势来自采样时的轨迹，ratio 来自更新后的模型。假设旧概率为 0.5，同批数据训练几步后变成 0.35，ratio 就是 0.7。不同样本共用参数，其他样本的梯度可能压低这个动作的概率。正因如此，B 要保留梯度。</p>
+<p>这也解释了最后那道选择题。即使某项直接梯度已经为零，其他项仍能改变共享参数。0.8 和 1.2 限定了裁剪分支的范围，实际比率可以越界。</p>
+<h2 id="section-5">4.5 GRPO 用同一道题的多次采样构造基线</h2>
+<p>同一道题独立采样 4 次，得到奖励 [0, 1, 1, 2]。组内均值是 1，减去均值后为 [−1, 0, 0, 1]。题目指定总体标准差，所以平方和 2 要除以 4，开方得到约 0.7071。</p>
+<pre><code class="language-text">GRPO 优势 = (自身奖励 − 组内均值) / 组内总体标准差
+          ≈ [−1.4142, 0, 0, 1.4142]
+</code></pre>
+<p>我选对了「奖励翻倍，优势不变」，但当时没想明白。翻倍后奖励是 [0, 2, 2, 4]，均值变成 2，标准差变成 1.4142。最后一条原来是 1 / 0.7071，现在是 2 / 1.4142，结果相同。全部加 2 时，均值跟着加 2，标准差不变。</p>
+<p>若 16 道题各采样 8 次，奖励形状为 [16, 8]。每行单独求均值和标准差，保留维度后都是 [16, 1]。回答级优势展平为 [128, 1]，再广播到每条回答的有效 token。这样省去了独立 Critic，但每道题要生成多条回答，而且只看最终奖分很难定位哪一步推理出错。</p>
+<h2 id="section-6">4.6 RLOO 留出自己之后再比较</h2>
+<p>还是 [0, 1, 1, 2]。评价最后一条时，其他三条平均是 2/3，最后一条的优势就是 2 − 2/3 = 4/3。</p>
+<pre><code class="language-python"># 每行对应一道题，G &gt; 1
+G = rewards.size(1)
+group_sum = rewards.sum(dim=1, keepdim=True)   # [16, 1]
+baseline = (group_sum - rewards) / (G - 1)     # [16, 8]
+advantages = rewards - baseline
+</code></pre>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>奖励变化</th>
+<th>组内标准化 GRPO</th>
+<th>原始留一 RLOO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>原始</td>
+<td>[−√2, 0, 0, √2]</td>
+<td>[−4/3, 0, 0, 4/3]</td>
+</tr>
+<tr>
+<td>全部乘 2</td>
+<td>不变</td>
+<td>[−8/3, 0, 0, 8/3]</td>
+</tr>
+<tr>
+<td>全部加 2</td>
+<td>不变</td>
+<td>不变</td>
+</tr>
+</tbody>
+</table></div>
+<p>忽略数值保护项且标准差非零时，GRPO 的分子分母一起缩放。RLOO 只减去其他回答的均值，没有除以标准差，所以奖励翻倍，优势也翻倍。留一基线在小组里更容易波动。只有一条回答时，组内没有可比较的其他回答。</p>
+<h2 id="section-7">复习卡片</h2>
+<details class="aside question"><summary>Critic 预测为 0.9，实际回报为 0.6。A 提高概率，B 降低概率？</summary>
+<p>B。简化优势为 −0.3，这个动作的表现低于预期。</p>
+</details>
+<details class="aside question"><summary>优势为负，ratio 为 1.5。A 梯度为零，B 保留纠正梯度？</summary>
+<p>B。原始项比裁剪项更小，minimum 选中原始项。</p>
+</details>
+<details class="aside question"><summary>同题奖励为 [1, 1, 1, 3]，最后一条的 RLOO 优势是 A 1.5，B 2？</summary>
+<p>B。排除自己后，其他三条平均为 1，优势为 3 − 1 = 2。</p>
+</details>
+<p><strong>进度</strong>　已完成 4.1～4.6 的概念学习与手算，对应打卡 4.1、4.2。代码为阅读示例，尚未运行本期实验。下次从 4.7 开始。</p>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#hugging-infra">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>

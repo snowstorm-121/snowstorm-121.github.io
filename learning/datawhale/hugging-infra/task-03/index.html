@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0e9">
   <script src="/assets/reading-theme.js"></script>
-  <title>Task 3 学习笔记：为什么 chosen 的概率降低了，DPO 损失也能下降 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
-  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 3 · 为什么 chosen 的概率降低了，DPO 损失也能下降">
+  <title>Task 3 学习笔记：DPO 与 KTO 离线偏好优化 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 3 · DPO 与 KTO 离线偏好优化">
   <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
   <link rel="stylesheet" href="/assets/reading-theme.css">
   <link rel="stylesheet" href="/assets/library.css">
@@ -28,7 +28,7 @@
   </header>
   <main class="library-shell">
     <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 3　为什么 chosen 的概率降低了，DPO 损失也能下降</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 3　DPO 与 KTO 离线偏好优化</span></nav>
     <div class="reading-layout">
       <aside class="reading-toc">
         <details class="reading-toc-details" open>
@@ -52,10 +52,10 @@
       <article class="note-article">
         <div class="note-content">
 <aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
-<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/354">Task 3｜为什么 chosen 的概率降低了，DPO 损失也能下降</a></strong><br />
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/354">Task 3｜DPO 与 KTO 离线偏好优化</a></strong><br />
 <a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/50_Preference_Data_and_Evaluation.ipynb">第 50 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/17_DPO_Loss_Tutorial.ipynb">第 17 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/84_DPO_Preference_Project.ipynb">第 84 节</a></p>
 </aside>
-<h1>为什么 chosen 的概率降低了，DPO 损失也能下降</h1>
+<h1>DPO 与 KTO 离线偏好优化</h1>
 <p><em>Task 3　·　偏好数据与离线优化　｜　课堂手算、代码拆解与 CPU 测试</em></p>
 <p>如果把 10 万条偏好数据里的 rejected 全删了，拿 chosen 去做 SFT，还剩下什么？我当时答「保留了示范，损失了偏好」。直到算出一组数，我才看清这个区别。<strong>策略 B 生成好回答的概率更低，DPO 损失却从 0.693 降到了 0.313。</strong></p>
 <p><strong>回看</strong>　<a href="#section-1">偏好对</a>　→　<a href="#section-2">序列概率</a>　→　<a href="#section-3">取值与掩码</a>　→　<a href="#section-4">DPO</a>　→　<a href="#section-5">长度</a>　→　<a href="#section-6">评测</a>　→　<a href="#section-7">KTO</a>　→　<a href="#section-8">第17节</a>　→　<a href="#section-9">第50节</a>　→　<a href="#section-10">第84节</a>　→　<a href="#section-11">CPU验证</a>　→　<a href="#section-12">自测</a></p>

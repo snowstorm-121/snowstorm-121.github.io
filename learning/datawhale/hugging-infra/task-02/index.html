@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f0e9">
   <script src="/assets/reading-theme.js"></script>
-  <title>Task 2 学习笔记：LoRA 为什么先更新 B，再更新 A · Hugging-Infra 后训练优化 · SNOWSTORM</title>
-  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 2 · LoRA 为什么先更新 B，再更新 A">
+  <title>Task 2 学习笔记：LoRA 微调原理与 QLoRA 量化 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 2 · LoRA 微调原理与 QLoRA 量化">
   <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
   <link rel="stylesheet" href="/assets/reading-theme.css">
   <link rel="stylesheet" href="/assets/library.css">
@@ -28,7 +28,7 @@
   </header>
   <main class="library-shell">
     <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
-    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 2　LoRA 为什么先更新 B，再更新 A</span></nav>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 2　LoRA 微调原理与 QLoRA 量化</span></nav>
     <div class="reading-layout">
       <aside class="reading-toc">
         <details class="reading-toc-details" open>
@@ -47,10 +47,10 @@
       <article class="note-article">
         <div class="note-content">
 <aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
-<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/352">Task 2｜LoRA 为什么先更新 B，再更新 A</a></strong><br />
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/352">Task 2｜LoRA 微调原理与 QLoRA 量化</a></strong><br />
 <a href="https://github.com/datawhalechina/hugging-infra">课程仓库</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/14_LoRA_Tutorial.ipynb">第 14 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/31_LoRA_Variants_Theory.ipynb">第 31 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/63_LoRA_Variants_Benchmark.ipynb">第 63 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/26_QLoRA_and_4bit_Quantization.ipynb">第 26 节</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/65_QLoRA_Selection_Project.ipynb">第 65 节</a></p>
 </aside>
-<h1>LoRA 为什么先更新 B，再更新 A</h1>
+<h1>LoRA 微调原理与 QLoRA 量化</h1>
 <p><em>Task 2　·　从 BERT 的参数量到两步 SGD，再看 rsLoRA、DoRA 和 QLoRA</em></p>
 <p>我之前在 SST-2 上对比过 BERT 全参微调和 LoRA。这次最值得记的是第一轮反传里同时出现的两个结果。<strong>W.grad 是 None，A.grad 却是一整个零矩阵。</strong> 两个参数这一步都没动，原因完全不同。</p>
 <p><strong>回看</strong>　<a href="#section-1">冻结与参数量</a>　→　<a href="#section-2">两步推导</a>　→　<a href="#section-3">CPU验证</a>　→　<a href="#section-4">DoRA</a>　→　<a href="#section-5">预算对比</a>　→　<a href="#section-6">QLoRA</a>　→　<a href="#section-7">自测</a></p>
