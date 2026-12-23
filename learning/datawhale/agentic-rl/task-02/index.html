@@ -36,24 +36,29 @@
           <ol>
 <li class="toc-level-2"><a href="#section-1">2.1 苹果题怎样判分</a></li>
 <li class="toc-level-2"><a href="#section-2">2.2 同一道题采样多次</a></li>
+<li class="toc-level-3"><a href="#focus-1">高奖励与有效采样</a></li>
 <li class="toc-level-3"><a href="#section-3">为什么要保存旧概率</a></li>
 <li class="toc-level-2"><a href="#section-4">2.3 从分数到组内优势</a></li>
+<li class="toc-level-3"><a href="#focus-2">为什么只在同一道题里减均值</a></li>
 <li class="toc-level-3"><a href="#section-5">我写的三个张量操作</a></li>
 <li class="toc-level-3"><a href="#section-6">两种完全不同的零</a></li>
 <li class="toc-level-2"><a href="#section-7">2.4 把一条回答装进 Datum</a></li>
 <li class="toc-level-2"><a href="#section-8">2.5 同一批回答的三种损失</a></li>
 <li class="toc-level-3"><a href="#section-9">IS：概率比等于 1 仍然能学</a></li>
 <li class="toc-level-3"><a href="#section-10">我卡住的地方：为什么还要取较小值</a></li>
+<li class="toc-level-3"><a href="#focus-3">把 PPO 的四种情况算全</a></li>
 <li class="toc-level-3"><a href="#section-11">CISPO：裁剪权重，保留梯度路径</a></li>
 <li class="toc-level-3"><a href="#section-12">用自动微分复核</a></li>
 <li class="toc-level-2"><a href="#section-13">复习卡片</a></li>
 <li class="toc-level-2"><a href="#section-14">2.6 这次究竟训练了什么</a></li>
+<li class="toc-level-3"><a href="#focus-4">已经训练好的千问，为什么还要再训练</a></li>
 <li class="toc-level-2"><a href="#section-15">2.7 魔搭与 PyTRIO 实战</a></li>
 <li class="toc-level-3"><a href="#section-16">重启后，终端明明显示虚拟环境却找不到包</a></li>
 <li class="toc-level-3"><a href="#section-17">数据已经上传，为什么脚本还想联网</a></li>
 <li class="toc-level-3"><a href="#section-18">第一次试跑，满分却没有更新</a></li>
 <li class="toc-level-3"><a href="#training-log">正式训练与终端原图</a></li>
 <li class="toc-level-3"><a href="#section-20">40 道题，哪些提供了训练信号</a></li>
+<li class="toc-level-3"><a href="#focus-5">运行完成、发生更新和效果提升</a></li>
 <li class="toc-level-2"><a href="#section-21">2.8 怎样衡量训练效果</a></li>
           </ol>
         </details>
@@ -71,6 +76,7 @@
 <strong>梯度</strong>　<a href="#section-8">三种损失</a>　·　<a href="#section-10">为什么取 min</a>　·　<a href="#section-12">PyTorch 验证</a>　·　<a href="#section-13">自测</a><br>
 <strong>实战</strong>　<a href="#section-14">权重更新</a>　·　<a href="#section-15">踩坑记录</a>　·　<a href="#training-log">运行截图</a>　·　<a href="#section-21">评测设计</a></p>
 
+<p><strong>疑问回看</strong>　<a href="#focus-1">温度怎么选</a>　·　<a href="#focus-2">为什么分组</a>　·　<a href="#focus-3">为什么取 min</a>　·　<a href="#focus-4">训练了哪些参数</a>　·　<a href="#focus-5">怎样衡量效果</a></p>
 <h2 id="section-1">2.1 苹果题怎样判分</h2>
 <p><strong>题目</strong>　商店有 20 箱苹果，每箱 50 个，一共有多少个苹果？</p>
 <p>按 GSM8K 的格式，参考解答末尾写着 <code>#### 1000</code>。构造 prompt 时，脚本给模型示例和题目，要求把不带单位的数值放进 <code>\boxed{}</code>。标准答案留在判分端。</p>
@@ -160,6 +166,11 @@
 </tbody>
 </table></div>
 <p>生成的回答可能提前结束，也可能重复。提高 temperature 通常会增加文本多样性，但四种解法也可能全部被判错。<strong>真正需要观察的是组内奖励有没有差异。</strong></p>
+<h3 id="focus-1">高奖励与有效采样</h3>
+<aside class="aside question"><strong>我的疑问 · 平均奖励最高的温度，适合拿来训练吗？</strong><p>我在练习里选了 A 作为得分最高的一组，却选 B 用来做组内比较。评测关心能否稳定答对，组内学习还需要同一道题出现不同奖励。采样多样性只有改变了判分结果，才会产生这种相对信号。</p>
+</aside>
+<p>假设同一道题每次独立采样通过的概率都是 p，每组 G 条。那么全对概率为 p 的 G 次方，全错概率为 (1−p) 的 G 次方，两者相加就是退化概率。G 为 4 时，若 p 为 0.5，退化概率为 12.5%。若 p 为 0.95，退化概率约为 81.45%。这只是固定题目的独立采样模型，真实题目的难度并不相同。</p>
+<p>提高温度可能让原先全对的题出现错答，也可能让原先困难的题全部偏离格式。比较温度时要固定题目和生成长度，一起记录通过率、全对组、全错组和非退化组。每步 8 题、每题 6 条、上限 512 时，24,576 是生成 token 的上限，实际数量还受提前结束影响。</p>
 <h3 id="section-3">为什么要保存旧概率</h3>
 <p>一条回答保存生成的 token ID、每个 token 在采样时的 logprob、解码文本和整条回答的 reward。前两项长度必须一致。5 个生成 token 只配 4 个 logprob，就有一个位置缺少比较基准。</p>
 <p>我把采样时的模型记作 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>π</mi><mrow><mi mathvariant="normal">o</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">d</mi></mrow></msub></mrow><annotation encoding="application/x-tex">\pi_{\mathrm{old}}</annotation></semantics></math></span>。它在本轮刚开始时可以和当前模型完全相同。对同一个前缀、同一个 token，如果采样时概率为 0.2，更新后变成 0.3，概率比就是 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.3</mn><mi mathvariant="normal">/</mi><mn>0.2</mn><mo>=</mo><mn>1.5</mn></mrow><annotation encoding="application/x-tex">0.3/0.2=1.5</annotation></semantics></math></span>。若用更新后的模型把分母也重算成 0.3，结果永远是 1，旧信息就丢了。</p>
@@ -208,6 +219,9 @@
 </tbody>
 </table></div>
 <p>同样答对一次，A 组的正优势更大。A 组答错的回答虽然得 0 分，优势却是 −0.25，仍能提供抑制信号。表中 16 条回答有 7 条得分，平均奖励为 <strong>0.4375</strong>。退化组占 <strong>50%</strong>，最后保留 8 条回答。</p>
+<h3 id="focus-2">为什么只在同一道题里减均值</h3>
+<p>GRPO 用同题采样的表现估计一个比较基准。难题上唯一的正确回答得到 +0.75，四条里答对两条时每条正确回答只有 +0.5。两道题都给正确答案 1 分，差别来自各自的基准。若把 16 条回答一起减去 0.4375，全对的题也会得到正优势，全错的题都会得到负优势，题目难度就混进了原本要比较的回答差异里。</p>
+<p>每组的平均奖励也包含这条回答自身。G 等于 1 时，减掉自己永远得 0。这里无需另外训练一个模型去预测这个基准，代价是要为同一道题采多条回答。</p>
 <h3 id="section-5">我写的三个张量操作</h3>
 <pre><code class="language-python">import torch
 
@@ -374,6 +388,58 @@ L_{\mathrm{PPO}}=-\min(\rho A,cA)</annotation></semantics></math></span></div>
 </tbody>
 </table></div>
 <p>PPO 限制的是继续沿有利方向改变时的收益。它并没有把更新后的真实概率比锁在区间里。</p>
+<h3 id="focus-3">把 PPO 的四种情况算全</h3>
+<aside class="aside question"><strong>我的疑问 · 已经 clip 了，为什么还要取 min？超过上限，究竟什么变成了 0？</strong><p>clip 给出一条受限的候选目标。min 在原目标和受限目标中选较小的一个，最后才取负号作为损失。先乘优势再比较很重要，负数会颠倒大小关系。</p>
+</aside>
+<p>以下固定裁剪区间 [0.8, 1.2]。表中最后一列是损失对当前 <strong>logprob</strong> 的导数。旧概率和优势固定。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th style="text-align:right">A</th>
+<th style="text-align:right">ratio</th>
+<th style="text-align:right">原目标</th>
+<th style="text-align:right">裁剪目标</th>
+<th style="text-align:right">损失</th>
+<th style="text-align:right">导数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:right">+0.5</td>
+<td style="text-align:right">2.0</td>
+<td style="text-align:right">1.0</td>
+<td style="text-align:right">0.6</td>
+<td style="text-align:right">−0.6</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td style="text-align:right">−0.5</td>
+<td style="text-align:right">2.0</td>
+<td style="text-align:right">−1.0</td>
+<td style="text-align:right">−0.6</td>
+<td style="text-align:right">1.0</td>
+<td style="text-align:right">+1.0</td>
+</tr>
+<tr>
+<td style="text-align:right">+0.5</td>
+<td style="text-align:right">0.4</td>
+<td style="text-align:right">0.2</td>
+<td style="text-align:right">0.4</td>
+<td style="text-align:right">−0.2</td>
+<td style="text-align:right">−0.2</td>
+</tr>
+<tr>
+<td style="text-align:right">−0.5</td>
+<td style="text-align:right">0.4</td>
+<td style="text-align:right">−0.2</td>
+<td style="text-align:right">−0.4</td>
+<td style="text-align:right">0.4</td>
+<td style="text-align:right">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>回到当时没看懂的 <code>−min(1.0, 0.6)</code>。把 ratio 从 2.0 推到 2.1，原目标从 1.0 增到 1.05，选中的 0.6 不动，所以损失仍为 −0.6，斜率为零。换成负优势，继续提高坏动作的概率会让损失变大，min 保留了纠正方向。只用 clip 会把这条纠正路径也截掉。</p>
+<p>裁剪限制的是当前样本在某一方向上继续获益的空间。其他 token 的梯度仍会改变共享参数，所以训练后的概率比可能继续越界。</p>
 <h3 id="section-11">CISPO：裁剪权重，保留梯度路径</h3>
 <p><a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L187-L258">自定义损失源码</a>先裁剪概率比，再对这个权重调用 <code>detach()</code>。前向保留数值，反向只沿显式的 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span> 求导。</p>
 <div class="equation"><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>w</mi><mo>=</mo><mi mathvariant="normal">stopgrad</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>c</mi><mo stretchy="false">)</mo><mo separator="true">,</mo><mspace width="1em"/><msub><mi>L</mi><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">O</mi></mrow></msub><mo>=</mo><mo>−</mo><mi>w</mi><mi>A</mi><mi>x</mi><mo separator="true">,</mo><mspace width="1em"/><mfrac><mrow><mi mathvariant="normal">∂</mi><msub><mi>L</mi><mrow><mi mathvariant="normal">C</mi><mi mathvariant="normal">I</mi><mi mathvariant="normal">S</mi><mi mathvariant="normal">P</mi><mi mathvariant="normal">O</mi></mrow></msub></mrow><mrow><mi mathvariant="normal">∂</mi><mi>x</mi></mrow></mfrac><mo>=</mo><mo>−</mo><mi>w</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">w=\operatorname{stopgrad}(c),\quad
@@ -493,6 +559,11 @@ for name, loss in losses.items():
 </tbody>
 </table></div>
 <p>魔搭 CPU 负责读题、判分、算优势和组织训练，PyTRIO 负责模型采样和参数更新。脚本在循环结束后还会保存采样权重，哪怕整轮都没能更新。第一次试跑恰好验证了这一点。</p>
+<h3 id="focus-4">已经训练好的千问，为什么还要再训练</h3>
+<aside class="aside question"><strong>我的疑问 · 最后到底训练了什么？是在改大模型的参数吗？</strong><p>是的，优化器更新了模型中的可训练参数。这次选用 LoRA，基础权重冻结，更新的是附加的低秩矩阵。载入同一个底座和不同的适配器，模型对同一前缀给出的下一 token 概率就可能不同。</p>
+</aside>
+<p>用一层线性映射说明。原来输出为 <code>W₀x</code>，加入 LoRA 后输出为 <code>W₀x + s·B(Ax)</code>。A 把输入投影到较小的 r 维，B 再映射到输出维度，s 控制增量的尺度。若这一层输入输出都是 4096 维，r 为 32，则两个矩阵共有 262,144 个参数，相当于原矩阵参数量的 1.56%。这个比例只描述示例中的单层。</p>
+<p>我做过的 BERT 分类也可以用 LoRA。两次实验的关键差别在于<strong>梯度依据什么产生</strong>。分类时有标签，交叉熵提高正确类别的概率。这里先采样，再拿相对奖励为所选 token 的梯度加权。通用模型即使会算题，也可能漏写答案、过度展开或不稳定地选择解法。奖励偏好什么，就可能把概率推向什么。</p>
 <h2 id="section-15">2.7 魔搭与 PyTRIO 实战</h2>
 <h3 id="section-16">重启后，终端明明显示虚拟环境却找不到包</h3>
 <p>终端前缀还写着 <code>(agentic-rl-lab)</code>，但 <code>which python</code> 指向 <code>/usr/local/bin/python</code>，版本退回 3.11.11。最初以为 1.3 GB 的依赖都丢了。检查后发现，项目留在 <code>/mnt/workspace</code>，而 <code>.venv/bin/python</code> 仍指向已经消失的 <code>/root/.local/share/uv/python/</code>。</p>
@@ -652,6 +723,10 @@ HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 python experiments/grpo/my-grpo.py \
 <p><strong>如何读最后一行</strong>
 Step 9 的 0.969 来自最后一次更新之前采到的回答。脚本在判分之后才更新参数。最终保存的 LoRA 还没有在这批题上重新作答，不能把 0.969 写成它的测试准确率。</p>
 </aside>
+<h3 id="focus-5">运行完成、发生更新和效果提升</h3>
+<aside class="aside question"><strong>我的疑问 · 日志已经显示保存权重，是否代表模型变好了？</strong><p>单步试跑给出了反例。全组满分，Datum 为 0，脚本依然完成保存。保存成功只验证了权重导出这一步。正式训练中出现了非空 Datum 和训练损失，才有训练实际执行的证据。能力变化还要让新旧模型回答同一批留出题。</p>
+</aside>
+<p>我会把一次实验分成三项验收。第一项检查题目、回答和旧概率能否对齐。第二项检查非退化组是否进入反向传播和优化器步骤。第三项比较固定题目上的净增分，同时保留新答对和新答错的样本。只比较第一个和最后一个 batch，会把题目难度差异当成参数更新的效果。</p>
 <h2 id="section-21">2.8 怎样衡量训练效果</h2>
 <p>本次可以确认模型完成了在线采样、筛选和 LoRA 更新。训练期间十个批次的题目不同，最后一步的 Loss 降到 0.0006，也无法单独证明模型学会了更多数学。</p>
 <p><strong>待做的对照</strong>　从本地 <code>test.parquet</code> 固定抽题并保存索引，分别用原始 Qwen3.5-4B 和这次 10 步的 LoRA 作答。两边固定 prompt、生成长度、采样参数和判分规则。原始模型仍可补测。</p>

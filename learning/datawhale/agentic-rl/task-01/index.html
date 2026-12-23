@@ -28,11 +28,15 @@
           <summary>本页目录</summary>
           <ol>
 <li class="toc-level-2"><a href="#section-1">01 实验环境</a></li>
+<li class="toc-level-3"><a href="#focus-1">环境里的四层依赖</a></li>
 <li class="toc-level-3"><a href="#section-2">重新打开终端</a></li>
 <li class="toc-level-3"><a href="#section-3">账号与连接</a></li>
 <li class="toc-level-3"><a href="#section-4">下载超时排查</a></li>
+<li class="toc-level-3"><a href="#focus-2">怎样判断下载失败在哪一步</a></li>
 <li class="toc-level-2"><a href="#section-5">02 策略与采样</a></li>
+<li class="toc-level-3"><a href="#focus-3">模型怎样从 logits 走到一条轨迹</a></li>
 <li class="toc-level-3"><a href="#section-6">我的三个自测问题</a></li>
+<li class="toc-level-3"><a href="#focus-4">在线采样与参数更新时间</a></li>
 <li class="toc-level-2"><a href="#section-7">03 奖励函数</a></li>
 <li class="toc-level-2"><a href="#section-8">04 组内优势</a></li>
 <li class="toc-level-3"><a href="#section-9">从四条回答算起</a></li>
@@ -43,6 +47,7 @@
 <li class="toc-level-2"><a href="#section-14">06 手算一次策略更新</a></li>
 <li class="toc-level-3"><a href="#section-15">更新前后对照</a></li>
 <li class="toc-level-3"><a href="#section-16">损失为零，梯度怎么算？</a></li>
+<li class="toc-level-3"><a href="#focus-5">奖励不能求导，模型怎么学</a></li>
 <li class="toc-level-2"><a href="#section-17">07 读懂训练日志</a></li>
 <li class="toc-level-3"><a href="#section-18">一次 GRPO 迭代</a></li>
 <li class="toc-level-3"><a href="#section-19">哪些参数更新了？</a></li>
@@ -63,6 +68,7 @@
 <strong>训练原理</strong>　<a href="#section-5">采样</a>　→　<a href="#section-7">判分</a>　→　<a href="#section-8">组内优势</a>　→　<a href="#section-11">概率比与梯度</a><br>
 <strong>实验复盘</strong>　<a href="#section-14">更新前后对照</a>　·　<a href="#section-17">训练循环与日志</a></p>
 
+<p><strong>疑问回看</strong>　<a href="#focus-1">环境为什么失效</a>　·　<a href="#focus-2">下载卡在哪</a>　·　<a href="#focus-3">同题为何不同答</a>　·　<a href="#focus-4">旧回答还能用吗</a>　·　<a href="#focus-5">奖励怎样传回梯度</a></p>
 <h2 id="section-1">01 实验环境</h2>
 <div class="note-table"><table>
 <thead>
@@ -91,6 +97,47 @@
 </tbody>
 </table></div>
 <p>教程里的“本地”在我的配置中指<strong>魔搭实例</strong>。魔搭 CPU 和 PyTRIO 分开计量。即便整组回答后来被过滤，采样也已经消耗了额度。训练前可在 <a href="https://pytrio.com/dashboard">PyTRIO 控制台</a> 查看余额和用量。</p>
+<h3 id="focus-1">环境里的四层依赖</h3>
+<aside class="aside question"><strong>我的疑问 · 明明进了虚拟环境，怎么还是找不到包？</strong><p>终端里的环境名只说明激活脚本改过提示符。真正决定能否导入包的是当前进程使用的解释器，以及它搜索的 site-packages 路径。</p>
+</aside>
+<p>我在魔搭先看到系统 Python 3.11.11，后来项目使用的是 3.13.18。两边都能运行 Python，却各自维护一套包。排查时按下面的顺序往下找。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>层次</th>
+<th>在这次实验中负责什么</th>
+<th>出错时先看什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>系统与挂载目录</td>
+<td>实例提供 CPU 和临时目录，工作区保存项目</td>
+<td>重启后原文件和软链接目标是否还在</td>
+</tr>
+<tr>
+<td>Python 解释器</td>
+<td>执行脚本，加载对应版本的二进制扩展</td>
+<td><code>python -c &quot;import sys; print(sys.executable)&quot;</code></td>
+</tr>
+<tr>
+<td>uv 与虚拟环境</td>
+<td>uv 按项目约束解析版本，锁文件记录确定的依赖，包安装到环境中</td>
+<td><code>pyproject.toml</code>、<code>uv.lock</code>、<code>.venv/pyvenv.cfg</code></td>
+</tr>
+<tr>
+<td>远端服务</td>
+<td>PyTRIO 运行模型，SwanLab 接收日志</td>
+<td>分开检查账号、可用模型、余额和日志上传结果</td>
+</tr>
+</tbody>
+</table></div>
+<p>重启后我用 <code>du</code> 看到 1.3 GB 的环境还在，执行 Python 却提示文件不存在。原因是解释器软链接指向已消失的 <code>/root/.local/</code>。换成系统 3.11 也无法安全复用 3.13 的二进制包。修复后我把启动入口放进了挂载目录。</p>
+<pre><code class="language-bash">source /mnt/workspace/activate_rl.sh
+cd /mnt/workspace/agentic-rl-lab-main
+readlink -f .venv/bin/python
+python -c &quot;import sys, pytrio; print(sys.executable, pytrio.__file__)&quot;
+</code></pre>
 <h3 id="section-2">重新打开终端</h3>
 <pre><code class="language-bash">cd /mnt/workspace/agentic-rl-lab-main
 source .venv/bin/activate
@@ -168,9 +215,18 @@ uv sync --frozen --project /tmp/agentic-rl-mirror
 <p><code>UV_PROJECT_ENVIRONMENT</code> 把安装位置指回原项目的 <code>.venv</code>。这组地址对应本次仓库的锁文件。</p>
 </details>
 
+<h3 id="focus-2">怎样判断下载失败在哪一步</h3>
+<p><strong>先看报错里最后访问的域名。</strong> 下载依赖要先从索引找到版本，再取对应的 wheel，最后安装。镜像首页返回 HTTP 200 只能验证第一个地址可访问。锁文件中的包地址、PyTorch 专用源、GitHub 重定向后的资源域名都可能走别的网络路径。</p>
+<p>我见过三种不同状态。进度条还在增长说明传输仍在继续。403 表示服务器拒绝了请求。出现重试耗尽并退出则说明本次同步未完成。即使终端已经打印了“创建虚拟环境”，还要用目标解释器实际导入所需包，才能验收环境。</p>
 <h2 id="section-5">02 策略与采样</h2>
 <p>对于一道数学题，状态 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>s</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">s_t</annotation></semantics></math></span> 是 prompt 和已经生成的 token，动作 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>a</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">a_t</annotation></semantics></math></span> 是下一步选中的 token。策略 <span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>π</mi><mi>θ</mi></msub><mo stretchy="false">(</mo><msub><mi>a</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>s</mi><mi>t</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\pi_\theta(a_t\mid s_t)</annotation></semantics></math></span> 给出当前上下文中各个候选 token 的概率。模型从 prompt 出发，逐步采样到回答结束，得到一条 <strong>rollout</strong>。</p>
 <p><strong>在线训练中反复变化的是模型自己生成的回答。</strong> 同一道 GSM8K 题目可以反复使用。模型更新后，用新权重重新回答这道题，生成的内容和采样概率都可能变化。</p>
+<h3 id="focus-3">模型怎样从 logits 走到一条轨迹</h3>
+<p>给定题目和已经写出的前缀，Transformer 在最后一个位置输出一行词表分数。把分数除以温度 T，再做 softmax，就得到采样分布。选中一个 token 后把它接到前缀末尾，再算下一步，直到结束标记或长度上限。<strong>一条轨迹就是这串依次作出的选择。</strong></p>
+<p>以两个候选为例。若原始分数之差为 ln 4，第一个候选的胜算是第二个的 4 倍。把温度从 1 调到 2，胜算变成 2 倍，概率从 80% 降到约 66.7%。降低温度会放大高分候选的优势。top-p 进一步截取累计概率达到阈值的最小高概率候选集合，再重新归一化。贪心解码直接选择最高分项。</p>
+<aside class="aside question"><strong>我的疑问 · 同一道题多采几次，究竟增加了什么？</strong><p>每条回答都让模型走过一条可能的路径。若第一步选中的概率是 0.8，第二步在这个前缀下选中的概率是 0.5，两步联合概率就是 0.4。记录 logprob 后，连乘变成相加。只保存文字会丢掉采样当时的概率，之后也就难以比较策略变化。</p>
+</aside>
+<p><strong>训练中的反馈从哪里来？</strong> 发出 token 后，前缀随之改变，这就是状态转移。数学题的判分器通常等回答结束才给分。得分要沿着这条轨迹影响多个选择，因此一句错误推理也可能跟着正确答案获得鼓励。这个难点叫信用分配。</p>
 <h3 id="section-6">我的三个自测问题</h3>
 <details class="aside question"><summary>为什么同一个模型面对相同的问题，能给出不同回答？</summary>
 <p><strong>我的回答</strong>　因为每次生成下一个 token 都是根据概率分布随机采样的，所以可能得到不同的回答。</p>
@@ -185,6 +241,9 @@ uv sync --frozen --project /tmp/agentic-rl-mirror
 <p>判断时比较两个版本：生成这批回答时的策略，以及这次更新前的策略。同步脚本在每轮开始用当前权重建立采样客户端，再生成一批新回答。</p>
 </details>
 
+<h3 id="focus-4">在线采样与参数更新时间</h3>
+<p>判断 on-policy，先问“这批动作是谁采的”。同步训练让采样器读取更新前的权重，生成回答，再更新一次。下一轮刷新采样器后，模型就能在自己新出现的前缀上继续学习。题目可以来自固定数据集，回答仍可以在线生成。</p>
+<p><strong>异步有两种情形。</strong> 同一版本的模型并发回答多道题，只改变等待时间。若采样和更新并行推进，旧版本生成的回答可能在参数更新后才到达。概率比能对采到的动作重新加权，但一次逐 token 加权并不能保证消除整条轨迹的分布差异。</p>
 <h2 id="section-7">03 奖励函数</h2>
 <p><strong>同一道题</strong>　小明有 3 个苹果，又得到 5 个，一共有几个？　<strong>标准答案</strong>　<code>8</code></p>
 <p>脚本从 GSM8K 的 <code>####</code> 后取标准答案，从模型回答里取<strong>最后一个</strong> <code>\boxed{...}</code>。两边都去掉逗号、首尾空白和末尾英文句点，再逐字比较。匹配得 1 分，提取失败或不匹配得 0 分。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/grpo/01-demo-sync.py#L299-L325">判分源码</a></p>
@@ -467,6 +526,9 @@ P_{\mathrm{new}}(8)&amp;=\sigma(0.1)\approx0.525
 <p><strong><span class="katex"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">]</mo></mrow><annotation encoding="application/x-tex">[0,0]</annotation></semantics></math></span></strong>　每个优势都为零，每一项奖励梯度都被乘以 0。同步脚本跳过整组。</p>
 </aside>
 
+<h3 id="focus-5">奖励不能求导，模型怎么学</h3>
+<p>判分器可以是一段字符串匹配代码。对它求导没有意义，模型可以求导的是自己给所选动作分配的 logprob。把优势当作固定权重，一个位置的策略梯度损失可写成 <code>−A × log p</code>。在新旧策略相同的一刻，它与后文重要性采样目标给出的局部梯度一致。</p>
+<p>对被选中 token 的原始分数 z 求导，结果为 <code>−A × (1 − p)</code>。当 p 等于 0.8、A 等于 0.5 时，导数为 −0.1，梯度下降会提高 z。把优势改成 −0.5，导数变为 +0.1。这个例子说明了反馈如何穿过 softmax 回到可训练参数，也说明了对 logprob 和对原始分数求导为何得到不同数值。</p>
 <h2 id="section-17">07 读懂训练日志</h2>
 <h3 id="section-18">一次 GRPO 迭代</h3>
 <div class="group-flow" role="group" aria-label="根据组内奖励筛选回答"><span>同题采样</span><span>逐条判分</span><strong>组内有分差？</strong><div><span>有 · 保留整组</span><span>无 · 跳过整组</span></div></div>

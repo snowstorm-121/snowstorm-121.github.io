@@ -35,13 +35,17 @@
           <summary>本页目录</summary>
           <ol>
 <li class="toc-level-2"><a href="#section-1">3.1 从几何图到训练样本</a></li>
+<li class="toc-level-3"><a href="#focus-1">图片怎样占据序列位置</a></li>
 <li class="toc-level-2"><a href="#section-2">3.2 同一道题的两次试跑</a></li>
+<li class="toc-level-3"><a href="#focus-2">长度上限怎样改变奖励</a></li>
 <li class="toc-level-2"><a href="#section-3">3.3 读懂 100 步训练日志</a></li>
 <li class="toc-level-3"><a href="#section-4">训练终端原图</a></li>
 <li class="toc-level-2"><a href="#section-5">3.4 用同一套题比较两份权重</a></li>
 <li class="toc-level-3"><a href="#section-6">评测终端原图</a></li>
+<li class="toc-level-3"><a href="#focus-3">把准确率拆成两道关</a></li>
 <li class="toc-level-2"><a href="#section-7">3.5 把 100 题逐一配对</a></li>
 <li class="toc-level-2"><a href="#section-8">3.6 魔搭环境与实验记录</a></li>
+<li class="toc-level-3"><a href="#focus-4">魔搭重启后，实验到底留在哪里</a></li>
 <li class="toc-level-2"><a href="#section-9">3.7 用 SwanLab 回看训练过程</a></li>
 <li class="toc-level-3"><a href="#section-10">奖励掉下去时，先看格式</a></li>
 <li class="toc-level-3"><a href="#section-11">为什么后期得分很高，能训练的回答却变少了</a></li>
@@ -60,6 +64,7 @@
 <p><strong>实验</strong>　<a href="#section-1">图文输入</a>　→　<a href="#section-2">单步验证</a>　→　<a href="#section-3">训练原图</a><br>
 <strong>复盘</strong>　<a href="#section-5">评测原图</a>　·　<a href="#section-7">逐题对照</a>　·　<a href="#section-8">踩坑与留档</a>　·　<a href="#section-9">训练曲线</a>　·　<a href="#section-12">实验费用</a></p>
 <hr>
+<p><strong>疑问回看</strong>　<a href="#focus-1">图片占几位</a>　·　<a href="#focus-2">全零先查什么</a>　·　<a href="#focus-3">评测为何只答一次</a>　·　<a href="#focus-4">重启后去哪找记录</a></p>
 <h2 id="section-1">3.1 从几何图到训练样本</h2>
 <p>Task 2 的 GSM8K 只需要读文字。这次每道 GeoQA 题有一张几何图、一段题干和四个选项。标准选项留给判分函数。想弄清图片怎样参与训练，可以沿着一道题走一遍。</p>
 <ol>
@@ -70,6 +75,11 @@
 <li><strong>更新。</strong> 跳过奖励完全相同的组。PyTRIO 用其余样本更新 LoRA 参数，后续采样使用更新过的策略。原始 Qwen3.5-4B 的基础权重保持冻结。</li>
 </ol>
 <p>图像影响模型下一步生成什么，但图片本身没有单独的“看图得分”。即使模型猜中选项，也能拿到与完整推导相同的奖励。</p>
+<h3 id="focus-1">图片怎样占据序列位置</h3>
+<p>图像处理器根据模型配置调整图像尺寸、切分图块，视觉编码器再把图像信息转换成语言模型可以利用的向量。模型预测答案时，注意力能读取前文的视觉信息和题目文字。分词器处理文字，图像处理器决定图片怎样进入模型。上次文字实验缓存了 tokenizer，仍可能缺少视觉预处理配置。</p>
+<p>在 PyTRIO 里，一张图可以封装成一个 ImageChunk。<strong>一个对象可以占很多序列位置。</strong> 估算长度时要把文字 token 数和图像实际占用的位置数相加，不能直接数 Python 列表里有几个对象。</p>
+<p>假设图片前后分别有 10 和 20 个文本 token，图片占 64 个位置。整个提示占 94 位，第一枚回答 token 由下标 93 的位置预测。若把图片误算成 1 位，后面的目标和优势就会错开 63 位。这也是本地处理器配置必须与服务端一致的原因。</p>
+<p><strong>提示部分优势为零，图像为什么还有用？</strong> 某个回答 token 的概率以图文前缀为条件。换一张图，即使文字相同，这个概率也可能改变。屏蔽提示位置的直接损失，仍然允许回答位置利用图片。仅凭最终选项正确，无法判断模型究竟有没有用到图像。要检验这一点，还可以在同一批题上做遮图或换图对照，本次没有做这项实验。</p>
 <h2 id="section-2">3.2 同一道题的两次试跑</h2>
 <p><strong>GeoQA 9419</strong>　平行四边形 ABCD 中，∠A = 125°，P 在 BC 上，PE 垂直于 AB，垂足为 E。求 ∠CPE，标准选项为 B。</p>
 <p>先算 ∠B = 55°，再由直角三角形 PEB 得到 ∠BPE = 35°。PB 和 PC 是反向射线，所以 ∠CPE = 180° − 35° = <strong>145°</strong>。模型还要把对应的选项写成 <code>\boxed{B}</code>。</p>
@@ -125,6 +135,11 @@
 优势   = [0.25, 0.25, 0.25, -0.75]
 </code></pre>
 <p><strong>为什么有 4 条 Datum，明明只答对了 3 条？</strong> 第四条提供了负优势。它也参与更新，给这条生成轨迹上的 token 施加降低概率的压力。奖励函数无法定位是哪一句推理出了问题。</p>
+<h3 id="focus-2">长度上限怎样改变奖励</h3>
+<aside class="aside question"><strong>我的疑问 · 四条回答全是 0 分，应该先改学习率吗？</strong><p>先看生成长度、最后一句和判分器返回的 predicted。第一次上限是 256，四条的平均长度也达到 256，说明每条都碰到了上限。此时 Datum 为零，调大学习率也没有梯度可放大。</p>
+</aside>
+<p>实际排查时，我先把 0 分分成三类。文本停在半句话，优先查长度上限和停止原因。已经写出结论但提取失败，检查输出模板与解析规则。成功提取却选错，回看题意、图形和推导。三类问题在二元奖励里都记作 0，处理方法却不同。</p>
+<p>第二次上限放宽到 768 后，三条回答完成了最终选项。两次都是训练更新前采到的回答，且每次都重新采样。这个对照支持“长度预算会影响能否交卷”的判断，不能把从 0 到 0.75 的变化算成一次参数更新的收益。</p>
 <h2 id="section-3">3.3 读懂 100 步训练日志</h2>
 <p>GeoQA 训练集共 3,503 题。正式训练按教程配置运行，两次单步验证单独记录。</p>
 <div class="note-table"><table>
@@ -266,6 +281,15 @@
 <p>这里的准确率以全部 100 题为分母。格式通过率只看能否提取出选项。比如标准答案是 B，输出 <code>\boxed{C}</code> 通过格式检查，准确率仍记 0。</p>
 <h3 id="section-6">评测终端原图</h3>
 <p><a href="vision-grpo-eval.png" title="查看原图"><img src="vision-grpo-eval.png" width="2126" height="1172" loading="lazy" style="width:100%;height:auto" alt="同一批 GeoQA 测试题上的 Base 与 Step 100 评测命令、准确率和格式通过率"></a></p>
+<h3 id="focus-3">把准确率拆成两道关</h3>
+<p>只要评分要求先解析出选项，答对事件就一定包含在可解析事件中。由条件概率可得下面的恒等式。</p>
+<pre><code class="language-text">总体准确率 = 可解析比例 × 可解析回答中的正确率
+Base       = 75/100 × 73/75 = 73%
+Step 100   = 88/100 × 83/88 = 83%
+</code></pre>
+<p>训练后的模型有更多回答进入判分范围。新增的可解析回答可能更难，所以第二项从 97.3% 变成 94.3%，仍然可以和总分上升同时发生。直接比较这两个百分比会混入题目集合的变化，下一步要固定题目 ID。</p>
+<aside class="aside question"><strong>我的疑问 · 为什么评测时每题只答一次，训练时每题却要答八次？</strong><p>训练需要同题差异来计算优势。这里的评测关心按统一解码设置回答一次能答对多少题。若让模型答八次，只要有一次答对就计分，衡量的就是八次尝试内至少成功一次的能力，不能与单次准确率直接比较。</p>
+</aside>
 <h2 id="section-7">3.5 把 100 题逐一配对</h2>
 <p>按题目 ID 对齐两份 JSON，核对标准答案后，先数出两次都对 70 题、由错转对 13 题、由对转错 3 题、两次都错 14 题。这里的“错”包含未解析。把这两种失败拆开，能还原出下面的完整分布。</p>
 <p><strong>行表示训练前，列表示训练后。</strong> 每个格子都是题数。</p>
@@ -352,6 +376,42 @@
 <li><code>train-local.py</code>、<code>eval-local.py</code> 使用图像处理器目录 <code>/mnt/workspace/.cache/modelscope/Qwen/Qwen3.5-4B</code>。</li>
 <li><code>eval-base.json</code>、<code>eval-step100.json</code> 保存每题输出。以后更换判分规则时，可以先用这两份文件重新判分，无需重新采样。</li>
 </ul>
+<h3 id="focus-4">魔搭重启后，实验到底留在哪里</h3>
+<aside class="aside question"><strong>我的疑问 · 实例只有四小时，关机后还能看到训练过程、重新评测或接着训练吗？</strong><p>这三件事对应不同记录。先确认要恢复哪一步，再找对应文件或服务。登录成功也不意味着上次的训练进程还在运行。</p>
+</aside>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>我想做什么</th>
+<th>去哪里找</th>
+<th>能恢复到哪一步</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>看训练发生过什么</td>
+<td>SwanLab 上已同步的运行记录、工作区终端日志</td>
+<td>看各步指标、参数和报错</td>
+</tr>
+<tr>
+<td>换判分规则</td>
+<td>两份评测 JSON</td>
+<td>保留原回答，离线重新解析</td>
+</tr>
+<tr>
+<td>让模型回答新题</td>
+<td>PyTRIO 的 Sampler 路径</td>
+<td>加载指定步骤的采样权重</td>
+</tr>
+<tr>
+<td>接续训练</td>
+<td>PyTRIO 的 State 路径及原训练配置</td>
+<td>在脚本支持时恢复训练状态，另核对步数、数据顺序和随机状态</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>SwanLab 在这次实验里做了什么？</strong> 每步脚本把指标和步号交给它，页面据此画曲线。3,599 条上传记录里有多个指标，不能据此计算更新次数。保留链接可以回看已同步的数据。远端权重仍取决于平台的存储和保留期限。</p>
+<p>我也问过是否需要给 SwanLab 充值。核算这次支出时，应把实验跟踪服务和模型计算分开。后面账单的项目是 PyTRIO 模型 Token，无法用它推算 SwanLab 的套餐或用量。</p>
 <h2 id="section-9">3.7 用 SwanLab 回看训练过程</h2>
 <p>测试集告诉我，训练后多答对了 10 题。打开 <a href="https://swanlab.cn/@snowstorm/agentic-rl-lab-vision-grpo/runs/0sp3hfsy">SwanLab 实验记录</a>，我还想弄清楚两件事。模型拿不到分时，有多少回答连选项都没交出来？模型频频拿满分时，还有多少回答能用来更新策略？</p>
 <p>训练脚本每步调用 <code>swanlab.log</code> 记录指标。下图横轴从 0 到 99，分别对应终端的第 1 到第 100 步。每个点汇总了 8 道训练题、64 条回答，和固定测试集的 100 道题分开看。</p>

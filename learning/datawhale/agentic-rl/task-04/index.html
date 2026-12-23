@@ -35,15 +35,22 @@
           <summary>本页目录</summary>
           <ol>
 <li class="toc-level-2"><a href="#section-1">4.1 学生采样与教师打分</a></li>
+<li class="toc-level-3"><a href="#focus-1">为什么要让学生先走一遍</a></li>
 <li class="toc-level-3"><a href="#section-2">学生每回答一次，教师都要打分吗？</a></li>
 <li class="toc-level-2"><a href="#section-3">4.2 逐 token 概率对齐</a></li>
+<li class="toc-level-3"><a href="#focus-2">用 PyTorch 看清教师到底取了哪一个数</a></li>
 <li class="toc-level-3"><a href="#section-4">为什么有时切 100，有时切 99？</a></li>
 <li class="toc-level-2"><a href="#section-5">4.3 Reverse KL 与采样估计</a></li>
+<li class="toc-level-3"><a href="#focus-3">KL 的方向由谁来加权</a></li>
 <li class="toc-level-3"><a href="#section-6">两个 logprob 相减，求和和概率加权去了哪里？</a></li>
+<li class="toc-level-3"><a href="#focus-4">我漏看的那一步是取期望</a></li>
 <li class="toc-level-2"><a href="#section-7">4.4 优势与策略更新</a></li>
 <li class="toc-level-3"><a href="#section-8">为什么要把差值取负？</a></li>
+<li class="toc-level-3"><a href="#focus-5">从 KL 的导数推到 Advantage</a></li>
 <li class="toc-level-3"><a href="#section-9">同一条回答里有两次概率比较</a></li>
+<li class="toc-level-3"><a href="#focus-6">为什么不能把两列旧分数直接当损失</a></li>
 <li class="toc-level-2"><a href="#section-10">4.5 实验准备与验收计划</a></li>
+<li class="toc-level-3"><a href="#focus-7">这次实验有多重要，三到五元够吗</a></li>
           </ol>
         </details>
       </aside>
@@ -59,6 +66,7 @@
 <p><strong>流程</strong>　<a href="#section-1">采样与打分</a>　→　<a href="#section-3">概率对齐</a>　→　<a href="#section-5">采样估计</a><br>
 <strong>更新</strong>　<a href="#section-7">优势与策略更新</a>　·　<a href="#section-10">实验准备</a></p>
 <hr>
+<p><strong>疑问回看</strong>　<a href="#focus-1">为什么学生先答</a>　·　<a href="#focus-2">教师怎样取分</a>　·　<a href="#focus-3">KL 为何有方向</a>　·　<a href="#focus-4">概率加权去哪了</a>　·　<a href="#focus-5">优势为何取负</a>　·　<a href="#focus-6">为什么要重新前向</a>　·　<a href="#focus-7">费用能确定吗</a></p>
 <h2 id="section-1">4.1 学生采样与教师打分</h2>
 <p>假设题目是“每个苹果 3 元，买 5 个共花多少钱？”学生生成了 <code>3 + 5 = 8</code>。为方便手算，假设数字和符号各占一个 token，下面的概率均为示例。</p>
 <div class="note-table"><table>
@@ -104,6 +112,10 @@
 </tbody>
 </table></div>
 <p>教师很少会在这里选加号。一旦前缀已经写成了 <code>3 + 5 =</code>，接着写 <code>8</code> 又很合理。<strong>整道题答错了，最后一个 token 仍然可以得到正优势。</strong> 教师概率描述给定前缀后的选择倾向，不能当作每一步推理正确的证明。</p>
+<h3 id="focus-1">为什么要让学生先走一遍</h3>
+<p><strong>蒸馏</strong>把教师的行为当作学生的学习目标。若学习材料只含教师写好的正确解法，学生练习的多是正确前缀。一旦学生独立生成了 <code>3 +</code>，它就走到了训练材料里可能很少见的状态。训练时常见的上下文和推理时实际遇到的上下文不同，这就是这里关心的分布偏移。</p>
+<p>OPD 让当前学生把这些前缀采出来，教师沿途打分。题目可以提前固定。判断是否在线，要看回答由哪个版本的学生生成。教师可以冻结，学生每轮更新后仍需刷新采样权重。刷新间隔越长，轨迹来自较旧策略的可能性越大。</p>
+<p>这里也有局限。假如学生几乎从不选择乘号，单条轨迹里就很难直接看到教师对乘号的偏好。教师压低了加号的相对评价，只说明这条路不受偏好，其他候选怎样分配概率还受采样覆盖、softmax 和参数共享影响。</p>
 <h3 id="section-2">学生每回答一次，教师都要打分吗？</h3>
 <p>训练中，每条用于蒸馏的回答都需要对应的教师反馈。假设每步 8 题、每题 4 条回答，就有 32 条轨迹需要打分。请求可以并发，教师也可以在一次前向计算中给一条完整轨迹的多个位置打分。学生独立部署后可以直接回答用户。</p>
 <p>学生生成时还不知道下一个 token，只能逐步采样。教师拿到完整序列后，因果注意力掩码保证每个预测位置只能读取当时可见的前缀。这样既能并行计算，又不会提前看到目标答案。</p>
@@ -152,6 +164,16 @@ assert len(student_lps) == len(teacher_lps) == len(completion_ids)
 assert all(x is not None for x in teacher_lps)
 </code></pre>
 <p><strong>长度相同只是第一步。</strong> 同一个下标还要对应同一段前缀和同一个目标 token。直接复用学生的 ID 序列时，两边的词表、分词规则和特殊 token 约定必须兼容。</p>
+<h3 id="focus-2">用 PyTorch 看清教师到底取了哪一个数</h3>
+<p>把学生已经写好的完整文本作为输入，教师一次得到形状为 [B, L, V] 的 logits。B 是序列数，L 是序列长度，V 是词表大小。下面只演示等长、无填充的输入。实际实验由远端服务完成这段计算。</p>
+<pre><code class="language-python">with torch.no_grad():
+    logits = teacher(input_ids).logits[:, :-1, :]
+    targets = input_ids[:, 1:]
+    logp = torch.log_softmax(logits, dim=-1)
+    selected = logp.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
+    teacher_lps = selected[:, prompt_len - 1:]
+</code></pre>
+<p><code>log_softmax</code> 在词表维度归一化。每行有 V 个分数，<code>gather</code> 用学生实际选中的 ID 取其中一个，结果为 [B, L−1]。如果在这里改成 <code>argmax</code>，拿到的是教师最想选的 ID，就回答不了“教师愿意给学生已经写下的加号多少概率”这个问题。</p>
 <h3 id="section-4">为什么有时切 100，有时切 99？</h3>
 <p>假设题目占 100 个 token，回答占 5 个。第一枚回答 token 的序列下标是 100，负责预测它的却是下标 99 的输出。</p>
 <div class="note-table"><table>
@@ -174,6 +196,31 @@ assert all(x is not None for x in teacher_lps)
 </table></div>
 <p>构造训练 Datum 时，输入为完整序列去掉最后一枚 token。上例保留 104 个预测位置，前 99 个位置的优势置零，最后 5 个位置填入各自的优势。题目仍参与上下文计算。</p>
 <h2 id="section-5">4.3 Reverse KL 与采样估计</h2>
+<h3 id="focus-3">KL 的方向由谁来加权</h3>
+<p>固定前缀，记学生分布为 S，教师分布为 T。在同一词表上，KL 衡量用另一个分布描述样本时，平均多付出多少负对数概率。使用自然对数时单位为 nat。若两个分布一致，每项对数比都为零。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>目标</th>
+<th>完整求和</th>
+<th>哪些差异被赋予更大权重</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Forward KL</td>
+<td>Σ T(x) ln[T(x)/S(x)]</td>
+<td>教师经常选择、学生却很少选择的项</td>
+</tr>
+<tr>
+<td>Reverse KL</td>
+<td>Σ S(x) ln[S(x)/T(x)]</td>
+<td>学生经常选择、教师却很少选择的项</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>调换顺序为什么会改变结果？</strong> 若 S 为 [0.9, 0.1]，T 为 [0.5, 0.5]，反向 KL 约为 0.368，正向 KL 约为 0.511。交换分布同时改变了对数比和每一项的权重。后面的二选一例子恰好对称，光看它很容易误以为两种方向总相同。</p>
+<p>本实验从学生采样，正好能用这些样本估计按 S 加权的期望。这里假定抽样分布和公式中的 S 一致。若温度或截断采样改变了实际分布，分析估计量时需要先核对服务返回的 logprob 对应哪个分布。</p>
 <h3 id="section-6">两个 logprob 相减，求和和概率加权去了哪里？</h3>
 <p>先固定同一个前缀，假设只有 A、B 两个候选。用 S 表示学生分布，T 表示教师分布。以下使用自然对数。</p>
 <div class="note-table"><table>
@@ -211,6 +258,20 @@ assert all(x is not None for x in teacher_lps)
 </code></pre>
 <p><strong>加权体现在采样频率里，求和体现在对多次采样结果取平均的过程中。</strong> 如果这次抽到 7 个 A、3 个 B，估计值就变成约 0.555。采样本身有波动，再乘一次 S(x) 反而会重复加权。</p>
 <p>完整 KL 非负。只抽到 B 时，记录的差值是 −1.386，有限样本的均值也可能为负。实际回答每生成一个 token，上下文都会变化。整段回答的平均差值描述沿途多个位置，不能解释为对同一前缀反复采样得到的精确 KL。</p>
+<h3 id="focus-4">我漏看的那一步是取期望</h3>
+<aside class="aside question"><strong>我的疑问 · 代码只有两列相减，为什么找不到求和号？</strong><p>算每个 token 的反馈时，需要保留差异发生的位置。做统计时才把这些项聚合成平均值。若先把整条回答平均成一个数再广播，前面选错运算符和后面算对加法就会收到相同信号。</p>
+</aside>
+<pre><code class="language-python">from math import log
+
+student = [0.8, 0.2]
+teacher = [0.2, 0.8]
+delta = [log(s / t) for s, t in zip(student, teacher)]
+exact = sum(s * d for s, d in zip(student, delta))
+draws = [0] * 7 + [1] * 3
+estimate = sum(delta[i] for i in draws) / len(draws)
+print(round(exact, 3), round(estimate, 3))  # 0.832 0.555
+</code></pre>
+<p>把 draws 改成只抽到一次 B，估计项会变成 −1.386。完整 KL 非负是对整个分布取期望后的性质。离散分布下可以用 <code>−ln u ≥ 1−u</code> 验证，将 u 换成 T/S，再按 S 求和，就得到下界 Σ(S−T) = 0。这里假设各项概率都为正。</p>
 <h2 id="section-7">4.4 优势与策略更新</h2>
 <h3 id="section-8">为什么要把差值取负？</h3>
 <p>训练希望减小学生相对教师的反向 KL。对固定前缀，若某个候选在学生那里出现得过于频繁，就希望降低它的概率。用下面的符号约定，正优势鼓励该选择，负优势抑制该选择。</p>
@@ -220,6 +281,17 @@ assert all(x is not None for x in teacher_lps)
 </code></pre>
 <p>我第一次判断时，看到学生给出了 0.8，就以为应该继续提高它的概率。漏掉的是教师只给了 0.2。代入公式得到 <code>ln(0.2 / 0.8) ≈ −1.386</code>。如果学生采到 B，优势就变成了 +1.386。</p>
 <p><strong>为什么这样更新能减小 KL？</strong> 在固定上下文中，把学生对 A 的概率从 0.8 降到 0.7，B 的概率随之升到 0.3。用同一个教师分布重新计算，完整 KL 从约 0.832 降到了 0.583。这是一个方向正确的例子。实际模型共享参数，一次更新会同时影响多个位置。</p>
+<h3 id="focus-5">从 KL 的导数推到 Advantage</h3>
+<aside class="aside question"><strong>我的疑问 · 取负号能解释方向，为什么这个数恰好能当策略梯度的权重？</strong><p>固定一个前缀，把学生概率写作 S，教师概率 T 固定。对完整 KL 求导，再把概率的导数写成对数概率的导数，就能看到这个权重从哪里来。</p>
+</aside>
+<pre><code class="language-text">D = Σ S ln(S/T)
+∇D = Σ [ln(S/T) + 1] ∇S
+   = Σ ln(S/T) ∇S                 因为 Σ∇S = ∇1 = 0
+   = Σ S ln(S/T) ∇ln S            因为 ∇S = S ∇ln S
+−∇D = E_S[(ln T − ln S) ∇ln S]
+</code></pre>
+<p>为了减小 D，参数沿最后一行的方向更新。策略梯度中乘在 ∇ln S 前面的数就是这里使用的优势。<strong>我的第一次误判是选了 A，以为学生已有 80% 的把握，就应该继续强化。</strong> 教师只给 20% 时，乘在梯度前的权重为负，正好把更新方向反过来。</p>
+<p>这个推导限定在固定前缀。实际脚本把采样时的差值存为常量，用当前学生重新计算的 logprob 求梯度。它给出逐位置的更新信号，没有在这里推导某个早期选择对所有未来前缀的影响。单次更新也不保证每个位置的 KL 都下降。</p>
 <h3 id="section-9">同一条回答里有两次概率比较</h3>
 <div class="note-table"><table>
 <thead>
@@ -266,6 +338,14 @@ assert all(x is not None for x in teacher_lps)
 </tbody>
 </table></div>
 <p>刚开始更新时 ratio 等于 1，损失仍然随当前概率变化，所以梯度可以非零。表中第二行只是试算，优化器不会直接把概率指定成 0.7。更新后刷新学生采样器，再生成下一轮回答。</p>
+<h3 id="focus-6">为什么不能把两列旧分数直接当损失</h3>
+<p>采样时保存的学生分数和教师返回的分数都是普通数值。直接求它们差值的均值，可以写入日志，却没有连接当前学生参数的计算图。重新前向得到当前 logprob，才有能传回 LoRA 的梯度路径。</p>
+<pre><code class="language-python"># 示意一个位置。x 是当前学生的 logprob，old 和 teacher_lp 已固定
+advantage = (teacher_lp - old).detach()
+ratio = (x - old.detach()).exp()
+loss = -ratio * advantage
+</code></pre>
+<p>当 x 与 old 数值相同时，ratio 为 1，对 x 的导数也为 1。若把分母也换成同一个可求导的 x，表达式变成 exp(x−x)，始终为 1，梯度就断了。这个错误和 Task 2 里我担心的“新旧概率都用同一个模型算”直接相关。关键在于旧值是否忠实记录了采样分布，并在更新时固定。</p>
 <h2 id="section-10">4.5 实验准备与验收计划</h2>
 <aside class="aside note"><strong>进度</strong><p>本节记录教程配置和验证计划。尚未运行 Task 4 的训练与评测，前面的手算数值均为教学示例。</p>
 </aside>
@@ -297,6 +377,13 @@ assert all(x is not None for x in teacher_lps)
 </table></div>
 <p>实验前先核对登录状态、当前可用模型、费率和余额，再确认分词器兼容。最低成本的远端验证可以只取一道短题、生成一条短回答，检查两列 logprob 的长度、位置和优势符号。采样与教师打分都可能计费，确认后再执行。</p>
 <p><strong>最后怎样判断学生有没有学得更好？</strong> 训练脚本只读取题目，无法直接报告数学正确率。计划固定一批未参与训练的题目，保持提示模板、解码参数和长度上限一致，对比基础模型和训练后的学生。沿用 Task 3 的配对方法，分别统计答对、选错或算错、未解析的题目，再抽查变化样本。这样可以区分师生偏好更接近、输出格式改善和数学得分提高这三个结果。</p>
+<h3 id="focus-7">这次实验有多重要，三到五元够吗</h3>
+<aside class="aside question"><strong>我的疑问 · 已经跑过 GRPO，这次再花钱，最值得验证什么？</strong><p>最值得看的是同一条真实回答中，不同 token 能否拿到方向相反的优势。即便每题只有一条回答，也可以检查师生评分、优势和训练位置是否逐项对齐。一次单步验证只能验收这条计算链路。</p>
+</aside>
+<p>教程的单步示例是 1 题、1 条回答、上限 128 tokens。十步示例每步 4 题，每题 4 条，最多生成 81,920 个 token。这个上限没有计入提示、教师对完整序列的打分、学生训练和额外评测。</p>
+<p><strong>预算纠正</strong>　我曾问三到五元能否完成全部实验。这个数字依赖历史费率、假设的题目长度和教师计费方式。教师打分的计费口径没有核实，独立评测也尚未计入，不能把估算当作总价上限。实验时应记录单步用量和各项单价，再分别估算训练和评测。</p>
+<p>观察 SwanLab 时，把平均 KL 估计值、离散程度、生成长度和有效 Datum 放在一起。若平均差值下降，同时回答大幅变短，模型也许只是提前结束，避开了分歧较大的推理步骤。只有再看固定留出题上的正确率、格式和原文，才能解释这次变化。</p>
+
         </div>
       </article>
     </div>
