@@ -196,6 +196,13 @@
               <input id="hero-search-input" name="q" type="search" placeholder="Google 搜索…" autocomplete="off">
               <button type="submit" aria-label="搜索"><span aria-hidden="true">⌕</span></button>
             </form>
+            <button id="dive-open" type="button" aria-haspopup="dialog" aria-controls="dive-dialog">
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6" opacity=".6"/>
+                <path d="M12 12V2a10 10 0 0 1 8 4Z" fill="currentColor" fill-opacity=".32"/>
+                <circle cx="8" cy="15" r="1.5" fill="currentColor"/>
+              </svg>深海漫游
+            </button>
             <p id="search-status" aria-live="polite"></p>
           </div>
           <div class="origin-quote-status" aria-hidden="true">
@@ -579,6 +586,75 @@
       <span class="sr-only">展开音乐面板</span>
     </button>
   </aside>
+  <dialog id="dive-dialog" aria-labelledby="dive-heading">
+    <div class="dive-scene">
+      <svg class="dive-water" viewBox="0 0 720 440" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <radialGradient id="dive-glow" cx=".55" cy="0" r=".96">
+            <stop stop-color="#ccfff4"/><stop offset=".11" stop-color="#48d5cd"/><stop offset=".36" stop-color="#10678a"/><stop offset=".7" stop-color="#103660"/><stop offset="1" stop-color="#081929"/>
+          </radialGradient>
+          <linearGradient id="dive-light" x2="0" y2="1"><stop stop-color="#eaffe9" stop-opacity=".52"/><stop offset="1" stop-color="#65ffd8" stop-opacity="0"/></linearGradient>
+          <pattern id="dive-snow" width="137" height="103" patternUnits="userSpaceOnUse" fill="#c5fffb">
+            <circle cx="24" cy="48" r="1.6"/><circle cx="75" cy="16" r=".8"/><circle cx="50" cy="91" r="1"/><circle cx="124" cy="65" r="1.1"/><circle cx="108" cy="27" r=".8"/>
+          </pattern>
+          <path id="dive-fish" d="M0 0Q10-9 22-2L30-6 28 0 30 6 22 2Q10 9 0 0"/>
+          <path id="dive-reef" d="M0 0q-16-43-8-80m4 55q-28-15-24-46m22 33q20-12 22-32m-23 9q-16-16-12-32m27 40 2-27m-14 70q28-11 32-36"/>
+        </defs>
+        <path fill="url(#dive-glow)" d="M0 0H720V440H0z"/>
+        <path fill="url(#dive-light)" d="M288 0 25 220 328 0M344 0 94 295 383 0M395 0 238 359 407 0M425 0 416 239 461 0M490 0 630 287 512 0"/>
+        <path fill="#d2ffef" opacity=".65" d="M60 0H670l-113 5-56-2-63 8-41-5-90 9 28-9-86 4 14-4zM286 21l120-10-52 9zM428 18l60-8 67 4-80 1z"/>
+        <path fill="#092642" opacity=".62" d="M0 173 87 257 107 250 151 307 175 298 265 393 402 430 514 348 556 355 643 202 668 217 720 145V440H0Z"/>
+        <g class="dive-school" fill="#062139" opacity=".75">
+          <use href="#dive-fish" x="510" y="83"/><use href="#dive-fish" x="558" y="69"/><use href="#dive-fish" x="548" y="99"/>
+          <use href="#dive-fish" transform="translate(592 85) scale(.72)"/><use href="#dive-fish" transform="translate(580 112) scale(.6)"/>
+          <use href="#dive-fish" transform="translate(601 60) scale(.6)"/>
+        </g>
+        <path class="dive-snow" fill="url(#dive-snow)" opacity=".56" d="M0-30H720V440H0z"/>
+        <path fill="#081b30" d="M0 239 38 250 67 313 94 327 99 357 152 368 189 412 342 440H720V222L678 258 661 321 620 346 597 385 565 387 536 408 428 440H0Z"/>
+        <g fill="none" stroke="#061623" stroke-width="6" stroke-linecap="round">
+          <use href="#dive-reef" transform="translate(64 365)"/><use href="#dive-reef" transform="translate(131 405) scale(.56)"/><use href="#dive-reef" transform="translate(681 368) scale(-1.1 1.1)"/>
+        </g>
+        <path fill="#05131f" d="M0 318q78 54 111 62t85 46l96 14H0ZM720 284q-46 101-115 118l-93 38h208Z"/>
+        <path d="M238 88C238 113 418 120 418 148S310 179 310 208 432 233 432 268 266 295 266 328 396 355 396 388" fill="none" stroke="#bbfff6" stroke-dasharray="3 6" opacity=".55"/>
+      </svg>
+      <h2 id="dive-heading">深海漫游</h2>
+      <button id="dive-close" aria-label="关闭深海漫游">×</button>
+      <svg class="dive-sub" viewBox="0 0 100 58" aria-hidden="true">
+        <defs>
+          <linearGradient id="dive-gold" x2="0" y2="1"><stop stop-color="#fff8a7"/><stop offset=".5" stop-color="#ffb633"/><stop offset="1" stop-color="#bb5015"/></linearGradient>
+          <linearGradient id="dive-lamp"><stop stop-color="#fffcc4" stop-opacity=".86"/><stop offset="1" stop-color="#fff4a2" stop-opacity="0"/></linearGradient>
+        </defs>
+        <g class="dive-hull">
+          <path class="dive-beam" fill="url(#dive-lamp)" d="M94 29 208-9V78L94 36Z"/>
+          <path stroke="#ffc258" stroke-width="5" fill="none" d="M54 17V5h10M9 33H26M42 52H77"/>
+          <path fill="#fc9e36" d="M36 18q0-13 26-8l5 10M28 29 14 16V46L28 39Z"/>
+          <rect x="20" y="15" width="75" height="35" rx="18" fill="url(#dive-gold)"/>
+          <path d="M36 21h14" stroke="#fff8be" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="69" cy="32" r="12" stroke="#fff3a6" stroke-width="3" fill="#093456"/>
+          <path d="M62 32q1-7 8-7" fill="none" stroke="#7ce6ed" stroke-width="3"/>
+          <circle cx="94" cy="32" r="4" fill="#ffffcf"/>
+          <path stroke="#984e1c" stroke-width="3" d="M34 30v9m6-9v9m6-9v9"/>
+          <path class="dive-prop" fill="#ffdb84" d="M9 33q-10-21 0-14t0 14q10 21 0 14t0-14"/>
+          <g fill="none" stroke="#cffaff" opacity=".75"><circle cx="-5" cy="26" r="3"/><circle cx="-14" cy="17" r="5"/><circle cx="-23" cy="9" r="2"/></g>
+        </g>
+      </svg>
+      <button class="dive-station" style="--x:33%; --y:20%" data-title="ScholarLens" data-question="检索到了论文证据，就能答对问题吗？" data-href="./research/scholarlens/">论文问答</button>
+      <button class="dive-station" style="--x:58%; --y:33.6%" data-title="RetailFlow" data-question="订单参数变了，刚才的确认还算数吗？" data-href="./research/retailflow/">订单确认</button>
+      <button class="dive-station" style="--x:43%; --y:47.3%" data-title="ToolTune" data-question="微调后，哪些工具调用反而判错了？" data-href="./research/tooltune/">工具调用</button>
+      <button class="dive-station" style="--x:60%; --y:61%" data-title="LoRA 微调原理与 QLoRA 量化" data-question="第一步反传，为什么 B 先动，A 却没动？" data-href="./learning/datawhale/hugging-infra/task-02/">LoRA</button>
+      <button class="dive-station" style="--x:37%; --y:74.5%" data-title="DPO 与 KTO 离线偏好优化" data-question="好回答的概率降低了，DPO 损失怎么也降了？" data-href="./learning/datawhale/hugging-infra/task-03/">偏好优化</button>
+      <button class="dive-station" style="--x:55%; --y:88%" data-title="PPO、GRPO 与 RLOO 在线策略优化" data-question="优势为正，为什么这个词元的概率还会降低？" data-href="./learning/datawhale/hugging-infra/task-04/">策略优化</button>
+    </div>
+    <div class="dive-preview">
+      <div aria-live="polite" aria-atomic="true">
+        <h3 id="dive-title"></h3>
+        <p id="dive-question"></p>
+      </div>
+      <button id="dive-random">随机潜航</button>
+      <a id="dive-link">前往阅读 ↗</a>
+    </div>
+  </dialog>
+
   <section id="music-panel" hidden role="dialog" aria-modal="false" aria-label="本地音乐">
     <div class="music-panel-header">
       <p class="music-panel-kicker">TIDAL LOCAL ARCHIVE</p>

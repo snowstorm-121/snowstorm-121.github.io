@@ -650,6 +650,7 @@ document.addEventListener("keydown", (event) => {
     }
   }
   if (event.key === "Escape") {
+    if (document.querySelector("#dive-dialog").open) return;
     if (!wechatPopover.hidden) {
       closeWeChatPopover({ returnFocus: true });
       return;
@@ -663,6 +664,38 @@ document.addEventListener("keydown", (event) => {
     if (!musicPanel.hidden) closeMusicPanel({ returnFocus: true });
   }
 });
+function setupDive() {
+  const dialog = document.querySelector("#dive-dialog");
+  const opener = document.querySelector("#dive-open");
+  const stations = document.querySelectorAll(".dive-station");
+  const sub = document.querySelector(".dive-sub");
+  let current = 0;
+
+  function select(index) {
+    current = index;
+    const { dataset, style } = stations[index];
+    stations.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+    sub.style.left = style.getPropertyValue("--x");
+    sub.style.top = style.getPropertyValue("--y");
+    document.querySelector("#dive-title").textContent = dataset.title;
+    document.querySelector("#dive-question").textContent = dataset.question;
+    document.querySelector("#dive-link").href = dataset.href;
+  }
+
+  stations.forEach((button, i) => button.addEventListener("click", () => select(i)));
+  document.querySelector("#dive-random").addEventListener("click", () => {
+    const offset = 1 + Math.floor(Math.random() * (stations.length - 1));
+    select((current + offset) % stations.length);
+  });
+  opener.addEventListener("click", () => {
+    select(current);
+    dialog.showModal();
+  });
+  document.querySelector("#dive-close").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", () => opener.focus({ preventScroll: true }));
+}
+setupDive();
+
 heroSearchForm.addEventListener("submit", (event) => {
   if (heroSearchInput.value.trim()) {
     heroSearchInput.removeAttribute("aria-invalid");

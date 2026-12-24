@@ -2438,3 +2438,42 @@ test("late play rejection after pause or track change cannot disturb playback", 
     assert.equal(currentLyric.textContent, "歌词暂不可用");
   }
 });
+
+test("deep sea stations navigate six published articles and random dives always move", async () => {
+  const runtime = createMusicRuntime();
+  const { document } = runtime;
+  const { querySelector, querySelectorAll } = document;
+  const nodes = new Map();
+  const get = document.querySelector = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, querySelector(selector));
+    return nodes.get(selector);
+  };
+  const stations = [...html.matchAll(/<button class="dive-station"([^>]+)>/g)].map(([, attrs]) => {
+    const button = document.createElement("button");
+    for (const [, key, value] of attrs.matchAll(/data-(\w+)="([^"]+)"/g)) button.dataset[key] = value;
+    return button;
+  });
+  assert.equal(stations.length, 6);
+  document.querySelectorAll = s => s === ".dive-station" ? stations : querySelectorAll(s);
+  const dialog = get("#dive-dialog");
+  dialog.showModal = () => { dialog.open = true; };
+  dialog.close = () => { dialog.open = false; };
+  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  get("#dive-open").dispatch("click");
+  assert.equal(dialog.open, true);
+  const link = get("#dive-link");
+  const paths = ["research/scholarlens", "research/retailflow", "research/tooltune",
+    ...["02", "03", "04"].map(n => "learning/datawhale/hugging-infra/task-" + n)];
+  for (const [i, path] of paths.entries()) {
+    if (i) stations[i].dispatch("click");
+    assert.deepEqual(stations.map(b => b.getAttribute("aria-pressed")), stations.map((_, j) => String(i === j)));
+    assert.equal(link.href, "./" + path + "/");
+    const article = await readOptional("../" + path + "/index.html");
+    assert.ok(article.includes("<h1>" + get("#dive-title").textContent));
+    assert.match(get("#dive-question").textContent, /？$/);
+    get("#dive-random").dispatch("click");
+    assert.notEqual(link.href, "./" + path + "/");
+  }
+  get("#dive-close").dispatch("click");
+  assert.equal(dialog.open, false);
+});
