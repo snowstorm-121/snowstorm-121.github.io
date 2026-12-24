@@ -2439,7 +2439,7 @@ test("late play rejection after pause or track change cannot disturb playback", 
   }
 });
 
-test("deep sea stations navigate six published articles and random dives always move", async () => {
+function openDive() {
   const runtime = createMusicRuntime();
   const { document } = runtime;
   const { querySelector, querySelectorAll } = document;
@@ -2457,10 +2457,19 @@ test("deep sea stations navigate six published articles and random dives always 
   document.querySelectorAll = s => s === ".dive-station" ? stations : querySelectorAll(s);
   const dialog = get("#dive-dialog");
   dialog.showModal = () => { dialog.open = true; };
-  dialog.close = () => { dialog.open = false; };
-  vm.runInNewContext(script, { ...runtime, fetch: async () => ({ ok: false }), navigator: {} });
+  dialog.close = () => { dialog.open = false; dialog.dispatch("close"); };
+  const route = get("#dive-route");
+  route.getTotalLength = () => 500;
+  route.getPointAtLength = d => ({ x: 180 + 180 * Math.sin(Math.PI * d / 500), y: 88 + .6 * d });
+  const dive = script.match(/function setupDive\(\)[\s\S]*?setupDive\(\);/)[0];
+  vm.runInNewContext(dive, { ...runtime, reduceMotionQuery: runtime.window.matchMedia("(prefers-reduced-motion: reduce)") });
   get("#dive-open").dispatch("click");
   assert.equal(dialog.open, true);
+  return { runtime, get, stations, dialog };
+}
+
+test("deep sea stations navigate six published articles and random dives always move", async () => {
+  const { get, stations, dialog } = openDive();
   const link = get("#dive-link");
   const paths = ["research/scholarlens", "research/retailflow", "research/tooltune",
     ...["02", "03", "04"].map(n => "learning/datawhale/hugging-infra/task-" + n)];
@@ -2476,4 +2485,38 @@ test("deep sea stations navigate six published articles and random dives always 
   }
   get("#dive-close").dispatch("click");
   assert.equal(dialog.open, false);
+});
+
+test("submarine follows the curved route and changes habitats before arrival", () => {
+  const { runtime, get, stations } = openDive();
+  const sub = get(".dive-sub").style;
+  const zone = get("#dive-zone");
+  assert.equal(zone.textContent, "浅海珊瑚带");
+  stations[5].dispatch("click");
+  assert.equal(get("#dive-link").href, stations[5].dataset.href);
+  runtime.runAnimationFrame(0);
+  runtime.runAnimationFrame(2500);
+  assert.equal(sub.left, "50%");
+  assert.equal(parseFloat(sub.top), 238 / 440 * 100);
+  assert.equal(zone.textContent, "暮光水母带");
+  assert.equal(get(".dive-twilight").style.opacity, 1);
+  assert.equal(get(".dive-abyss").style.opacity, 0);
+  assert.equal(get("#dive-trail").style.strokeDashoffset, "250");
+  stations[0].dispatch("click");
+  runtime.runAnimationFrame(2600);
+  assert.equal(sub.left, "50%");
+  runtime.runAnimationFrame(3700);
+  assert.ok(parseFloat(sub.top) < 238 / 440 * 100 && parseFloat(sub.top) > 20);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", true);
+  assert.equal(sub.top, "20%");
+  stations[5].dispatch("click");
+  assert.equal(zone.textContent, "深渊热泉带");
+  assert.equal(get(".dive-abyss").style.opacity, 1);
+  assert.equal(sub.top, stations[5].style.top);
+  assert.equal(runtime.animationFrameCount(), 0);
+  runtime.setMediaMatches("(prefers-reduced-motion: reduce)", false);
+  stations[0].dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 1);
+  get("#dive-close").dispatch("click");
+  assert.equal(runtime.animationFrameCount(), 0);
 });

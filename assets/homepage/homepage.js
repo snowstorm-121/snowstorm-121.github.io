@@ -669,17 +669,77 @@ function setupDive() {
   const opener = document.querySelector("#dive-open");
   const stations = document.querySelectorAll(".dive-station");
   const sub = document.querySelector(".dive-sub");
-  let current = 0;
+  const route = document.querySelector("#dive-route");
+  const trail = document.querySelector("#dive-trail");
+  const zone = document.querySelector("#dive-zone");
+  const twilight = document.querySelector(".dive-twilight");
+  const abyss = document.querySelector(".dive-abyss");
+  const stops = [];
+  let current = 0, distance = 0, length, surface, range, frame;
+
+  function position(element, point) {
+    element.style.left = point.x / 720 * 100 + "%";
+    element.style.top = point.y / 440 * 100 + "%";
+  }
+
+  function chart() {
+    length = route.getTotalLength();
+    trail.style.strokeDasharray = String(length);
+    // Depth increases monotonically. Find the arc length at each equally spaced depth.
+    surface = route.getPointAtLength(0).y;
+    range = route.getPointAtLength(length).y - surface;
+    stations.forEach((button, i) => {
+      const y = surface + range * i / (stations.length - 1);
+      let low = 0, high = length;
+      while (high - low > .01) {
+        const mid = (low + high) / 2;
+        if (route.getPointAtLength(mid).y < y) low = mid;
+        else high = mid;
+      }
+      stops[i] = i === 0 ? 0 : i === stations.length - 1 ? length : high;
+      position(button, route.getPointAtLength(stops[i]));
+    });
+  }
+
+  function render(next) {
+    distance = next;
+    const point = route.getPointAtLength(distance);
+    position(sub, point);
+    trail.style.strokeDashoffset = String(length - distance);
+    const depth = (point.y - surface) / range;
+    twilight.style.opacity = Math.min(1, depth * 2);
+    abyss.style.opacity = Math.max(0, depth * 2 - 1);
+    dialog.style.setProperty("--dive-rise", -depth * 42 + "px");
+    const name = depth < .25 ? "浅海珊瑚带" : depth < .75 ? "暮光水母带" : "深渊热泉带";
+    if (zone.textContent !== name) zone.textContent = name;
+  }
+
+  function stop() {
+    if (frame != null) window.cancelAnimationFrame(frame);
+    frame = null;
+  }
 
   function select(index) {
     current = index;
-    const { dataset, style } = stations[index];
+    const { dataset } = stations[index];
     stations.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
-    sub.style.left = style.getPropertyValue("--x");
-    sub.style.top = style.getPropertyValue("--y");
     document.querySelector("#dive-title").textContent = dataset.title;
     document.querySelector("#dive-question").textContent = dataset.question;
     document.querySelector("#dive-link").href = dataset.href;
+
+    stop();
+    const from = distance, delta = stops[index] - from;
+    if (!delta || reduceMotionQuery.matches) return render(stops[index]);
+    const duration = 5000 * Math.abs(delta) / length;
+    let start;
+    function advance(time) {
+      if (!dialog.open) return;
+      start ??= time;
+      const t = Math.min(1, (time - start) / duration);
+      render(from + delta * t * t * (3 - 2 * t));
+      frame = t < 1 ? window.requestAnimationFrame(advance) : null;
+    }
+    frame = window.requestAnimationFrame(advance);
   }
 
   stations.forEach((button, i) => button.addEventListener("click", () => select(i)));
@@ -688,11 +748,19 @@ function setupDive() {
     select((current + offset) % stations.length);
   });
   opener.addEventListener("click", () => {
-    select(current);
     dialog.showModal();
+    if (!stops.length) chart();
+    distance = stops[current];
+    select(current);
+  });
+  reduceMotionQuery.addEventListener("change", () => {
+    if (dialog.open && reduceMotionQuery.matches) select(current);
   });
   document.querySelector("#dive-close").addEventListener("click", () => dialog.close());
-  dialog.addEventListener("close", () => opener.focus({ preventScroll: true }));
+  dialog.addEventListener("close", () => {
+    stop();
+    opener.focus({ preventScroll: true });
+  });
 }
 setupDive();
 

@@ -599,25 +599,97 @@
           </pattern>
           <path id="dive-fish" d="M0 0Q10-9 22-2L30-6 28 0 30 6 22 2Q10 9 0 0"/>
           <path id="dive-reef" d="M0 0q-16-43-8-80m4 55q-28-15-24-46m22 33q20-12 22-32m-23 9q-16-16-12-32m27 40 2-27m-14 70q28-11 32-36"/>
+          <radialGradient id="dive-indigo" cx=".75" cy=".13" r=".91">
+            <stop stop-color="#494c97"/><stop offset=".5" stop-color="#172857"/><stop offset="1" stop-color="#080f29"/>
+          </radialGradient>
+          <radialGradient id="dive-dark" cx=".24" cy=".36" r=".72">
+            <stop stop-color="#093346"/><stop offset=".67" stop-color="#030e22"/><stop offset="1" stop-color="#020611"/>
+          </radialGradient>
+          <radialGradient id="dive-halo">
+            <stop stop-color="currentColor"/><stop offset=".24" stop-color="currentColor" stop-opacity=".4"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+          </radialGradient>
+          <linearGradient id="dive-bell" x2="0" y2="1">
+            <stop stop-color="#eaffff"/><stop offset=".24" stop-color="#8ddfff" stop-opacity=".8"/><stop offset=".8" stop-color="#ae73fc" stop-opacity=".45"/><stop offset="1" stop-color="#ffb8fe"/>
+          </linearGradient>
+          <g id="dive-jelly" fill="none" stroke-linecap="round">
+            <circle r="109" fill="url(#dive-halo)" color="#896bff"/>
+            <path stroke="#9fdfff" d="M-39 1c-17 21 19 39-1 64s16 21-3 56M-28 0c-14 45 18 24 4 72s10 27-5 61M27 0c-11 30 23 50 2 77s15 31 4 44M38 0c26 35-11 33 9 61s-6 28-1 44"/>
+            <path stroke="#f5aeff" stroke-width="6" opacity=".66" d="M-13 0c-28 31 29 18 0 45s24 20 1 53M9 0c-18 30 25 36 4 55s19 21 1 59"/>
+            <path fill="url(#dive-bell)" stroke="#b7faff" stroke-width="2" d="M-50 0a50 48 0 0 1 100 0q-8 13-19 4-10 10-20 1-11 11-22 0-10 9-20-1-10 9-19-4Z"/>
+            <path stroke="#e8e6ff" opacity=".71" d="M-32 3Q-32-37 0-47Q32-37 32 3M-11 5Q-13-32 0-47Q13-32 11 5"/>
+            <path stroke="#fff" stroke-width="3" stroke-dasharray="1 8" d="M-41-8Q0-22 41-8"/>
+          </g>
+          <g id="dive-vent">
+            <circle r="84" fill="url(#dive-halo)" color="#ff5832"/>
+            <path fill="#200f20" stroke="#ae4034" d="M-33 124-18 63-22 42-11 31-14 0H14L9 25 21 50 16 70 39 124Z"/>
+            <path fill="none" stroke="#ff784d" stroke-width="2" d="M-8 0 1 25-6 45 9 68 5 93M-6 45-19 49M1 25 10 20"/>
+            <ellipse rx="15" ry="4" fill="#ffdc87"/>
+            <g class="dive-embers" fill="#ffab69">
+              <circle cy="-13" r="3"/><circle cx="5" cy="-34" r="2"/><circle cx="-7" cy="-45" r="3"/><circle cx="1" cy="-72" r="1.6"/>
+            </g>
+          </g>
         </defs>
-        <path fill="url(#dive-glow)" d="M0 0H720V440H0z"/>
-        <path fill="url(#dive-light)" d="M288 0 25 220 328 0M344 0 94 295 383 0M395 0 238 359 407 0M425 0 416 239 461 0M490 0 630 287 512 0"/>
-        <path fill="#d2ffef" opacity=".65" d="M60 0H670l-113 5-56-2-63 8-41-5-90 9 28-9-86 4 14-4zM286 21l120-10-52 9zM428 18l60-8 67 4-80 1z"/>
-        <path fill="#092642" opacity=".62" d="M0 173 87 257 107 250 151 307 175 298 265 393 402 430 514 348 556 355 643 202 668 217 720 145V440H0Z"/>
-        <g class="dive-school" fill="#062139" opacity=".75">
-          <use href="#dive-fish" x="510" y="83"/><use href="#dive-fish" x="558" y="69"/><use href="#dive-fish" x="548" y="99"/>
-          <use href="#dive-fish" transform="translate(592 85) scale(.72)"/><use href="#dive-fish" transform="translate(580 112) scale(.6)"/>
-          <use href="#dive-fish" transform="translate(601 60) scale(.6)"/>
+        <g class="dive-shallows">
+          <path fill="url(#dive-glow)" d="M0 0H720V440H0z"/>
+          <path fill="url(#dive-light)" d="M288 0 25 220 328 0M344 0 94 295 383 0M395 0 238 359 407 0M425 0 416 239 461 0M490 0 630 287 512 0"/>
+          <path fill="#d2ffef" opacity=".65" d="M60 0H670l-113 5-56-2-63 8-41-5-90 9 28-9-86 4 14-4zM286 21l120-10-52 9zM428 18l60-8 67 4-80 1z"/>
+          <path fill="#092642" opacity=".62" d="M0 173 87 257 107 250 151 307 175 298 265 393 402 430 514 348 556 355 643 202 668 217 720 145V440H0Z"/>
+          <g class="dive-school" fill="#062139" opacity=".75">
+            <use href="#dive-fish" x="510" y="83"/><use href="#dive-fish" x="558" y="69"/><use href="#dive-fish" x="548" y="99"/>
+            <use href="#dive-fish" transform="translate(592 85) scale(.72)"/><use href="#dive-fish" transform="translate(580 112) scale(.6)"/>
+            <use href="#dive-fish" transform="translate(601 60) scale(.6)"/>
+          </g>
+          <path fill="#081b30" d="M0 239 38 250 67 313 94 327 99 357 152 368 189 412 342 440H720V222L678 258 661 321 620 346 597 385 565 387 536 408 428 440H0Z"/>
+          <g fill="none" stroke="#47beae" stroke-width="6" stroke-linecap="round">
+            <use href="#dive-reef" transform="translate(64 365)"/><use href="#dive-reef" transform="translate(131 405) scale(.56)"/><use href="#dive-reef" transform="translate(681 368) scale(-1.1 1.1)"/>
+          </g>
+          <path fill="#05131f" d="M0 318q78 54 111 62t85 46l96 14H0ZM720 284q-46 101-115 118l-93 38h208Z"/>
+          <g fill="none" stroke="#ff997c" stroke-width="5" stroke-linecap="round">
+            <use href="#dive-reef" transform="translate(99 392) scale(-.79 .86)"/>
+            <use href="#dive-reef" transform="translate(648 395) scale(.72)"/>
+          </g>
+        </g>
+        <g class="dive-twilight" opacity="0">
+          <path fill="url(#dive-indigo)" d="M0 0H720V440H0Z"/>
+          <g class="dive-fauna">
+            <g class="dive-jellies">
+              <use href="#dive-jelly" transform="translate(103 195) rotate(-13) scale(1.07)"/>
+              <use href="#dive-jelly" transform="translate(179 128) rotate(15) scale(.48)" opacity=".7"/>
+              <use href="#dive-jelly" transform="translate(610 115) rotate(16) scale(.82)"/>
+              <use href="#dive-jelly" transform="translate(655 296) rotate(-10) scale(.63)" opacity=".68"/>
+            </g>
+          </g>
+          <path fill="#060e22" d="M0 268 53 319 61 358 115 374 133 408 248 440H0ZM720 236 690 304 676 380 581 440H720Z"/>
+        </g>
+        <g class="dive-abyss" opacity="0">
+          <path fill="url(#dive-dark)" d="M0 0H720V440H0Z"/>
+          <g class="dive-fauna">
+            <g class="dive-angler">
+              <path fill="#14647a" d="M69 214Q43 187 13 201Q32 224 14 253Q45 252 69 233M78 208 72 176 87 182 92 166 104 179 116 166 126 195"/>
+              <path fill="#061425" stroke="#33899a" stroke-width="2" d="M53 224Q117 139 172 217L128 230 180 243Q131 288 53 224Z"/>
+              <path fill="#b5ffe6" d="M141 227 147 236 149 225 156 233 157 221 165 232 166 219 172 217ZM149 236 154 230 157 238 164 231 166 240 175 234 173 242Z"/>
+              <path fill="#10445d" d="M112 224Q93 211 76 226L94 240Z"/>
+              <path fill="none" stroke="#5bdbc9" stroke-width="2" d="M131 186C116 117 196 120 194 172"/>
+              <path fill="none" stroke="#6cecdf" stroke-linecap="round" stroke-width="4" stroke-dasharray="1 10" d="M73 216Q95 188 122 197M92 244Q121 261 146 249"/>
+              <circle cx="140" cy="208" r="8" fill="#77ffec"/><circle cx="143" cy="208" r="5" fill="#011622"/>
+              <circle class="dive-lure" cx="194" cy="172" r="62" fill="url(#dive-halo)" color="#50ffdc"/>
+              <circle cx="194" cy="172" r="7" fill="#dafff1"/>
+            </g>
+          </g>
+          <use href="#dive-vent" transform="translate(669 305) scale(1.2)"/>
+          <use href="#dive-vent" transform="translate(609 371) scale(.73)"/>
+          <use href="#dive-vent" transform="translate(82 349) scale(.88)"/>
+          <path fill="#030711" d="M0 349 46 381 84 402 124 390 155 425 261 440H0ZM720 333 691 375 658 399 614 411 586 406 543 440H720Z"/>
         </g>
         <path class="dive-snow" fill="url(#dive-snow)" opacity=".56" d="M0-30H720V440H0z"/>
-        <path fill="#081b30" d="M0 239 38 250 67 313 94 327 99 357 152 368 189 412 342 440H720V222L678 258 661 321 620 346 597 385 565 387 536 408 428 440H0Z"/>
-        <g fill="none" stroke="#061623" stroke-width="6" stroke-linecap="round">
-          <use href="#dive-reef" transform="translate(64 365)"/><use href="#dive-reef" transform="translate(131 405) scale(.56)"/><use href="#dive-reef" transform="translate(681 368) scale(-1.1 1.1)"/>
-        </g>
-        <path fill="#05131f" d="M0 318q78 54 111 62t85 46l96 14H0ZM720 284q-46 101-115 118l-93 38h208Z"/>
-        <path d="M238 88C238 113 418 120 418 148S310 179 310 208 432 233 432 268 266 295 266 328 396 355 396 388" fill="none" stroke="#bbfff6" stroke-dasharray="3 6" opacity=".55"/>
+        <defs>
+          <path id="dive-route" d="M238 88C238 113 418 120 418 148S310 179 310 208 432 233 432 268 266 295 266 328 396 355 396 388" fill="none"/>
+        </defs>
+        <use href="#dive-route" stroke="#bbfff6" stroke-dasharray="3 6" opacity=".55"/>
+        <use id="dive-trail" href="#dive-route" stroke="#ffdf8a" stroke-width="2.5"/>
       </svg>
       <h2 id="dive-heading">深海漫游</h2>
+      <span id="dive-zone"></span>
       <button id="dive-close" aria-label="关闭深海漫游">×</button>
       <svg class="dive-sub" viewBox="0 0 100 58" aria-hidden="true">
         <defs>
@@ -638,12 +710,12 @@
           <g fill="none" stroke="#cffaff" opacity=".75"><circle cx="-5" cy="26" r="3"/><circle cx="-14" cy="17" r="5"/><circle cx="-23" cy="9" r="2"/></g>
         </g>
       </svg>
-      <button class="dive-station" style="--x:33%; --y:20%" data-title="ScholarLens" data-question="检索到了论文证据，就能答对问题吗？" data-href="./research/scholarlens/">论文问答</button>
-      <button class="dive-station" style="--x:58%; --y:33.6%" data-title="RetailFlow" data-question="订单参数变了，刚才的确认还算数吗？" data-href="./research/retailflow/">订单确认</button>
-      <button class="dive-station" style="--x:43%; --y:47.3%" data-title="ToolTune" data-question="微调后，哪些工具调用反而判错了？" data-href="./research/tooltune/">工具调用</button>
-      <button class="dive-station" style="--x:60%; --y:61%" data-title="LoRA 微调原理与 QLoRA 量化" data-question="第一步反传，为什么 B 先动，A 却没动？" data-href="./learning/datawhale/hugging-infra/task-02/">LoRA</button>
-      <button class="dive-station" style="--x:37%; --y:74.5%" data-title="DPO 与 KTO 离线偏好优化" data-question="好回答的概率降低了，DPO 损失怎么也降了？" data-href="./learning/datawhale/hugging-infra/task-03/">偏好优化</button>
-      <button class="dive-station" style="--x:55%; --y:88%" data-title="PPO、GRPO 与 RLOO 在线策略优化" data-question="优势为正，为什么这个词元的概率还会降低？" data-href="./learning/datawhale/hugging-infra/task-04/">策略优化</button>
+      <button class="dive-station" data-title="ScholarLens" data-question="检索到了论文证据，就能答对问题吗？" data-href="./research/scholarlens/">论文问答</button>
+      <button class="dive-station" data-title="RetailFlow" data-question="订单参数变了，刚才的确认还算数吗？" data-href="./research/retailflow/">订单确认</button>
+      <button class="dive-station" data-title="ToolTune" data-question="微调后，哪些工具调用反而判错了？" data-href="./research/tooltune/">工具调用</button>
+      <button class="dive-station" data-title="LoRA 微调原理与 QLoRA 量化" data-question="第一步反传，为什么 B 先动，A 却没动？" data-href="./learning/datawhale/hugging-infra/task-02/">LoRA</button>
+      <button class="dive-station" data-title="DPO 与 KTO 离线偏好优化" data-question="好回答的概率降低了，DPO 损失怎么也降了？" data-href="./learning/datawhale/hugging-infra/task-03/">偏好优化</button>
+      <button class="dive-station" data-title="PPO、GRPO 与 RLOO 在线策略优化" data-question="优势为正，为什么这个词元的概率还会降低？" data-href="./learning/datawhale/hugging-infra/task-04/">策略优化</button>
     </div>
     <div class="dive-preview">
       <div aria-live="polite" aria-atomic="true">
