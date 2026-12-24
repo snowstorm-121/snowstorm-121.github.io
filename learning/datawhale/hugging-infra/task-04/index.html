@@ -35,11 +35,26 @@
           <summary>本页目录</summary>
           <ol>
 <li class="toc-level-2"><a href="#section-1">4.1 从最后一分往前算回报</a></li>
+<li class="toc-level-3"><a href="#why-1">把生成过程翻译成一条强化学习轨迹</a></li>
 <li class="toc-level-2"><a href="#section-2">4.2 我把奖励模型和 Critic 混在了一起</a></li>
+<li class="toc-level-3"><a href="#why-2">两次训练的输入、输出和梯度分别去哪里</a></li>
+<li class="toc-level-3"><a href="#why-3">对照同一对回答，奖励模型和 DPO 各在更新谁</a></li>
 <li class="toc-level-2"><a href="#section-3">4.3 Critic 的训练目标从哪里来</a></li>
+<li class="toc-level-3"><a href="#why-4">先分清样本里的三个来源</a></li>
+<li class="toc-level-3"><a href="#why-5">真的把一次 Critic 更新算完</a></li>
+<li class="toc-level-3"><a href="#why-6">什么时候「Critic 参与算 Return」这个直觉成立</a></li>
+<li class="toc-level-3"><a href="#why-7">为什么要减去状态价值</a></li>
+<li class="toc-level-3"><a href="#why-8">把同一条轨迹交给下一轮策略</a></li>
 <li class="toc-level-2"><a href="#section-4">4.4 PPO Clip 在哪一侧停止提供梯度</a></li>
+<li class="toc-level-3"><a href="#why-9">第一次前向时比率等于 1，怎么还能学</a></li>
+<li class="toc-level-3"><a href="#why-10">为什么优势为正，概率比却小于 1</a></li>
+<li class="toc-level-3"><a href="#why-11">为什么裁剪以后梯度会变成零</a></li>
+<li class="toc-level-3"><a href="#why-12">对照一段策略损失代码</a></li>
 <li class="toc-level-2"><a href="#section-5">4.5 GRPO 用同一道题的多次采样构造基线</a></li>
+<li class="toc-level-3"><a href="#why-13">同一个模型怎样产生不同回答</a></li>
+<li class="toc-level-3"><a href="#why-14">回答只有一个分数，为什么每个 token 都能更新</a></li>
 <li class="toc-level-2"><a href="#section-6">4.6 RLOO 留出自己之后再比较</a></li>
+<li class="toc-level-3"><a href="#why-15">留一均值和整组均值到底差多少</a></li>
 <li class="toc-level-2"><a href="#section-7">复习卡片</a></li>
           </ol>
         </details>
@@ -55,7 +70,7 @@
 <p>Task 3 里，给我 32 个偏好对，DPO 要重新生成几条回答？答案是 0。到了在线 PPO，哪怕题库一字没改，只要用近期策略重新采样，模型就能从自己这次生成的回答中学习。</p>
 <p>我在这里卡了三次。Critic 用 Return 训练，那 Return 又是谁算的？裁剪以后为什么梯度会变成 0？如果优势是正的，为什么模型反而可能降低这个 token 的概率？</p>
 <p><strong>回看</strong>　<a href="#section-1">回报</a>　→　<a href="#section-2">RLHF</a>　→　<a href="#section-3">Critic</a>　→　<a href="#section-4">PPO裁剪</a>　→　<a href="#section-5">GRPO</a>　→　<a href="#section-6">RLOO</a>　→　<a href="#section-7">自测</a></p>
-<p><strong>我的疑问</strong>　<a href="#section-2">奖励模型要更新吗</a>　·　<a href="#section-3">谁算 Return</a>　·　<a href="#section-4">裁剪与零梯度、正优势与低概率比</a>　·　<a href="#section-5">奖励翻倍为何优势不变</a></p>
+<p><strong>我的疑问</strong>　<a href="#section-2">奖励模型要更新吗</a>　·　<a href="#section-3">谁算 Return</a>　·　<a href="#why-11">裁剪后的梯度</a>　·　<a href="#why-10">正优势与低概率比</a>　·　<a href="#section-5">奖励翻倍为何优势不变</a></p>
 <hr />
 <h2 id="section-1">4.1 从最后一分往前算回报</h2>
 <p>假设「答案」「是」「5」是三个动作。验证器等到回答结束，才给出 1 分。题目说轨迹真实终止，所以末尾之后的回报是 0，不用再估计。</p>
@@ -99,7 +114,7 @@ G₀ = 0 + 0.9 × 0.9 = 0.81
 </tbody>
 </table></div>
 <p>前两个动作都没有即时奖励，却能分到最终答对的回报。把 γ 改成 1，三步回报就都是 1。反过来，如果实际拿到 0.6、原本预计能拿 0.9，优势就是 −0.3。<strong>得了正分，也可能低于预期。</strong></p>
-<h3>把生成过程翻译成一条强化学习轨迹</h3>
+<h3 id="why-1">把生成过程翻译成一条强化学习轨迹</h3>
 <p>在生成第 t 个 token 前，状态 sₜ 是问题加上已经生成的前缀。动作 aₜ 是刚选中的 token。策略 π 给出当前词表上的条件概率分布。执行动作后，前缀多一个 token，环境可以在这一步给出奖励 rₜ。把这些状态、动作和奖励按顺序记下来，就得到一条轨迹。</p>
 <pre><code class="language-text">Gₜ = rₜ + γrₜ₊₁ + γ²rₜ₊₂ + …
    = rₜ + γGₜ₊₁
@@ -140,113 +155,166 @@ Vπ(sₜ) = 给定 sₜ，后续按 π 采样时 Gₜ 的期望
 <aside class="aside info"><strong>Reward Model 也要学习，为什么 PPO 更新时又把它冻结了？</strong>
 <p>它和策略的学习目标不同。先用偏好标签学会比较回答，再固定这套评分规则，让 Actor 根据分数改进。若让评分器直接跟着「把分数变大」这个目标更新，它可以单纯把所有输出抬高，回答却没变好。</p>
 </aside>
-<h3>两次训练的输入、输出和梯度分别去哪里</h3>
+<h3 id="why-2">两次训练的输入、输出和梯度分别去哪里</h3>
 <p>一个常见的奖励模型把问题和回答一起编码，取最后一个有效位置的隐藏状态，从 [B,H] 经过线性层得到 [B,1]。同一问题下给两条回答各打一分，用 <code>−ln sigmoid(score_good − score_bad)</code> 更新评分器。两分相等时损失约 0.693，拉开正确方向的差距就能降低损失。</p>
 <p>PPO 采样时，Actor 每一步给出词表分布，从中采到 token，奖励模型给完整回答打分，Critic 给每个动作前的状态估值。策略更新重新计算已采样 token 的对数概率。奖励通过优势影响这项损失，梯度无需穿过离散抽样或判分程序。因此，数学题完全可以用外部程序判分。</p>
 <p>若奖励模型误把冗长当作高质量，Actor 可能学会重复内容。KL 惩罚给偏离参考策略的行为增加代价，常见写法是把回报目标减去正系数乘 KL。它能限制漂移，却不能修复错误的奖励规则。</p>
+<h3 id="why-3">对照同一对回答，奖励模型和 DPO 各在更新谁</h3>
+<p>假设奖励模型给两条回答打 3.5 与 1.2 分。分差为 2.3，预测优选回答胜出的概率约为 0.909，偏好损失约为 0.096。对优选分数的导数为 0.909−1≈−0.091，对另一分数的导数约为 +0.091。两个分数一起加 100，损失原封不动，说明这种训练直接约束的是同题差值，不能仅凭奖励的绝对数值判断跨题质量。</p>
+<pre><code class="language-python"># 训练评分器时，rw 和 rl 都有到评分器参数的梯度路径
+rm_loss = -F.logsigmoid(rw - rl).mean()
+
+# 到 PPO 采样阶段，response_ids 已由采样策略生成
+with torch.no_grad():
+    reward = reward_model(prompt_ids, response_ids)
+# reward 参与构造回报，策略梯度经当前策略的 log probability 回传
+</code></pre>
+<p>这里用简写展示数据流，模型接口依实现而定。DPO 也会用负对数 sigmoid，但送进去的是当前策略与参考策略的相对偏好差，梯度更新语言模型。PPO 则把已经训练好的评分器作为外部反馈来源，再另行拟合状态价值。</p>
 <h2 id="section-3">4.3 Critic 的训练目标从哪里来</h2>
-<p>我问过「用 Return 更新 Critic，那 Return 不也是 Critic 算的吗？」先回到 4.1。哪怕把 Critic 暂时拿掉，拿到三个奖励后仍然可以算出 0.81、0.90、1.00。这就是完整轨迹的蒙特卡洛回报。</p>
-<pre><code class="language-python"># 示意。values 和 returns 只包含有效动作对应的位置
-advantages = (returns - values).detach()
-value_loss = F.mse_loss(values, returns.detach())
-</code></pre>
-<p>第一步 Critic 猜 0.5，实际采样得到 0.81，回归误差来自这两者的差。多次采样可能得到不同的回报，Critic 学的是给定状态后未来回报的期望。</p>
-<p>我的疑问在 TD 里确实会遇到。非终止状态的一步目标可以写成 <code>r + γ × V(下一状态)</code>，利用现有价值估计构造训练目标，叫作自举。目标侧停止梯度，当前状态的预测仍参与反传。真实终止时没有后续价值，序列因长度限制被截断时要另行判断。</p>
-<p><strong>还有三份容易混淆的策略。</strong> 假设 θ₀ 是 SFT 起点，θ₄ 采了本批回答，更新一次得到 θ₅。</p>
-<div class="note-table"><table>
-<thead>
-<tr>
-<th>策略</th>
-<th>版本</th>
-<th>用途</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>当前策略</td>
-<td>θ₅</td>
-<td>重新计算已采样动作的概率，接收策略梯度</td>
-</tr>
-<tr>
-<td>旧策略</td>
-<td>θ₄</td>
-<td>提供本批采样概率，作为 PPO 比率的分母</td>
-</tr>
-<tr>
-<td>参考策略</td>
-<td>θ₀</td>
-<td>经典 RLHF 中用作 KL 约束的参照</td>
-</tr>
-</tbody>
-</table></div>
-<p>我曾把保存旧 log probability 理解成计算文本相似度。实际要查的是<strong>同一段前文下，同一个 token 的概率变了多少</strong>。可以缓存旧对数概率，不必为这个比率一直保留整份旧模型。</p>
-<aside class="aside info"><strong>我看到用实际采样的 Return 更新 Critic，那 Return 究竟是不是 Critic 算出来的？</strong>
-<p>要先问这一步的监督目标用了哪些信息。完整轨迹可以一直看到结局，不需要猜剩下的回报。只观察一步时，未来的部分还没累加完，就可以让 Critic 估计剩余价值。两种方法都能训练 Critic。</p>
+<aside class="aside info"><strong>我的原话 ·「critic 怎么进行更新？我看到你说用实际采样的 return 来进行更新，那我想问了这个 return 不是由 critic 算出来的吗？」</strong>
+<p>把 Critic 暂时拿掉，检查这一步到底缺了什么。完整轨迹的奖励已经到手，依旧可以算出 0.81。若只看到第一步就要预测后面能拿几分，才需要对未来作估计。两种学习目标用到的信息不同。</p>
 </aside>
-<h3>用同一个状态比较两种学习目标</h3>
-<p>取第一步 r₀=0、V₀=0.5、V₁=0.7、γ=0.9。先把目标固定，用平方误差的一半训练当前预测。</p>
+<h3 id="why-4">先分清样本里的三个来源</h3>
+<p>继续用 4.1 的「答案、是、5」。动作选定之前，Critic 读到的是前缀。最后一步的 0.8 是读完「答案是」后的预测，这个位置还没读到正确答案 5。</p>
 <div class="note-table"><table>
 <thead>
 <tr>
-<th>取目标的方式</th>
-<th style="text-align:right">监督目标 y</th>
-<th style="text-align:right">误差 y − V₀</th>
+<th>动作前可见的内容</th>
+<th>Actor 的采样动作</th>
+<th style="text-align:right">执行动作后得到 r</th>
+<th style="text-align:right">Critic 预先估计 V</th>
+<th style="text-align:right">事后回看 G</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>看完整轨迹</td>
-<td style="text-align:right">0 + 0.9 × 0 + 0.9² × 1 = 0.81</td>
-<td style="text-align:right">+0.31</td>
+<td>问题</td>
+<td>答案</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.5</td>
+<td style="text-align:right">0.81</td>
 </tr>
 <tr>
-<td>只走一步再自举</td>
-<td style="text-align:right">0 + 0.9 × 0.7 = 0.63</td>
-<td style="text-align:right">+0.13</td>
+<td>问题＋答案</td>
+<td>是</td>
+<td style="text-align:right">0</td>
+<td style="text-align:right">0.7</td>
+<td style="text-align:right">0.90</td>
+</tr>
+<tr>
+<td>问题＋答案是</td>
+<td>5</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">0.8</td>
+<td style="text-align:right">1.00</td>
 </tr>
 </tbody>
 </table></div>
-<p>损失对 V₀ 的导数是 V₀−y。第一行导数为 −0.31，单看这个样本，梯度下降会提高预测值。第二行同样提高，但目标受下一状态估值误差影响。蒙特卡洛目标依赖后续随机采样，波动可能较大，自举缩短了等待范围，也引入了对现有估计的依赖。GAE 用不同步长的 TD 信息估计优势，推导以后再学。</p>
-<h3>为什么不直接拿 Return 更新 Actor</h3>
-<p>用 G 也能构造策略梯度。引入只依赖状态的基线，可以减去同一状态下所有动作共享的预期水平。举个例子，两道题都拿到 0.8，简单题预计 0.9，优势为 −0.1，困难题预计 0.2，优势为 +0.6。合适的基线可以减少与动作选择无关的波动。</p>
-<p>为什么减基线不会改变理想的期望策略梯度？固定状态并把基线当作常数，所有动作的概率之和为 1，它的导数为 0。因此按动作概率加权的 log 概率梯度之和也为 0。减去这个公共基线后，期望里被减掉的那一项为零。单次采样结果仍会变化。</p>
-<h2 id="section-4">4.4 PPO Clip 在哪一侧停止提供梯度</h2>
-<pre><code class="language-python">ratio = (new_logp - old_logp.detach()).exp()
-raw = ratio * advantage
-clipped = ratio.clamp(0.8, 1.2) * advantage
-objective = torch.minimum(raw, clipped)
+<p>奖励来自判分规则，G 来自奖励的折扣累加，V 来自一个带参数的预测器。把价值头误接到动作之后的位置，就可能让它读到正在评价的答案，基线的含义也随之改变。</p>
+<h3 id="why-5">真的把一次 Critic 更新算完</h3>
+<p>为方便手算，损失取每项平方误差的一半再求平均。普通 PyTorch MSE 默认没有前面的 1/2，所以它的导数会多一个 2。</p>
+<pre><code class="language-text">L_V = [(0.50−0.81)² + (0.70−0.90)² + (0.80−1.00)²] / (2×3)
+    = (0.0961 + 0.04 + 0.04) / 6 = 0.02935
+∂L_V/∂V = [−0.31, −0.20, −0.20] / 3
 </code></pre>
-<p>以下都是要最大化的单项替代目标。实现损失时对有效位置聚合，再取负号。表里的导数是最终目标对 ratio 的导数。</p>
+<p>Critic 的输出是网络算出来的，不能直接把每个预测值改成目标。假设最后的价值头是 <code>Vₜ = wᵀhₜ + b</code>。每个位置对 b 的导数都是 1，所以偏置收到三个误差的平均值 −0.23667。若这次只更新偏置，SGD 学习率取 0.1，b 增加约 0.02367，三个输出也都会增加这个量。对 w 则要把每个误差乘对应的隐藏向量 hₜ，再沿位置平均。继续反传才能更新更早的网络层。</p>
+<pre><code class="language-python"># 单条真实终止轨迹，无 padding。values 必须来自 Critic 前向
+rewards = values.new_tensor([0., 0., 1.])
+returns = torch.empty_like(rewards)
+g = rewards.new_zeros(())
+for t in range(2, -1, -1):
+    g = rewards[t] + 0.9 * g
+    returns[t] = g
+
+advantage = (returns - values).detach()  # 给 Actor 的固定权重
+value_loss = 0.5 * (values - returns.detach()).square().mean()
+critic_optimizer.zero_grad()
+value_loss.backward()
+critic_optimizer.step()
+</code></pre>
+<p>这是分开优化 Actor 和 Critic 的教学写法。若共享骨干，要明确两项损失通过哪些参数回传。把 values 本身也 detach 后再算 value_loss，会把训练 Critic 唯一的预测路径切断。</p>
+<h3 id="why-6">什么时候「Critic 参与算 Return」这个直觉成立</h3>
+<p>第一步往后看不同的距离，就得到三种可以比较的目标。用采样时保存的价值预测，假设最后一步真实终止。</p>
+<pre><code class="language-text">一步后自举   y₁ = 0 + 0.9 × 0.7              = 0.630
+两步后自举   y₂ = 0 + 0.9 × 0 + 0.9² × 0.8   = 0.648
+看到结局     y₃ = 0 + 0.9 × 0 + 0.9² × 1     = 0.810
+</code></pre>
+<p>第一行拿 V₁ 补全未来，第二行把估计推迟一步，第三行看到了结局。估计得越早，越依赖当前 Critic 的准确性，看到结局的目标则可能随后续随机采样大幅波动。若只是到达采样长度上限，还需根据任务定义判断是否继续自举，不能自动等同于真实终止。</p>
+<p>再用同一组数字核对 GAE 的两个端点。令下一状态为终止时 V₃=0，单步残差 δₜ=rₜ+γVₜ₊₁−Vₜ。</p>
+<pre><code class="language-text">δ = [0.13, 0.02, 0.20]
+Aₜ = δₜ + γλ Aₜ₊₁
+λ=0 时，A₀ = 0.13
+λ=1 时，A₀ = 0.13 + 0.9×0.02 + 0.9²×0.20 = 0.31
+</code></pre>
+<p>第二个结果恰好是 0.81−0.50。把 δ 展开会看到中间的 +γV₁ 和 −γV₁、+γ²V₂ 和 −γ²V₂ 互相抵消。这就是完整轨迹下 λ=1 会回到蒙特卡洛优势的原因。训练时常用采样时的 V 加优势构造固定的价值目标。</p>
+<h3 id="why-7">为什么要减去状态价值</h3>
+<p>同样的 0.8 分，对预期 0.9 的简单题是 −0.1，对预期 0.2 的难题是 +0.6。减去合理基线能消除由状态难度带来的部分波动。固定状态 s，假设 b(s) 与采样动作无关，求策略梯度时视作常数。</p>
+<pre><code class="language-text">Σₐ π(a|s) b(s) ∇ ln π(a|s)
+= b(s) Σₐ ∇π(a|s)
+= b(s) ∇1 = 0
+</code></pre>
+<p>这说明在原始、未裁剪的期望策略梯度里，扣除状态基线不会改变期望。单批梯度会变化，估值很差时，方差也不保证下降。</p>
+<h3 id="why-8">把同一条轨迹交给下一轮策略</h3>
+<p>假设 θ₀ 是初始 SFT，θ₄ 采样，θ₅ 是更新后的策略。θ₅ 重新给这批动作打分，θ₄ 的旧分数保留为比率分母，θ₀ 则给 KL 约束提供参照。我的选择题把保存旧 log probability 误选成了文本相似度。旧分数对应的是确切的前缀和动作，只有两边都对齐才能做下面的相除。</p>
+<h2 id="section-4">4.4 PPO Clip 在哪一侧停止提供梯度</h2>
+<aside class="aside info"><strong>我的原话 ·「为什么裁剪之后梯度会变成 0。以及为什么会出现优势为正，但 ratio&lt;1 的情况」</strong>
+<p>两个疑问要沿不同方向看。先从采样到当前前向，解释比率为什么变化。再从最终损失往回走，看哪条分支还能把梯度传给策略。</p>
+</aside>
+<h3 id="why-9">第一次前向时比率等于 1，怎么还能学</h3>
+<p>假设采样时「北京」概率是 0.5，保留旧对数概率 ln(0.5)。用 θ₄ 采到这个词后，更新前再对同一状态、动作评分，分子和分母数值相同。把当前对数概率记作 ℓ，缓存的旧值记作 c。</p>
+<pre><code class="language-text">r = exp(ℓ − c) = 0.5 / 0.5 = 1
+∂r/∂ℓ = exp(ℓ − c) = 1
+</code></pre>
+<p>关键在于 c 是常量。两个数值相同也可以有不同的求导路径。若直接用同一个未断开梯度的张量写成 <code>exp(ℓ−ℓ)</code>，两边一起变，导数才会抵消。这也是缓存旧策略分数的理由。</p>
+<p>为什么把旧概率放在分母？固定状态，若旧分布里动作概率 0.5，当前为 0.7，就要给旧样本乘 1.4 才能恢复当前动作的相对权重。对单个状态有 <code>π_old(a) × π_new(a)/π_old(a) = π_new(a)</code>。裁剪前的代理目标借此重用旧动作，不能由此推断所有旧状态都变成新策略采样的状态。</p>
+<h3 id="why-10">为什么优势为正，概率比却小于 1</h3>
+<p>用一个标量参数 θ 举例。同一状态下有两个候选，p(A)=σ(θ)，p(B)=1−σ(θ)，初值 θ=0，两者概率都是 0.5。假设这批记录中两个采样动作的优势估计分别为 +1 和 +3，比如两条后续轨迹都超过预估，第二条超得更多。更新开始时 r=1，两项都没触发裁剪。</p>
+<pre><code class="language-text">∂ln p(A)/∂θ = 1 − p(A) =  0.5
+∂ln p(B)/∂θ =   − p(A) = −0.5
+最大化目标的平均梯度 = [1×0.5 + 3×(−0.5)] / 2 = −0.5
+取步长 0.2 做梯度上升，θ 从 0 变到 −0.1
+p_new(A) = σ(−0.1) ≈ 0.475，r_A ≈ 0.475 / 0.5 = 0.95
+</code></pre>
+<p>A 的优势仍是 +1，概率却确实下降了。它自己的梯度鼓励它上升，整批参数只有一份，B 的贡献更大。这里用的是采样得到的优势估计，允许估值有误差。若用同一状态下精确的动作优势，按策略加权的均值应为零。</p>
+<h3 id="why-11">为什么裁剪以后梯度会变成零</h3>
+<p>令 ε=0.2，A 在反向时固定。先把 r 压到 [0.8,1.2] 得到第二个候选值，再取两个目标的较小值。把正负情况分开，能看出为什么只在一侧饱和。</p>
+<pre><code class="language-text">J = min(rA, clamp(r, 0.8, 1.2) × A)
+当 A &gt; 0，提出 A 后不等号不变，J = A × min(r, 1.2)
+当 A &lt; 0，提出 A 后不等号反向，J = A × max(r, 0.8)
+</code></pre>
 <div class="note-table"><table>
 <thead>
 <tr>
 <th>情况</th>
-<th style="text-align:right">ratio</th>
-<th style="text-align:right">优势</th>
-<th style="text-align:right">原始项</th>
+<th style="text-align:right">r</th>
+<th style="text-align:right">A</th>
+<th style="text-align:right">原始 rA</th>
 <th style="text-align:right">裁剪项</th>
-<th style="text-align:right">取较小值</th>
-<th style="text-align:right">导数</th>
+<th style="text-align:right">J</th>
+<th style="text-align:right">∂J/∂r</th>
+<th style="text-align:right">∂(−J)/∂ℓ</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td>A</td>
 <td style="text-align:right">1.4</td>
-<td style="text-align:right">+1</td>
+<td style="text-align:right">1</td>
 <td style="text-align:right">1.4</td>
 <td style="text-align:right">1.2</td>
 <td style="text-align:right">1.2</td>
+<td style="text-align:right">0</td>
 <td style="text-align:right">0</td>
 </tr>
 <tr>
 <td>B</td>
 <td style="text-align:right">0.6</td>
-<td style="text-align:right">+1</td>
+<td style="text-align:right">1</td>
 <td style="text-align:right">0.6</td>
 <td style="text-align:right">0.8</td>
 <td style="text-align:right">0.6</td>
-<td style="text-align:right">+1</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">−0.6</td>
 </tr>
 <tr>
 <td>C</td>
@@ -256,6 +324,7 @@ objective = torch.minimum(raw, clipped)
 <td style="text-align:right">−1.2</td>
 <td style="text-align:right">−1.4</td>
 <td style="text-align:right">−1</td>
+<td style="text-align:right">1.4</td>
 </tr>
 <tr>
 <td>D</td>
@@ -265,27 +334,24 @@ objective = torch.minimum(raw, clipped)
 <td style="text-align:right">−0.8</td>
 <td style="text-align:right">−0.8</td>
 <td style="text-align:right">0</td>
+<td style="text-align:right">0</td>
 </tr>
 </tbody>
 </table></div>
-<aside class="aside info"><strong>为什么裁剪后这一项的梯度会变成 0？</strong>
-<p>看 A。ratio 从 1.4 变成 1.5，选中的值一直是 1.2，水平线斜率为零。换成 C，虽然 ratio 同样超出上界，乘负数以后 −1.4 比 −1.2 更小，选中的是原始项，仍有梯度纠正概率过高的问题。</p>
-</aside>
-<aside class="aside info"><strong>为什么优势为正，ratio 却能小于 1？</strong>
-<p>优势来自采样时的轨迹，ratio 来自更新后的模型。假设旧概率为 0.5，同批数据训练几步后变成 0.35，ratio 就是 0.7。不同样本共用参数，其他样本的梯度可能压低这个动作的概率。正因如此，B 要保留梯度。</p>
-</aside>
-<p>这也解释了最后那道选择题。即使某项直接梯度已经为零，其他项仍能改变共享参数。0.8 和 1.2 限定了裁剪分支的范围，实际比率可以越界。</p>
-<h3>旧概率为什么放在分母</h3>
-<p>同一批 token 由旧策略抽出来，重新评分时参数可能已经变了。若某个 token 旧概率 0.5、新概率 0.7，当前分布给它的权重是采样分布的 1.4 倍。固定一个状态，在旧分布上按这个比率加权，<code>π_old(a) × π_new(a)/π_old(a) = π_new(a)</code>。这解释了未裁剪目标为何有这个比率。它并没有把所有旧状态的分布也换成新分布。</p>
-<aside class="aside info"><strong>旧策略和参考策略第一轮可能一样，能一直共用吗？</strong>
-<p>复用本批样本时，分母要对应真正采出动作的版本。换一批回答，分母也要更新。参考策略承担的是另一项比较，通常一直指向初始 SFT 模型。把它用作后续批次的分母，比较的就不再是本次更新相对采样策略的变化。</p>
-</aside>
-<h3>用两个分段函数看清 minimum</h3>
-<pre><code class="language-text">A &gt; 0 时，目标 = A × min(r, 1.2)
-A &lt; 0 时，目标 = A × max(r, 0.8)
+<p>最后一列用的是链式法则 <code>∂(−J)/∂ℓ = −(∂J/∂r) × r</code>，没做批次平均。A 中 r 从 1.4 改到 1.41，J 一直是 1.2，所以斜率为零。C 中同样的改动让 J 从 −1.4 变为 −1.41，斜率为 −1。裁剪分支在两行都平了，<strong>只有被 minimum 选中的分支才决定最终梯度</strong>。</p>
+<h3 id="why-12">对照一段策略损失代码</h3>
+<pre><code class="language-python"># new_lp、old_lp、valid 的形状为 [N,T]，已对齐实际采样动作
+# adv 为 [N,T] 或可广播的 [N,1]，valid 为布尔张量
+r = (new_lp - old_lp.detach()).exp()
+a = adv.detach()
+raw = r * a
+limited = r.clamp(0.8, 1.2) * a
+chosen = torch.minimum(raw, limited)
+if not valid.any():
+    raise ValueError(&quot;没有有效动作&quot;)
+policy_loss = -chosen[valid].mean()
 </code></pre>
-<p>第二行出现 max，是因为乘负数会反转大小关系。只用 clamp 时，两端越界都会变成水平线，加上 minimum 后，正优势保留左侧纠错区，负优势保留右侧纠错区。表里是目标的导数，写成损失取负号后，非零导数的符号要反过来。</p>
-<p>当 r=1，两项数值相等且都处在未饱和区，目标对 r 的导数仍是 A。两个 token 的优势分别是 +1 和 −1 时，平均目标可以恰好为零，但它们对各自比率的导数是 +0.5 和 −0.5。<strong>标量相加抵消和每条路径都没有梯度是两回事。</strong></p>
+<p>这里选了有效 token 等权的聚合方式，只展示策略项。若只用 limited，B 和 C 在区间外也会丢掉纠错梯度。若 A 的这项导数为零，其他 token 仍可通过共享参数改变它的概率。实际 r 可以超过 1.2，裁剪不会把参数投影回一个硬边界。</p>
 <h2 id="section-5">4.5 GRPO 用同一道题的多次采样构造基线</h2>
 <p>同一道题独立采样 4 次，得到奖励 [0, 1, 1, 2]。组内均值是 1，减去均值后为 [−1, 0, 0, 1]。题目指定总体标准差，所以平方和 2 要除以 4，开方得到约 0.7071。</p>
 <pre><code class="language-text">GRPO 优势 = (自身奖励 − 组内均值) / 组内总体标准差
@@ -293,7 +359,7 @@ A &lt; 0 时，目标 = A × max(r, 0.8)
 </code></pre>
 <p>我选对了「奖励翻倍，优势不变」，但当时没想明白。翻倍后奖励是 [0, 2, 2, 4]，均值变成 2，标准差变成 1.4142。最后一条原来是 1 / 0.7071，现在是 2 / 1.4142，结果相同。全部加 2 时，均值跟着加 2，标准差不变。</p>
 <p>若 16 道题各采样 8 次，奖励形状为 [16, 8]。每行单独求均值和标准差，保留维度后都是 [16, 1]。回答级优势展平为 [128, 1]，再广播到每条回答的有效 token。这样省去了独立 Critic，但每道题要生成多条回答，而且只看最终奖分很难定位哪一步推理出错。</p>
-<h3>同一个模型怎样产生不同回答</h3>
+<h3 id="why-13">同一个模型怎样产生不同回答</h3>
 <p>在相同前缀下，贪心解码总是挑得分最高的 token。随机采样先把 logits 除以正温度 T，再做 softmax，从所得分布里抽一个 token。若「20」有 60% 的采样概率，另两个候选也有概率被选中。第一个不同的 token 又改变后续前缀，几条回答就可能走向不同的解法。采样次数增加也不保证答案一定不同。</p>
 <pre><code class="language-python"># 形状示意，rewards 是浮点张量，每行对应一道题
 mu = rewards.mean(dim=1, keepdim=True)
@@ -308,6 +374,16 @@ raw = ratio * adv
 <p>每个中心化差值乘 2 后再平方，方差变成 4 倍。标准差还要开方，所以只变成 2 倍。由此可推得奖励变成 aR+b、a 为正时，平移 b 先被减均值抵消，再由标准差消掉倍数 a。</p>
 </aside>
 <p>同组回答全对时，减去均值后每一项都是 0，全错时也一样。不加保护项会出现 0/0，加上保护项后优势全为零。这个结论只针对该项相对奖励信号，额外的 KL 项仍可能有梯度。</p>
+<h3 id="why-14">回答只有一个分数，为什么每个 token 都能更新</h3>
+<p>把一条回答的概率写成各步条件概率的乘积，再取对数求导。对同一条已采样回答，令 A 为固定的回答级优势。</p>
+<pre><code class="language-text">P(y|x) = Πₜ π(yₜ | x, y前缀)
+A ∇ln P(y|x) = Σₜ A ∇ln π(yₜ | x, y前缀)
+</code></pre>
+<p>它解释了为什么可以把同一个 A 分给整条回答的有效位置。这里推的是未裁剪的对数梯度。引入逐 token 比率和裁剪后，每个位置的分支可能不同，不能把整条回答的概率比一次裁剪后当成同一个目标。</p>
+<p>回到奖励为 2 的第四条，A=√2。假设三个有效 token 的比率是 [1.0, 1.4, 0.6]。裁剪上界 1.2，最终三项分别是 [1.0, 1.2, 0.6] × √2。第二项停止继续鼓励，第三项仍保留纠错梯度。回答共享一个奖励，三个 token 的更新强度却不同。</p>
+<aside class="aside info"><strong>组内优势加起来等于零，梯度也会抵消吗？</strong>
+<p>取两条回答的优势 +1 和 −1。若它们对同一参数的 log 概率导数是 0.8 和 −0.2，加权和为 1×0.8 + (−1)×(−0.2) = 1。优势和为零，只表示做过中心化。每一条优势本身都为零时，这一组才确定不会通过该项传回梯度。</p>
+</aside>
 <h2 id="section-6">4.6 RLOO 留出自己之后再比较</h2>
 <p>还是 [0, 1, 1, 2]。评价最后一条时，其他三条平均是 2/3，最后一条的优势就是 2 − 2/3 = 4/3。</p>
 <pre><code class="language-python"># 每行对应一道题，G &gt; 1
@@ -343,7 +419,7 @@ advantages = rewards - baseline
 </tbody>
 </table></div>
 <p>忽略数值保护项且标准差非零时，GRPO 的分子分母一起缩放。RLOO 只减去其他回答的均值，没有除以标准差，所以奖励翻倍，优势也翻倍。留一基线在小组里更容易波动。只有一条回答时，组内没有可比较的其他回答。</p>
-<h3>留一均值和整组均值到底差多少</h3>
+<h3 id="why-15">留一均值和整组均值到底差多少</h3>
 <p>设组大小为 G，整组均值为 μ，组内总奖励就是 Gμ。先扣掉自己，再除以剩余人数。</p>
 <pre><code class="language-text">其他回答均值 bᵢ = (Gμ − Rᵢ)/(G−1)
 Rᵢ − bᵢ = ((G−1)Rᵢ − Gμ + Rᵢ)/(G−1)

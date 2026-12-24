@@ -35,11 +35,22 @@
           <summary>本页目录</summary>
           <ol>
 <li class="toc-level-2"><a href="#section-1">2.1 冻结的权重还在做什么</a></li>
+<li class="toc-level-3"><a href="#why-1">为什么两个小矩阵能改动一个大投影</a></li>
 <li class="toc-level-2"><a href="#section-2">2.2 从第一次前向推到第二次反向</a></li>
+<li class="toc-level-3"><a href="#why-2">先推通用梯度，再代入初始化</a></li>
+<li class="toc-level-3"><a href="#why-3">同一个样本做两轮 SGD</a></li>
+<li class="toc-level-3"><a href="#why-4">把列向量换回 PyTorch 的行批次</a></li>
 <li class="toc-level-2"><a href="#section-3">2.3 用 CPU 看两次更新</a></li>
+<li class="toc-level-3"><a href="#why-5">哪些数字能用来判断实现对错</a></li>
 <li class="toc-level-2"><a href="#section-4">2.4 我卡住的地方：DoRA 到底调了什么</a></li>
+<li class="toc-level-3"><a href="#why-6">把一行权重拆开，观察同一个输入</a></li>
+<li class="toc-level-3"><a href="#why-7">为什么同样加 (1,0)，最后不一定得到 (4,4)</a></li>
+<li class="toc-level-3"><a href="#why-8">反向传播时，两个参数通道如何分工</a></li>
 <li class="toc-level-2"><a href="#section-5">2.5 同样的 rank 和同样的预算</a></li>
+<li class="toc-level-3"><a href="#why-9">rsLoRA 为什么把 r 换成根号 r</a></li>
 <li class="toc-level-2"><a href="#section-6">2.6 QLoRA 省的是哪块内存</a></li>
+<li class="toc-level-3"><a href="#why-10">沿一组权重看量化和反量化</a></li>
+<li class="toc-level-3"><a href="#why-11">从 bit 账单读懂第二次量化的上限</a></li>
 <li class="toc-level-2"><a href="#section-7">复习卡片</a></li>
           </ol>
         </details>
@@ -97,7 +108,7 @@
 12 层            12 × 24,576 = 294,912
 若另训二分类头   294,912 + 768 × 2 + 2 = 296,450
 </code></pre>
-<h3>为什么两个小矩阵能改动一个大投影</h3>
+<h3 id="why-1">为什么两个小矩阵能改动一个大投影</h3>
 <p>把输入写成列向量，W 的形状是 [out, in]。A 把输入压到 r 维，B 把这 r 个系数组合成 out 维的修正量。B 的每一列给出一种可用的输出方向，A 决定这次输入对各方向用多大的系数。因此 BA 的秩至多是 r，单层可训练参数数是 r × (in + out)。</p>
 <p>以 768 维方阵为例，全参更新一个投影要训练 589,824 个权重，r=8 的旁路只训练 12,288 个，约是 1/48。这个比例只针对该投影。把 Q、V 都挂上，每层增加两份旁路，再挂 K 和输出投影，若尺寸相同，可训练量再翻倍。rank 控制一个位置能用多少个方向，挂载范围决定在哪些计算步骤能做修正。</p>
 <aside class="aside info"><strong>W.grad 是 None，梯度怎么还能传到输入？</strong>
@@ -105,67 +116,69 @@
 </aside>
 <p>推理时，若缩放固定、关闭 dropout 且权重格式允许，可以把 <code>W + sBA</code> 合并为一个矩阵。由乘法分配律，它与两路输出相加相同，数值上只需允许浮点舍入误差。训练时保持分开，优化器才只需管理两个小矩阵。</p>
 <h2 id="section-2">2.2 从第一次前向推到第二次反向</h2>
-<p>为了让公式和代码一样好读，下面用列向量，<code>@</code> 表示矩阵乘法，<code>.T</code> 表示转置。设 g 是 loss 对输出 h 的梯度，s 是缩放系数。忽略偏置和 dropout。这里的列向量保留第二维，实际用一维张量时，两列向量相乘的外积用 <code>torch.outer</code> 表示。</p>
-<pre><code class="language-text">z = A @ x
-h = W @ x + s * B @ z
-
-grad_B = s * g @ z.T
-grad_A = s * (B.T @ g) @ x.T
-grad_x = W.T @ g + s * A.T @ (B.T @ g)
-</code></pre>
-<p>我把旁路拆成两层以后，更新顺序就好理解了。算 B 的梯度需要看它的输入 z，算 A 的梯度则要先把 g 穿过 B 传回来。</p>
-<p><strong>第一轮。</strong> A₀ 随机，B₀ 全零。旁路输出为零，但旁路中间的 A₀x 通常有值。用学习率 η 的普通 SGD，不加动量和权重衰减。</p>
-<pre><code class="language-text">h₁ = W @ x
-grad_A₁ = 0
-grad_B₁ = s * g₁ @ (A₀ @ x).T
-A₁ = A₀
-B₁ = -η * grad_B₁
-</code></pre>
-<p><strong>第二轮。</strong> 重新前向，用新输出计算 g₂。只要上一轮 B 更新了，梯度就有机会经过 B₁ 传给 A。</p>
-<pre><code class="language-text">h₂ = W @ x + s * B₁ @ A₁ @ x
-grad_A₂ = s * (B₁.T @ g₂) @ x.T
-grad_B₂ = s * g₂ @ (A₁ @ x).T
-A₂ = A₁ - η * grad_A₂
-B₂ = B₁ - η * grad_B₂
-</code></pre>
-<p>这解释了为什么 A 通常晚一步开始更新。要是把 A、B 都初始化为零，一边拿不到输入，另一边传不回梯度，两边就都动不了。</p>
-<h3>沿着中间量 z 反推一次</h3>
-<p>前向先算 z = Ax，再算 h = Wx + sBz。令 g 是损失对 h 的梯度。对 B 的某个元素 Bᵢⱼ，改动它只会把第 i 个输出改动 s × zⱼ 倍，所以梯度是 s × gᵢ × zⱼ。把所有元素排回矩阵，就是上面的外积。继续往前，z 收到 sBᵀg，乘输入的转置才得到 A 的梯度。</p>
-<aside class="aside info"><strong>两个矩阵都参与了计算，怎么只有 B 先动？</strong>
-<p>B 的梯度要用 A 产生的中间值，它一开始就可能非零。A 的梯度却要穿过初值为零的 B。第一次 backward 先把两份梯度都算完，step 才一起改参数，刚更新的 B 不会倒回去改变这一轮已经算完的 A.grad。</p>
+<aside class="aside info"><strong>我的疑问 · 如果 B 全是零，旁路什么都没输出，梯度为什么还能更新 B？</strong>
+<p>输出值为零和斜率为零是两件事。把 B 看成一个旋钮，旁路是 B 乘一个已经算好的输入。即便 B=0，只要输入不为零，稍微转动它，输出就会变化。A 要影响最终输出却必须先经过 B。</p>
 </aside>
-<p>缩到一个标量就能验算。设 W=1，x=2，A₀=0.5，B₀=0，s=1，目标为 3，损失是输出误差平方的一半，SGD 学习率为 0.1。</p>
+<h3 id="why-2">先推通用梯度，再代入初始化</h3>
+<p>把一个样本写成列向量，暂时忽略偏置与 dropout。输入维 d，输出维 k，秩 r，缩放 s。令 z = Ax，h = Wx + sBz，g = ∂L/∂h。表中的转置都可以用形状检查。</p>
 <div class="note-table"><table>
 <thead>
 <tr>
-<th>时刻</th>
-<th style="text-align:right">h</th>
-<th style="text-align:right">g = h − 3</th>
-<th style="text-align:right">A 的梯度</th>
-<th style="text-align:right">B 的梯度</th>
-<th>更新后的 A、B</th>
+<th>量</th>
+<th>形状</th>
+<th>前向中做的事</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>第一轮</td>
-<td style="text-align:right">2</td>
-<td style="text-align:right">−1</td>
-<td style="text-align:right">0</td>
-<td style="text-align:right">−1</td>
-<td>0.5，0.1</td>
+<td>x、A、z</td>
+<td>[d,1]、[r,d]、[r,1]</td>
+<td>先把输入投到 r 维</td>
 </tr>
 <tr>
-<td>第二轮</td>
-<td style="text-align:right">2.1</td>
-<td style="text-align:right">−0.9</td>
-<td style="text-align:right">−0.18</td>
-<td style="text-align:right">−0.9</td>
-<td>0.518，0.19</td>
+<td>B、Bz</td>
+<td>[k,r]、[k,1]</td>
+<td>把修正量送回输出空间</td>
+</tr>
+<tr>
+<td>W、h、g</td>
+<td>[k,d]、[k,1]、[k,1]</td>
+<td>基座与旁路相加，反传共享同一个 g</td>
 </tr>
 </tbody>
 </table></div>
-<p>这里说「第一步 A 不动」有条件。如果用带解耦权重衰减的优化器，即便梯度张量为零，参数也可能因衰减发生变化。</p>
+<p>固定一个 Bᵢⱼ。它只出现在 hᵢ 的 sBᵢⱼzⱼ 这一项里，求导得到 s zⱼ，再乘上游传来的 gᵢ。固定一个 zⱼ 时却不同，所有输出都用到了它，所以要对输出下标 i 求和。</p>
+<pre><code class="language-text">∂L/∂Bᵢⱼ = s gᵢ zⱼ                     →  ∇B = s g zᵀ
+∂L/∂zⱼ  = s Σᵢ Bᵢⱼ gᵢ                 →  ∇z = s Bᵀg
+∂L/∂Aⱼₗ = (∂L/∂zⱼ) xₗ                 →  ∇A = s (Bᵀg) xᵀ
+∇x = Wᵀg + Aᵀ∇z = Wᵀg + s AᵀBᵀg
+</code></pre>
+<p>把最后一行代回第一轮。B₀=0 时，旁路给 x 的梯度为 0，但基座贡献 Wᵀg。W 本身若参与训练，其梯度应是 gxᵀ，冻结后 PyTorch 不为它累积这份梯度。至此就能区分 W.grad 为 None、A.grad 为零、x.grad 仍有值。</p>
+<h3 id="why-3">同一个样本做两轮 SGD</h3>
+<p>用标量手算，W=1、x=2、A₀=0.5、B₀=0、s=1，目标 y=3。损失为 (h−y)²/2，所以 g=h−y。学习率 0.1，不加动量和权重衰减。</p>
+<pre><code class="language-text">第一轮前向      z₁ = 0.5 × 2 = 1
+                h₁ = 1 × 2 + 0 × 1 = 2        g₁ = −1
+第一轮反向      ∇B₁ = (−1) × 1 = −1
+                ∇A₁ = 0 × (−1) × 2 = 0
+第一次更新      B₁ = 0 − 0.1 × (−1) = 0.1    A₁ = 0.5
+
+第二轮前向      z₂ = 0.5 × 2 = 1
+                h₂ = 2 + 0.1 × 1 = 2.1        g₂ = −0.9
+第二轮反向      ∇B₂ = (−0.9) × 1 = −0.9
+                ∇A₂ = 0.1 × (−0.9) × 2 = −0.18
+第二次更新      B₂ = 0.19                     A₂ = 0.518
+</code></pre>
+<p>第一次 backward 算出的 A.grad 用的是 B₀。step 更新完 B₁，不会自动重算刚才的梯度。第二轮重新前向，B₁ 才真正出现在 A 的链式法则里。若 A、B 同时初始化为零，z 和 Bᵀg 都为零，两边都无法靠这条损失启动。若使用解耦权重衰减，零梯度与参数完全不变也不能画等号。</p>
+<h3 id="why-4">把列向量换回 PyTorch 的行批次</h3>
+<pre><code class="language-python"># X: [N,d]，A: [r,d]，B: [k,r]，W: [k,d]
+Z = X @ A.T                       # [N,r]
+H = X @ W.T + s * (Z @ B.T)       # [N,k]
+# G 为损失对 H 的梯度，已经包含损失函数的缩放
+dB = s * (G.T @ Z)                # [k,r]
+dA = s * ((G @ B).T @ X)          # [r,d]
+dX = G @ W + s * ((G @ B) @ A)    # [N,d]
+</code></pre>
+<p>批次里的每个样本都使用同一个 B，故 dB 是 N 个外积之和，矩阵乘法里的 N 正好被求和消去。对序列输入可把 BATCH 和 TIME 暂时展成 N。这里的 dA、dB 用于理解或检查自动求导，实际训练交给 backward。</p>
 <h2 id="section-3">2.3 用 CPU 看两次更新</h2>
 <p>本地 <code>Task2_CPU.ipynb</code> 用 PyTorch 2.12.0 在 CPU 上跑了这个小实验。固定随机种子 42，随机生成一个 4 维输入和一个 3 维目标，两步重复使用。rank 为 2，alpha 为 4，学习率为 0.05，loss 取误差平方和的一半。</p>
 <div class="note-table"><table>
@@ -200,53 +213,70 @@ B₂ = B₁ - η * grad_B₂
 </table></div>
 <p>为什么同时看梯度和变化量？前者在 <code>backward()</code> 后读，后者要等 <code>step()</code> 之后比较。第二步 A 的梯度范数乘学习率，<code>0.168954 × 0.05 ≈ 0.008448</code>，和实际更新对得上。Notebook 还逐项核对了输入梯度和基座权重。</p>
 <p>这个实验能验证两步推导。输入和目标都是随机数，没有拿 SST-2 做评测，也算不出哪种方法在真实任务上更好。</p>
-<h3>哪些数字能用来判断实现对错</h3>
+<h3 id="why-5">哪些数字能用来判断实现对错</h3>
 <p>第一步若 B.grad 也为零，先查中间值 Ax、上游梯度 g 和缩放系数，再查是否意外断开计算图。若 A.grad 为 None，先确认读取时机在 backward 之后、清空梯度之前。只看 loss 下降，无法发现基座意外解冻。要同时比较更新前后的 W，并确认输入梯度与两条路径的导数之和一致。</p>
 <p>这里的梯度范数反映一次反传的大小，参数变化量还受优化器影响。上面的 0.05 倍关系来自普通 SGD，换成 Adam 后不能据此判断实现出错。表格保留的是既有课堂记录，下面的二维向量和预算都是手算。</p>
 <h2 id="section-4">2.4 我卡住的地方：DoRA 到底调了什么</h2>
-<p>我第一次算 <code>(3, 4)</code>，知道把长度从 5 调到 10，结果是 <code>(6, 8)</code>。但这和 LoRA 有什么关系？把线性层里一个输出对应的权重行单独拿出来看，就能接起来了。</p>
-<pre><code class="language-text">原权重 w = (3, 4)
-原长度 m = 5
-单位方向 = (3/5, 4/5) = (0.6, 0.8)
-</code></pre>
-<p>假设低秩分支给这一行加了 <code>(1, 0)</code>，暂时得到 <code>(4, 4)</code>。普通 LoRA 到这里就得到了有效权重。DoRA 还会把这个向量除以自身长度，再乘单独训练的幅值 m。</p>
+<aside class="aside info"><strong>我当时说「我还是不懂 DoRA」。我会算 (6,8) 和 (4,3)，但它们和可训练参数到底有什么关系？</strong>
+<p>(6,8) 是把 (3,4) 沿原方向放大两倍。(4,3) 保持长度 5，方向却变了。先把这两次操作放到同一个输出神经元里，才能看出 m 和 A、B 各自影响什么。</p>
+</aside>
+<h3 id="why-6">把一行权重拆开，观察同一个输入</h3>
+<p>线性层一行权重 w 对输入 x 的作用是点积 w·x。写成长度乘单位方向后，输出是 m(u·x)。假设 w₀=(3,4)，初始 m=5，u=(0.6,0.8)。</p>
 <div class="note-table"><table>
 <thead>
 <tr>
-<th>怎么改</th>
-<th>有效权重</th>
-<th style="text-align:right">长度</th>
+<th>权重</th>
+<th>改动</th>
+<th style="text-align:right">输入 (1,0) 的输出</th>
+<th style="text-align:right">输入 (4,−3) 的输出</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>只把原来的幅值调到 10</td>
-<td>(6, 8)</td>
-<td style="text-align:right">10</td>
+<td>(3,4)</td>
+<td>起点</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">0</td>
 </tr>
 <tr>
-<td>用 (4, 4) 的方向，幅值留在 5</td>
-<td>约 (3.54, 3.54)</td>
-<td style="text-align:right">5</td>
+<td>(6,8)</td>
+<td>幅值加倍</td>
+<td style="text-align:right">6</td>
+<td style="text-align:right">0</td>
 </tr>
 <tr>
-<td>用同一个新方向，幅值调到 10</td>
-<td>约 (7.07, 7.07)</td>
-<td style="text-align:right">10</td>
+<td>(4,3)</td>
+<td>等长旋转</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">7</td>
 </tr>
 </tbody>
 </table></div>
-<p>我还答过 <code>(4, 3)</code>。它和 <code>(3, 4)</code> 长度都是 5，方向却变了。这个例子正好说明，<strong>长度相同的权重，对同一个输入也能给出不同的输出</strong>。拿 <code>(1, 0)</code> 做点积，结果一个是 4，一个是 3。</p>
-<aside class="aside info"><strong>我能把 (3, 4) 放大成 (6, 8)，但 DoRA 究竟多学了什么？</strong>
-<p>多学的是每个输出行都有的一项长度参数。低秩分支改变临时向量以后，先把它归一化，再用独立的 m 给它指定长度。这样可以单独讨论「往哪里转」和「沿这个方向有多长」。</p>
-</aside>
-<h3>同一份低秩改动，为什么在 DoRA 里可能完全看不见</h3>
-<pre><code class="language-text">v = w₀ + s × (BA 的这一行)
-有效权重 = m × v / ||v||₂        （假设 v 非零）
-初始 m = ||w₀||₂
+<p>输入 (4,−3) 与原权重垂直。只放大权重，无论放大多少倍，它的输出始终为零。改变方向则可以让这行权重开始响应原来不敏感的输入。</p>
+<h3 id="why-7">为什么同样加 (1,0)，最后不一定得到 (4,4)</h3>
+<p>LoRA 把更新加到权重上，得到 v=w₀+Δw。DoRA 把这个临时向量归一化，用独立的 m 决定最终长度。</p>
+<pre><code class="language-text">Δw = (1,0)           v = (4,4)           ||v|| = √32
+单位方向 u = (4,4)/√32 = (1/√2, 1/√2)
+m = 5   →  w ≈ (3.536, 3.536)
+m = 10  →  w ≈ (7.071, 7.071)
 </code></pre>
-<p>再试一个极端例子。原向量仍是 (3,4)，旁路也加 (3,4)。LoRA 的有效权重变为 (6,8)。DoRA 暂时得到的 v 也是 (6,8)，但它的单位方向仍为 (0.6,0.8)。只要 m 仍为 5，最终权重就回到了 (3,4)。这说明归一化会消掉沿原方向的纯正比例放大。</p>
-<p>再比较输入 x=(4,−3)。原来的 (3,4) 与它点积为 0，单纯放大多少倍仍为 0。若把方向转成 (4,3)，长度保持 5，点积却变成 7。方向能改变这一行对哪些输入敏感，幅值则调整响应强度。普通 LoRA 也能改变两者，DoRA 把幅值显式分出来。</p>
+<p>换成纯放大 Δw=(3,4)，临时向量变成 (6,8)。归一化后仍为 (0.6,0.8)。只要 m 保持 5，最终又回到 (3,4)。普通 LoRA 也能改变长度和方向，DoRA 的额外设计是把长度显式交给 m。</p>
+<h3 id="why-8">反向传播时，两个参数通道如何分工</h3>
+<p>对理想化的可微归一化公式 w=m v/||v||，设 u=v/||v||，上游权重梯度为 g。微小扰动 dv 对长度的影响为 uᵀdv。把它代入商法则：</p>
+<pre><code class="language-text">du = dv / ||v|| − v (uᵀdv) / ||v||²
+   = (dv − u(uᵀdv)) / ||v||
+dw = u dm + m du
+
+∂L/∂m = uᵀg
+∇v L  = m/||v|| × (g − u(uᵀg))
+</code></pre>
+<p>若 g=(1,0)，u=(0.6,0.8)，则 uᵀg=0.6，去掉沿 u 的分量后只剩 (0.64,−0.48)。它与 u 的点积为 0。也就是说，完全可微的归一化只让垂直于当前方向的分量一阶改变方向。具体实现若在范数上使用 detach，反向路径会不同，读代码时要检查分母是否参与求导。</p>
+<pre><code class="language-python"># PyTorch Linear 权重布局 [out, in]，每个输出行一个 m
+v = W0 + scale * (B @ A)
+length = v.norm(dim=1, keepdim=True).clamp_min(1e-8)
+weight = m.reshape(-1, 1) * (v / length)
+</code></pre>
+<p>沿 dim=1 求范数后得到 [out,1]，广播回每一行。若在整个矩阵上只求一次 norm，就只得到一个总长度，无法分别控制每个输出。这个形状同时解释了下一节预算里为什么每个投影多出 out 个参数。</p>
 <h2 id="section-5">2.5 同样的 rank 和同样的预算</h2>
 <p>设一个投影是 768 进、768 出，每个输出配一个 DoRA 幅值。令 <code>alpha = 16</code>、<code>r = 16</code>。</p>
 <div class="note-table"><table>
@@ -306,7 +336,7 @@ B₂ = B₁ - η * grad_B₂
 </table></div>
 <p>第二行是 CPU Notebook 核对的设置。每个投影分到 12,288，扣掉 768 个幅值，剩 11,520。每增加一阶要 1,536 个参数，最多放 7 阶。</p>
 <p>我会先用 LoRA 跑基线。想加大 rank 时，用相同挂载点比较 rsLoRA。想知道分开调幅值有没有帮助，再给 DoRA 留出幅值预算。它还要计算范数，可能增加临时显存和耗时。要在同一验证集、相同训练 token 数下比较任务得分、峰值显存和吞吐，才能判断值不值。</p>
-<h3>rsLoRA 为什么把 r 换成根号 r</h3>
+<h3 id="why-9">rsLoRA 为什么把 r 换成根号 r</h3>
 <p>BA 的一个元素由 r 个乘积相加得到。作一个简化假设，若各项独立、均值为零、方差相近，那么和的方差与 r 成正比，典型大小按 √r 增长。固定 α 时，再乘 α/r，结果的典型尺度会按 1/√r 缩小，乘 α/√r 则能抵消这一项增长。这个推导解释了高 rank 下的缩放动机。真实训练中各项会相互影响，初始 B 为零时两种旁路的输出也都为零。</p>
 <aside class="aside info"><strong>同样 24,576 个参数，为什么 DoRA 的最大 rank 一次是 15，一次是 7？</strong>
 <p>先把预算除以挂载点数 k，再扣掉每个投影的 768 个幅值，剩余部分除以 1,536 并向下取整。挂一个点得到 15，挂两个点各得到 7。未花完的预算还不够再给每个点加一阶。</p>
@@ -322,13 +352,20 @@ B₂ = B₁ - η * grad_B₂
 </code></pre>
 <p>双重量化进一步压缩这些<strong>缩放因子</strong>。如果把每组的因子暂按 8 位算，第一层开销就从每个权重 0.5 位降到 0.125 位，还要另外计入第二层的缩放信息。</p>
 <p>同理，改成 2 bit 也不能断言总显存减半。还要算量化元数据、激活、适配器、梯度和优化器状态。真要选型，我会先量同一层的权重重建误差，再看相同数据上的验证损失、峰值显存、每秒处理的 token 数和训练是否稳定。本次只做了 CPU 机制验证，没有实测 2 bit 和 4 bit 的训练表现。</p>
-<h3>沿一组权重看量化和反量化</h3>
+<h3 id="why-10">沿一组权重看量化和反量化</h3>
 <p>设一组权重的绝对值最大值为 2，其中有一个权重是 0.6。先除以组尺度得到 0.3，在 16 个候选码点中找接近 0.3 的那一个，把它的编号存进 4 bit。若为演示假定选中 0.32，恢复值就是 2 × 0.32 = 0.64，绝对误差 0.04。这里的 0.32 用于手算，实际码点由量化格式确定。</p>
 <p>按组缩放能让小权重所在组利用更多码点。极端值与普通值落进同一组时，尺度可能被极端值主导。组越小，通常越能适应局部范围，但需要额外保存更多尺度。NF4 的码点分布针对近似正态的权重设计，实际误差要用真实权重验证。</p>
 <aside class="aside info"><strong>双重量化是不是把基座的 4 bit 编号再压一次？</strong>
 <p>第一层压缩的是每个权重，第二层处理的是许多组的缩放因子。恢复一个权重时，先恢复该组的尺度，再把编号对应的码点乘回去。计算时的浮点精度和存储位宽是两个设置。</p>
 </aside>
 <p>QLoRA 前向可概括为 <code>反量化后的 W @ x + s × B @ A @ x</code>。基座仍被冻结，输入梯度会用到恢复出的权重。低比特带来的误差既会影响前向，也可能改变旁路看到的训练信号。评估 2 bit 和 4 bit 时，重建误差回答「数值偏了多少」，留出任务得分才回答「这种偏差有没有妨碍任务」。</p>
+<h3 id="why-11">从 bit 账单读懂第二次量化的上限</h3>
+<p>假设 N 个权重，每 64 个共用一份一级尺度。第一次每组尺度用 32 bit，第二次把尺度编码成 8 bit，再让 256 份一级尺度共用一份 32 bit 的二级尺度。暂忽略尾组、码表和其他元数据。</p>
+<pre><code class="language-text">原开销 / 权重 = 4 + 32/64 = 4.5 bit
+新开销 / 权重 = 4 + 8/64 + 32/(64×256) ≈ 4.127 bit
+节省 / 权重   ≈ 0.373 bit
+</code></pre>
+<p>因此这一轮节省来自原来那 0.5 bit 的尺度开销。若权重恰好有十亿个，按此假设约节省 46.6 MB。不能直接拿这个数字当训练显存变化，因为激活、临时反量化缓冲区和优化器状态也会同时占用空间。</p>
 <h2 id="section-7">复习卡片</h2>
 <details class="aside question"><summary>第一步 A 没动，怎么区分冻结和零梯度？</summary>
 <p>在反传后、清空梯度前检查。这里 A 参与计算，有形状正确的全零梯度。冻结的 W 没有累计梯度，W.grad 为 None。</p>

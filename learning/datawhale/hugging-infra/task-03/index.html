@@ -35,15 +35,34 @@
           <summary>本页目录</summary>
           <ol>
 <li class="toc-level-2"><a href="#section-1">3.1 删掉 rejected 后，两条示范完全一样</a></li>
+<li class="toc-level-3"><a href="#why-1">为什么一对回答必须共享问题</a></li>
 <li class="toc-level-2"><a href="#section-2">3.2 平均 SFT 损失里，我漏了一个负号</a></li>
+<li class="toc-level-3"><a href="#why-2">整条回答为什么要连乘</a></li>
 <li class="toc-level-2"><a href="#section-3">3.3 我卡住的地方：已经 shift 了，为什么还要 mask</a></li>
+<li class="toc-level-3"><a href="#why-3">一条回答，两次选择</a></li>
+<li class="toc-level-3"><a href="#why-4">按代码逐行跟踪形状</a></li>
+<li class="toc-level-3"><a href="#why-5">故意错一行，结果怎么变</a></li>
+<li class="toc-level-3"><a href="#why-6">从原始 logits 复算一行</a></li>
+<li class="toc-level-3"><a href="#why-7">同一份输出送往哪里</a></li>
 <li class="toc-level-2"><a href="#section-4">3.4 两个回答都降了，为什么 DPO 损失更小</a></li>
+<li class="toc-level-3"><a href="#why-8">为什么 DPO 要减参考策略，再套一层 sigmoid</a></li>
+<li class="toc-level-3"><a href="#why-9">从「人为什么选 B」推到 DPO 代码里的四个数</a></li>
 <li class="toc-level-2"><a href="#section-5">3.5 同一对回答，求和与均值算出了相反的符号</a></li>
+<li class="toc-level-3"><a href="#why-10">长度归一化还改变了每个位置的权重</a></li>
 <li class="toc-level-2"><a href="#section-6">3.6 两个 75% 各自说明什么</a></li>
+<li class="toc-level-3"><a href="#why-11">75% 的胜率能代表所有 100 道题吗</a></li>
 <li class="toc-level-2"><a href="#section-7">3.7 KTO 怎样用零散的好评和差评</a></li>
+<li class="toc-level-3"><a href="#why-12">为什么比较基线要停止梯度</a></li>
+<li class="toc-level-3"><a href="#why-13">从损失的偏导看标签如何决定更新方向</a></li>
 <li class="toc-level-2"><a href="#section-8">3.8 第 17 节里，32 个偏好对最后变成几个数</a></li>
+<li class="toc-level-3"><a href="#why-14">我会沿哪条路径查梯度</a></li>
+<li class="toc-level-3"><a href="#why-15">从第 17 节的四个输入追到一次参数更新</a></li>
 <li class="toc-level-2"><a href="#section-9">3.9 第 50 节里，谁把胜率交给最终判断</a></li>
+<li class="toc-level-3"><a href="#why-16">复评与换序分别排查哪类问题</a></li>
+<li class="toc-level-3"><a href="#why-17">一条判决记录怎样改变三个分母</a></li>
 <li class="toc-level-2"><a href="#section-10">3.10 第 84 节里，最低分差为什么要单独看</a></li>
+<li class="toc-level-3"><a href="#why-18">为什么必须保留同一批留出题和相同的截断规则</a></li>
+<li class="toc-level-3"><a href="#why-19">把三个函数接起来，先看哪个条件失败</a></li>
 <li class="toc-level-2"><a href="#section-11">3.11 4.3 的四次 CPU 验证</a></li>
 <li class="toc-level-2"><a href="#section-12">复习卡片</a></li>
           </ol>
@@ -59,7 +78,7 @@
 <p><em>Task 3　·　偏好数据与离线优化　｜　课堂手算、代码拆解与 CPU 测试</em></p>
 <p>如果把 10 万条偏好数据里的 rejected 全删了，拿 chosen 去做 SFT，还剩下什么？我当时答「保留了示范，损失了偏好」。直到算出一组数，我才看清这个区别。<strong>策略 B 生成好回答的概率更低，DPO 损失却从 0.693 降到了 0.313。</strong></p>
 <p><strong>回看</strong>　<a href="#section-1">偏好对</a>　→　<a href="#section-2">序列概率</a>　→　<a href="#section-3">取值与掩码</a>　→　<a href="#section-4">DPO</a>　→　<a href="#section-5">长度</a>　→　<a href="#section-6">评测</a>　→　<a href="#section-7">KTO</a>　→　<a href="#section-8">第17节</a>　→　<a href="#section-9">第50节</a>　→　<a href="#section-10">第84节</a>　→　<a href="#section-11">CPU验证</a>　→　<a href="#section-12">自测</a></p>
-<p><strong>我的疑问</strong>　<a href="#section-3">shift 后为什么还要 mask</a>　·　<a href="#section-4">chosen 概率降低也能获益吗</a>　·　<a href="#section-8">两次求平均有什么区别</a>　·　<a href="#section-11">tune 和 reject 怎么区分</a></p>
+<p><strong>我的疑问</strong>　<a href="#section-3">shift 后为什么还要 mask</a>　·　<a href="#section-4">chosen 概率降低也能获益吗</a>　·　<a href="#section-8">目标求和与批次平均有什么区别</a>　·　<a href="#section-11">tune 和 reject 怎么区分</a></p>
 <hr />
 <h2 id="section-1">3.1 删掉 rejected 后，两条示范完全一样</h2>
 <p>用户问「昨天买的商品不喜欢了，可以退款吗？」假定这家店允许符合条件的商品在七天内退货。</p>
@@ -87,7 +106,7 @@
 </table></div>
 <p>两组偏好是 B 胜过 A，B 也胜过 C。A 漏了条件，C 说错了政策。删掉 rejected 后，训练集里还剩两行，但内容完全相同，都在教模型生成 B。两次比较中 B 各自胜过谁，已经看不出来了。原来的两组偏好也没有直接告诉模型 A 和 C 谁更好，或评审为什么这么选。</p>
 <p>我能把「如何学 PyTorch」的好评和「什么是 Transformer」的差评凑成一对吗？不能。标准 DPO 在同一个问题下比较两个回答。手里只有零散的好评和差评时，后面还有 KTO 这条路。</p>
-<h3>为什么一对回答必须共享问题</h3>
+<h3 id="why-1">为什么一对回答必须共享问题</h3>
 <p>同一问题下，回答 B 和 A 面对的是同一份条件信息，评审可以比较它们是否完整、准确。把另一道题的差评放到 B 旁边，就混进了问题难度、可答性和上下文差异。DPO 需要的是「在 x 下偏好 B 胜过 A」，一条好评加另一题的一条差评不能推出这个判断。</p>
 <p>离线训练时，回答的文字和偏好顺序已经固定。参数更新以后改变的是模型对这些文字的概率。旧数据若没覆盖模型新出现的失败模式，再多训练几轮也不会凭空得到相应的偏好比较。</p>
 <h2 id="section-2">3.2 平均 SFT 损失里，我漏了一个负号</h2>
@@ -99,7 +118,7 @@
 </code></pre>
 <p>我的前两行答对了，第三问把平均对数概率直接当成了 loss。检查符号就能发现问题。模型越有把握，目标的对数概率越接近 0，取负号以后，最小化损失的方向就对了。</p>
 <p>长回答直接连乘很容易下溢。实际计算从 logits 做 <code>log_softmax</code>，拿到每个词表项的对数概率，再取出实际回答里出现的目标，逐个相加。</p>
-<h3>整条回答为什么要连乘</h3>
+<h3 id="why-2">整条回答为什么要连乘</h3>
 <p>把回答拆成「北、京、。、EOS」。第一项是给定问题后选中「北」的概率，第二项还要以已经选中「北」为条件。按条件概率的链式法则，整条路径的概率等于沿途每一步条件概率的乘积，不要求不同 token 相互独立。</p>
 <pre><code class="language-text">P(北,京,。,EOS | x)
 = P(北 | x) × P(京 | x,北) × P(。 | x,北京) × P(EOS | x,北京。)
@@ -111,72 +130,138 @@ ln P ≈ −1.1960
 <p>对数概率越大越好，优化器默认最小化，所以取负号。概率从 0.2 提到 0.8，对数概率由 −1.609 升到 −0.223，交叉熵由 1.609 降到 0.223。</p>
 </aside>
 <h2 id="section-3">3.3 我卡住的地方：已经 shift 了，为什么还要 mask</h2>
-<p>一开始把所有张量放在一起看，我分不清每一步在选什么。后来先只看两行。假设回答是「北京 <code>&lt;eos&gt;</code>」，两个目标的 ID 分别是 1 和 3。</p>
-<pre><code class="language-text">词表下标         0      1      2      3
-预测「北京」      ·    -0.3    ·      ·
-预测 &lt;eos&gt;       ·      ·     ·    -0.5
+<aside class="aside info"><strong>我当时的原话 ·「shift 我理解，这个 mask 又是干什么的」</strong>
+<p>我已经会从两行里分别取第 1、3 列，算出 −0.3 + (−0.5)。没想通的是，既然已经取出了目标 token，怎么还要筛一次？下面只用一个样本，从五个输入走到最终一个数。</p>
+</aside>
+<h3 id="why-3">一条回答，两次选择</h3>
+<p>约定一个演示词表。<code>&lt;user&gt;</code>、北京、<code>&lt;assistant&gt;</code>、<code>&lt;eos&gt;</code>、问题「首都？」的 ID 依次为 0、1、2、3、4。假设这里的问题指中国首都，回答是「北京」并结束。实际分词器可能把这些字符串切成更多 token。</p>
+<pre><code class="language-text">位置               0        1        2           3       4
+原输入             &lt;user&gt;   首都？   &lt;assistant&gt;  北京    &lt;eos&gt;
+input_ids          0        4        2           1       3
+response_mask      0        0        0           1       1
 </code></pre>
-<p>我手动选的是第一行下标 1，第二行下标 3，加起来就是 -0.8。<code>gather</code> 做的正是按每行的目标 ID 取值。可完整输入里还有用户问题，每行取出一个值以后，哪些行要加起来？</p>
-<p>换回「你好 → 您好」这条样本。输入依次是 <code>&lt;user&gt; 你好 &lt;assistant&gt; 您好 &lt;eos&gt;</code>。下面每行都已经做完 shift 和 gather。</p>
+<p>第一行 logits 预测第二格。把目标和目标的 mask 一起向后取一格，变成以下四行。对数概率是教学假设，每行只展示查表得到的那一列。</p>
 <div class="note-table"><table>
 <thead>
 <tr>
-<th>用哪个位置预测</th>
-<th>实际目标</th>
-<th style="text-align:right">对数概率</th>
-<th style="text-align:right">回答 mask</th>
+<th>logits 行号</th>
+<th>已读到</th>
+<th style="text-align:right">labels 给的列号</th>
+<th style="text-align:right">该列 log p</th>
+<th style="text-align:right">mask</th>
+<th style="text-align:right">本行贡献</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code>&lt;user&gt;</code></td>
-<td>你好</td>
-<td style="text-align:right">-2.0</td>
+<td>0</td>
+<td>user</td>
+<td style="text-align:right">4</td>
+<td style="text-align:right">−2.0</td>
+<td style="text-align:right">0</td>
 <td style="text-align:right">0</td>
 </tr>
 <tr>
-<td>你好</td>
-<td><code>&lt;assistant&gt;</code></td>
-<td style="text-align:right">-1.0</td>
+<td>1</td>
+<td>首都？</td>
+<td style="text-align:right">2</td>
+<td style="text-align:right">−1.0</td>
+<td style="text-align:right">0</td>
 <td style="text-align:right">0</td>
 </tr>
 <tr>
-<td><code>&lt;assistant&gt;</code></td>
-<td>您好</td>
-<td style="text-align:right">-0.3</td>
+<td>2</td>
+<td>assistant</td>
 <td style="text-align:right">1</td>
+<td style="text-align:right">−0.3</td>
+<td style="text-align:right">1</td>
+<td style="text-align:right">−0.3</td>
 </tr>
 <tr>
-<td>您好</td>
-<td><code>&lt;eos&gt;</code></td>
-<td style="text-align:right">-0.5</td>
+<td>3</td>
+<td>北京</td>
+<td style="text-align:right">3</td>
+<td style="text-align:right">−0.5</td>
 <td style="text-align:right">1</td>
+<td style="text-align:right">−0.5</td>
 </tr>
 </tbody>
 </table></div>
-<p>全加起来是 -3.8，连「你好」和角色标记都算进去了。我要算的是<strong>已知问题后生成回答</strong>的概率，只加后两行，结果是 -0.8。模型预测「您好」时照样读得到「你好」。</p>
-<pre><code class="language-python"># 假设 input_ids 都是有效词表 ID，每条样本至少有一个回答目标
-targets = input_ids[:, 1:]
-mask = response_mask[:, 1:].bool()
-logp = logits[:, :-1, :].log_softmax(dim=-1)
-picked = logp.gather(-1, targets.unsqueeze(-1)).squeeze(-1)
-total = picked.masked_fill(~mask, 0).sum(dim=-1)
-average = total / mask.sum(dim=-1)
+<p>第一遍选择发生在词表维。每行有五个候选，<code>gather</code> 从第 0、1、2、3 行分别读第 4、2、1、3 列。第二遍选择发生在时间维。mask 决定四个已取出的数哪些要加。两者解决的问题不在同一个维度。</p>
+<h3 id="why-4">按代码逐行跟踪形状</h3>
+<pre><code class="language-python">import torch
+import torch.nn.functional as F
+
+def score_answer(logits, input_ids, response_mask):
+    # 示例输入 [1,5,5]、[1,5]、[1,5]，ID 均来自真实词表
+    logp = F.log_softmax(logits[:, :-1, :], dim=-1)  # [1,4,5]
+    ids = input_ids[:, 1:]                           # [[4,2,1,3]]
+    idx = ids.unsqueeze(-1)                          # [1,4,1]
+    selected = logp.gather(-1, idx).squeeze(-1)      # [1,4]
+    keep = response_mask[:, 1:].bool()               # [[0,0,1,1]]
+    counts = keep.sum(-1)                            # [2]
+    if (counts == 0).any():
+        raise ValueError(&quot;至少一条回答没有有效目标&quot;)
+    total = selected.masked_fill(~keep, 0.0).sum(-1) # [-0.8]
+    return total, total / counts                     # [-0.8], [-0.4]
 </code></pre>
-<p><code>shift</code> 对齐前后两个位置，<code>gather</code> 在词表里选一列，<code>mask</code> 决定哪些行参加求和。Task 1 里用 <code>-100</code> 忽略目标也能达到类似目的，但不能拿 <code>-100</code> 当词表下标传给 <code>gather</code>。</p>
-<aside class="aside info"><strong>我当时问，已经理解了 shift，这个 mask 又是干什么的？</strong>
-<p>我已经知道下一格是谁，还需要决定训练任务要求给哪几格计分。把四项全加，问题文字出现得有多容易也进入了分数。只要回答的条件概率，就只加回答目标所在的行。</p>
+<p>看其中一项就可以检查整段代码。<code>selected[0,2]</code> 等于 <code>logp[0,2,1]</code>，其中 1 来自 <code>input_ids[0,3]</code>，也就是北京。<code>keep[0,2]</code> 也来自原始第 3 格。它与目标同一格，和产生预测的 assistant 相隔一格。</p>
+<aside class="aside info"><strong>我选了 masked_fill(mask, 0)，归一化又选了除以 batch size。两处错在哪里？</strong>
+<p>masked_fill 的 True 表示「要替换」，回答 mask 的 True 表示「要保留」，方向刚好相反。求每条回答的平均值，分母是这一行的目标数 2。即便批里只有这一条，也不能除以 1。</p>
 </aside>
-<h3>把 gather 拆成两次普通索引</h3>
-<pre><code class="language-python"># 两行属于同一个样本，每行有 4 个候选词
-ids = torch.tensor([1, 3])
-manual = torch.stack([logp[0, 1], logp[1, 3]])
-picked = logp.gather(1, ids[:, None]).squeeze(1)
+<h3 id="why-5">故意错一行，结果怎么变</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>改动</th>
+<th style="text-align:right">手算输出</th>
+<th>为什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>正确实现</td>
+<td style="text-align:right">−0.8</td>
+<td>只计北京和 EOS</td>
+</tr>
+<tr>
+<td>不做 mask</td>
+<td style="text-align:right">−3.8</td>
+<td>把问题和角色标记也算进了回答</td>
+</tr>
+<tr>
+<td>mask 跟 logits 一样切 <code>[:-1]</code></td>
+<td style="text-align:right">−0.5</td>
+<td>mask 变成 [0,0,0,1]，漏掉第一个回答 token</td>
+</tr>
+<tr>
+<td>忘记取反</td>
+<td style="text-align:right">−3.0</td>
+<td>只剩问题和角色标记</td>
+</tr>
+<tr>
+<td>把补零后的四格直接取平均</td>
+<td style="text-align:right">−0.2</td>
+<td>用 4 当分母，正确均值应为 −0.4</td>
+</tr>
+</tbody>
+</table></div>
+<p>还有两个写代码时才明显的坑。<code>-100</code> 是交叉熵的忽略标记，gather 不认识它，索引应来自合法 input_ids。已屏蔽的分数若为 −∞，直接乘 0 会产生 NaN，masked_fill 能在汇总前把该值替换掉。它不能修复上游整行无效的 logits。</p>
+<h3 id="why-6">从原始 logits 复算一行</h3>
+<p>若第 2 行 logits 是 [0, a, 0, 0, 0]，目标 ID 为 1，softmax 给它的概率就是 exp(a)/(4+exp(a))。要让其对数概率等于 −0.3，令 p=exp(−0.3)，取 a=ln(4p/(1−p)) 即可。其余位置也能这样构造。下面的片段只用于纸面核对，不代表模型预测或实测输出。</p>
+<pre><code class="language-python">ids = torch.tensor([[0, 4, 2, 1, 3]])
+mask = torch.tensor([[0, 0, 0, 1, 1]], dtype=torch.bool)
+p = torch.tensor([[-2., -1., -0.3, -0.5]]).exp()
+a = (4 * p / (1 - p)).log()
+z = torch.zeros(1, 5, 5)
+z[:, :-1, :].scatter_(-1, ids[:, 1:, None], a[..., None])
+total, avg = score_answer(z, ids, mask)
 </code></pre>
-<p>这里假设 logp 是上面两行示意表对应的二维张量。<code>ids[:, None]</code> 把 [2] 变成 [2, 1]，让每行各有一个列下标。gather 的输出形状随索引走，取到 [2, 1] 后再去掉最后的单维。它按真实目标查表，哪怕模型最想生成的词是别的，也要读出给定回答实际用了哪个词。改成 argmax 就变成在问模型最偏好什么。</p>
-<p>带上 batch 后，<code>[4,10,50000] → [4,9,50000] → [4,9] → [4]</code>。第一步丢掉没有目标的最后一行，第二步每个位置从五万项里选出一个，第三步用 mask 筛掉不计分的目标，沿序列维求和。prompt、padding 的目标都要排除。</p>
+<p>scatter 把构造好的值写入每行的目标列，gather 再从这些列读出归一化后的 log 概率。最后一行没有目标，保持全零也不会影响这条回答的分数。</p>
+<h3 id="why-7">同一份输出送往哪里</h3>
+<p>这条回答的条件概率约为 exp(−0.8)=0.449。只做该回答的平均 SFT 损失得到 0.4。做标准序列 DPO 时，−0.8 只是四个输入之一。还缺同一个模型对 rejected 的分数，以及参考模型分别对两条回答的分数。</p>
 <h2 id="section-4">3.4 两个回答都降了，为什么 DPO 损失更小</h2>
-<p>把上面算出的整条回答对数概率，分别放进当前策略和固定的参考策略。先在每一行横着减，再和参考行比较。题目取 β = 1。</p>
+<p>沿用上一节的聚合方式，换成打卡题给的三组序列分数。先在每一行横着减，再和参考行比较。题目取 β = 1。</p>
 <div class="note-table"><table>
 <thead>
 <tr>
@@ -223,7 +308,7 @@ B 的 d = 3 − 2 = 1，Loss = −ln(0.731) ≈ 0.313
 </code></pre>
 <p>A 把两个回答的对数概率都提高了 1，原来的差距没动。B 把 chosen 降了 1，rejected 却降了 2。两者的差距反而多了 1。这里的差值是概率比的自然对数，所以 B 的 chosen 与 rejected 概率比变成了参考策略的约 2.72 倍。</p>
 <p>如果只看 chosen 做求和形式的 SFT，A 的损失是 9，B 是 11，A 更好。换成同一对回答的 DPO 损失，B 更好。这就是第一题里删掉 rejected 会丢掉的那部分信息。</p>
-<h3>为什么 DPO 要减参考策略，再套一层 sigmoid</h3>
+<h3 id="why-8">为什么 DPO 要减参考策略，再套一层 sigmoid</h3>
 <p>把策略对两条回答的概率比记为 q = P(chosen|x) / P(rejected|x)。同一行两个对数概率相减就是 ln q。再减参考行，得到 <code>d = ln(q_policy / q_ref)</code>。如果参考模型本来就偏好 chosen，当前模型维持原样时，d 仍然是 0。</p>
 <p>用 <code>sigmoid(βd)</code> 表示这次偏好比较中模型赋给「chosen 胜出」的概率。训练标签正是 chosen 胜出，所以损失取这个概率的负对数。这一项是比较的概率，和生成 chosen 整段文字的概率不同。</p>
 <pre><code class="language-text">L = ln(1 + exp(−βd))
@@ -233,6 +318,24 @@ dL/dd = −β × sigmoid(−βd)
 <aside class="aside info"><strong>chosen 概率都降低了，为什么还能说 DPO 目标改善？</strong>
 <p>选中的回答是否更常被生成，与它相对另一条回答是否更占优势，是两种观察量。例子里 chosen 从 0.4 降到 0.3，rejected 从 0.2 降到 0.05，概率比从 2 增到 6。固定参考模型时 d 增加了 ln 3。要判断生成质量，仍需独立复测。</p>
 </aside>
+<h3 id="why-9">从「人为什么选 B」推到 DPO 代码里的四个数</h3>
+<p>先引入一个看不见的回答效用 u。用两项 softmax 表示同题比较，令 w 表示 chosen，l 表示 rejected。分子分母同除以 exp(u_w)，就能把两项 softmax 写成 sigmoid。</p>
+<pre><code class="language-text">P(w 胜过 l | x) = exp(u_w) / (exp(u_w) + exp(u_l))
+                = 1 / (1 + exp(−(u_w − u_l)))
+                = sigmoid(u_w − u_l)
+</code></pre>
+<p>还缺一步，凭什么把效用写成策略与参考策略的 log 概率差？固定一个问题 x，令 p 是要优化的回答分布，q 是参考分布。考虑「期望效用减去偏离参考分布的代价」，要求所有 p 的和等于 1。下面暂假设概率为正、β 为正。</p>
+<pre><code class="language-text">J(p) = Σᵧ pᵧ uᵧ − β Σᵧ pᵧ ln(pᵧ/qᵧ)
+加上约束项 λ(Σᵧ pᵧ − 1)，对 pᵧ 求偏导并令其为零
+0 = uᵧ − β[ln(pᵧ/qᵧ) + 1] + λ
+uᵧ = β ln(pᵧ/qᵧ) + (β − λ)
+</code></pre>
+<p>最优分布下，同一问题所有回答共享常数项 β−λ。把两条回答的效用相减，常数消掉。DPO 用可训练策略来参数化这个关系，直接用偏好标签拟合比较概率。若拿两个不同问题配对，彼此的常数就没有理由相同。这也从公式上解释了 3.1 的数据要求。</p>
+<pre><code class="language-text">u_w − u_l
+= β[(ln p_w − ln q_w) − (ln p_l − ln q_l)]
+= β[(ln p_w − ln p_l) − (ln q_w − ln q_l)]
+</code></pre>
+<p>第一行对应代码先算两份隐式奖励，第二行对应打卡题先算两行偏好差。四个数的排列顺序不同，结果相同。对真实标签「w 胜出」取负对数，才得到上面的损失。这里的推导用完整序列概率，下一节改成长度均值以后，就改变了这一层概率解释。</p>
 <h2 id="section-5">3.5 同一对回答，求和与均值算出了相反的符号</h2>
 <p>这次题目给的是每个 token 的「当前对数概率减参考对数概率」。我选了 A、B，两个答案分别是 +0.2 和 -0.1。</p>
 <div class="note-table"><table>
@@ -264,7 +367,7 @@ dL/dd = −β × sigmoid(−βd)
 </table></div>
 <p>求和时，<code>0.8 − 0.6 = +0.2</code>。求均值时，<code>0.2 − 0.3 = -0.1</code>。chosen 在每个位置上的平均增幅小，但多了两个位置，累计增幅反而更大。</p>
 <p>求均值要把两条回答分别除以各自的有效长度。它改变了比较量，不能把两者相减后再统一除一个长度。这里翻转的是当前比较量的符号，训练标签始终是 chosen 胜过 rejected。</p>
-<h3>长度归一化还改变了每个位置的权重</h3>
+<h3 id="why-10">长度归一化还改变了每个位置的权重</h3>
 <p>设 chosen 有 m 个有效目标，rejected 有 n 个。求和时，每个已选 token 的对数概率在比较量里分别带 +1、−1。改成求均值，系数就变成 +1/m、−1/n。即便最终都用同一个 β，长短回答里的单个位置也会得到不同权重。</p>
 <p>若每个 token 的概率都为 0.8，5 个 token 的序列比 50 个的序列概率高，但平均对数概率相同。到了 DPO，参考策略也要对同一段文字打分，长度影响取决于两边的逐项差。不能从长回答求和更负直接推出 DPO 一定喜欢短回答。</p>
 <h2 id="section-6">3.6 两个 75% 各自说明什么</h2>
@@ -296,7 +399,7 @@ dL/dd = −β × sigmoid(−βd)
 </tbody>
 </table></div>
 <p>如果没测完的恰好集中在长回答或难题上，单看 75% 的胜率就容易高估效果。另一项检查是把同一对回答交换顺序。两次都选 A，映射回模型后其实各赢了一次。单个例子只能说明判决不一致，要看多组交换前后的结果才能判断位置偏差。</p>
-<h3>75% 的胜率能代表所有 100 道题吗</h3>
+<h3 id="why-11">75% 的胜率能代表所有 100 道题吗</h3>
 <p>把分母写回去就知道它只覆盖 60 个有胜负的样本。若未完成的 20 条都是高难题，补评后全输，非平局胜率会变成 45/80 = 56.25%。这是假设情形，用来判断结论有多依赖缺失样本。下一步先按题型、长度和超时原因检查缺失是否集中，再决定能否比较两个模型。</p>
 <h2 id="section-7">3.7 KTO 怎样用零散的好评和差评</h2>
 <p>回到开头两个不同的问题。每条反馈都保留自己的问题、回答和好坏标签。KTO 分别计算这条回答在当前策略和参考策略下的对数概率差 r，再和估计出的 KL 基线 z 比较。省略正负样本权重后可以写成下面两行。</p>
@@ -305,12 +408,25 @@ dL/dd = −β × sigmoid(−βd)
 </code></pre>
 <p>固定 z 时，好评希望 r 增大，差评希望 r 减小。DPO 用同一道题的两个回答做比较，KTO 让每条带标签的回答都能单独贡献损失。</p>
 <p>我在停止梯度那题选了 B。<code>z.detach()</code> 让这次反传只沿着 r 更新，避免通过移动参照值来改变损失。下一批用更新后的模型仍然可以重新估计 z。</p>
-<h3>为什么比较基线要停止梯度</h3>
+<h3 id="why-12">为什么比较基线要停止梯度</h3>
 <p>取 β=1，z=0.5。好评的 r=1，差评的 r=0，两者都处在各自期望方向上 0.5 的位置，两项损失都约为 0.378。若把同一条 r=1 的反馈改成差评，损失就变为约 0.622。标签改变了分数进入 sigmoid 的方向。</p>
 <p>对好评，差值 r−z 增大既可能来自提高 r，也可能来自降低 z。若两条计算路径都参与求导，当前样本的梯度还会通过批次基线牵动其他记录。停止 z 的梯度，才把它固定为这一步的比较参照。z 估计策略相对参考策略的整体偏离，不是好评比例。</p>
 <aside class="aside info"><strong>detach 之后基线会永远固定吗？</strong>
 <p>只影响这次反传。下一批数据仍可以用更新后的策略重新估计 z。参考模型本身冻结和动态基线暂时断开梯度是两件事。</p>
 </aside>
+<h3 id="why-13">从损失的偏导看标签如何决定更新方向</h3>
+<p>记 p=σ(β(r−z))，把 z 视为本次常量。利用 σ(−x)=1−σ(x)，好评的损失是 1−p，差评的损失是 p。由 σ 的导数得到：</p>
+<pre><code class="language-text">好评    ∂L/∂r = −β p(1−p)
+差评    ∂L/∂r = +β p(1−p)
+</code></pre>
+<p>同样是 r=z、β=1，两个损失都等于 0.5，导数却分别是 −0.25 和 +0.25。优化器做减法，因此好评把 r 往上推，差评把它往下推。若不停止 z 的梯度，链式法则里还会出现与 r 相反的基线梯度。把 z 固定为本次比较参照后，这条额外路径才消失。</p>
+<pre><code class="language-python"># 示意，is_good 是逐条反馈的布尔标签，z 是本批估计的标量
+r = policy_logp - reference_logp.detach()
+delta = beta * (r - z.detach())
+signed = torch.where(is_good, delta, -delta)
+per_sample = torch.sigmoid(-signed)  # 与 1 - sigmoid(signed) 等价
+</code></pre>
+<p>这段省略类别权重与基线估计，只展示标签如何决定符号。KTO 和 DPO 这里还有一个容易漏掉的差别，KTO 此处使用 sigmoid 型价值损失，DPO 使用负对数 sigmoid。若把 KTO 的最后一行直接抄成 DPO，极端错判样本的梯度大小也会改变。</p>
 <h2 id="section-8">3.8 第 17 节里，32 个偏好对最后变成几个数</h2>
 <p>我第一次答错了两道题。我以为要让当前模型重新生成回答，还以为 <code>dpo_loss()</code> 直接返回一个标量。把输入和返回值写在一起就清楚了。32 个问题各有现成的 chosen 和 rejected，共 64 条回答。两个模型都给这些回答打分，<strong>需要新生成的回答是 0 条</strong>。</p>
 <pre><code class="language-text">每个分支已取出的 token 对数概率     [32, 256]
@@ -331,11 +447,23 @@ bad = beta * (policy_rejected - ref_rejected.detach())
 losses = -F.logsigmoid(good - bad)
 </code></pre>
 <p>当前策略的两个分支都能收到梯度，参考分支在这里断开。第 17 节函数的 β 默认是 0.1，打卡手算题指定的是 1，复算前要先对齐这个参数。</p>
-<h3>我会沿哪条路径查梯度</h3>
+<h3 id="why-14">我会沿哪条路径查梯度</h3>
 <p>把一对样本的损失视为 chosen 分数与 rejected 分数的函数。对当前策略的两个分数，偏导数大小相同、符号相反。参考模型提供数值，但不会沿这条损失反传更新。两条当前策略分支共享参数，最终的参数梯度是各条路径贡献之和，因此不能保证更新后每条回答都按各自的局部方向变化。</p>
 <aside class="aside info"><strong>为什么我把 losses 的形状答成了标量？</strong>
 <p>我提前做了最后一次平均。函数还要把每条偏好对的损失留给调用者，方便逐条检查或加权。先聚合每条回答中的 token，再配对形成 32 项损失，最后才对样本求均值。</p>
 </aside>
+<h3 id="why-15">从第 17 节的四个输入追到一次参数更新</h3>
+<p>用打卡题两个策略当两行独立手算例子，方便检查向量化结果。真实训练时 batch 中各行通常来自同一个当前策略下的不同偏好对。</p>
+<pre><code class="language-python"># 对照题设取 beta=1，输入依次是当前好、当前差、参考好、参考差
+pw, pl = torch.tensor([-9., -11.]), torch.tensor([-11., -14.])
+qw, ql = torch.tensor([-10., -10.]), torch.tensor([-12., -12.])
+good = pw - qw                      # [1, -1]
+bad = pl - ql                       # [1, -2]
+logits = good - bad                 # [0, 1]
+losses = -F.logsigmoid(logits)      # [0.6931, 0.3133]
+loss = losses.mean()                # 0.5032
+</code></pre>
+<p>这是不含模型的数值核对。真实训练中 pw、pl 要保留策略前向的计算图，不能再用 torch.tensor 包装已有的分数。两行各自对 d 的导数约为 −0.5 和 −0.269，取平均后对 pw 的偏导约为 [−0.25, −0.1345]，对 pl 则反号。继续反传才得到共享参数的梯度。</p>
 <h2 id="section-9">3.9 第 50 节里，谁把胜率交给最终判断</h2>
 <p>三个函数各看一份不同的输入。最后由 <code>classify_preference_evidence</code> 接收评测统计、数据与安全检查结果和评审一致性。</p>
 <div class="note-table"><table>
@@ -366,9 +494,19 @@ losses = -F.logsigmoid(good - bad)
 </table></div>
 <p>漏传计划数时，函数默认用实际评测数，覆盖率就成了 100%。全平局时，代码把非平局胜率记成 0，读报告还得看明确判决数，才能区分全输和根本没分出胜负。</p>
 <p>数据或安全检查失败直接 <code>reject</code>。其他条件达标但一致性只有 65%，低于示例的 80%，进入 <code>review</code>。全部通过是 <code>qualified</code>。这三个名字属于第 50 节。</p>
-<h3>复评与换序分别排查哪类问题</h3>
+<h3 id="why-16">复评与换序分别排查哪类问题</h3>
 <p>同一顺序重复判两次，能看到评审自身是否稳定。交换位置后再判，能看到评审对排列是否敏感。假设以候选赢、平、输分别编码 1、0、−1。第一次候选排 A，评审选 A，记 1。换序后候选排 B，评审仍选 A，就要记 −1。若直接对字母做比较，这次不一致反而会被算成一致。</p>
 <p>一致性高也可能只是稳定地判错。要检查正确性，可以挑一部分有可靠人工标签的题核对。两个评测记录若 pair_id 一样，不能当成独立题重复计数，否则少量题会获得过大权重。</p>
+<h3 id="why-17">一条判决记录怎样改变三个分母</h3>
+<pre><code class="language-python"># None 表示没完成，0 表示平局，正负一均按候选模型视角编码
+planned = [1, 0, -1, None]
+done = [x for x in planned if x is not None]
+decided = [x for x in done if x != 0]
+coverage = len(done) / len(planned)                  # 3/4
+decision_rate = len(decided) / len(done) if done else None
+win_rate = decided.count(1) / len(decided) if decided else None
+</code></pre>
+<p>这里特意用 None 表示无法定义的比例，便于排查。官方实现对全平局返回占位值 0.0，所以还要读 decided_pairs。若第一行筛选误写成 <code>if x</code>，Python 会把 0 和 None 同时丢掉，覆盖率算成 2/4，明确判决率反而成了 2/2。</p>
 <h2 id="section-10">3.10 第 84 节里，最低分差为什么要单独看</h2>
 <p>我一开始分不清何时继续调、何时直接拒绝。后来把三个函数的返回值放在一起看，先区分数据与产物是否可靠，再看训练效果。</p>
 <ol>
@@ -432,8 +570,19 @@ losses = -F.logsigmoid(good - bad)
 </tbody>
 </table></div>
 <p>异常组里第 4 题多出的 0.02 正好抵消了第 1 题少掉的 0.02。只看平均数完全看不出来。代码比较 <code>min(candidate) - min(baseline)</code>，也就是两次最小值之差。它们可能来自不同题，逐题退化仍要看每对记录。</p>
-<h3>为什么必须保留同一批留出题和相同的截断规则</h3>
+<h3 id="why-18">为什么必须保留同一批留出题和相同的截断规则</h3>
 <p>边际提升要比较同一道题、同一对回答。换题后分数变好，既可能来自模型，也可能来自新题更容易。截断过长回答还可能删掉真正区分好坏的结论，因此要同时看截断率。峰值显存限制回答的是候选配置能否在给定资源下使用，不能用它推断回答质量。</p>
+<h3 id="why-19">把三个函数接起来，先看哪个条件失败</h3>
+<pre><code class="language-python"># partition 来自问题和偏好对隔离检查，metrics 来自候选评估
+artifact_ok = bool(artifact.get(&quot;path&quot;)) and bool(artifact.get(&quot;sha256&quot;))
+if not partition[&quot;admitted&quot;] or not metrics[&quot;execution_ok&quot;] or not artifact_ok:
+    decision = &quot;reject&quot;
+elif not metrics[&quot;eligible&quot;]:
+    decision = &quot;tune&quot;
+else:
+    decision = &quot;accept&quot;
+</code></pre>
+<p>用表中正常候选逐项代入。准确率增量是 3/4−2/4=0.25，过 0.05，平均边际增量是 0.14−0.10=0.04，过 0.02，最低增量是 −0.19−(−0.20)=0.01，过 0。异常候选只把最后一项改成 −0.01，若产物完整就会进入第二个分支。若这时再删掉 sha256，第一分支先命中，不能继续用「只需调参」描述这次失败。</p>
 <h2 id="section-11">3.11 4.3 的四次 CPU 验证</h2>
 <p>用第 84 节 Step 4 的测试数据和参考函数，每次从正常基准重新开始。有效率为 100%，回答不相同，执行成功，截断率和模拟显存均在门槛内。</p>
 <div class="note-table"><table>
