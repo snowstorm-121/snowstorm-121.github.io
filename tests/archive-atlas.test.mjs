@@ -11,6 +11,14 @@ const data=JSON.parse(json);
 const pages={learning,living,research};
 const attr=(tag,name)=>tag?.match(new RegExp(name+'="([^"]*)"'))?.[1];
 const anchors=[...learning.matchAll(/<a\b[^>]*data-directory-stage[^>]*>[\s\S]*?<\/a>/g)].map(m=>m[0]);
+const coverArt={
+ learning:[/<div class="star-sky">\s*<svg viewBox="0 0 500 200"[^>]* aria-hidden="true"[^>]*>/],
+ living:[
+  ...["sun","rain","snow"].map(weather=>new RegExp('<label for="weather-'+weather+'"><svg viewBox="0 0 24 24" aria-hidden="true">')),
+  /<\/fieldset>\s*<svg class="journal-window" aria-hidden="true"[^>]*>/
+ ],
+ research:[/<svg class="lab-gauge" viewBox="0 0 400 142" aria-hidden="true"[^>]*>/]
+};
 const sharedChecks=[
  ["semantic main", /<main class="archive-shell"/],
  ["same-surface header", /<header class="archive-header">/],
@@ -29,8 +37,14 @@ const directoryChecks=[
 ];
 for(const [page,html] of Object.entries(pages)) for(const [name,pattern] of page==="living"?sharedChecks:[...sharedChecks,...directoryChecks]) test(page+": "+name,()=>{
  if(page==="living" && name==="semantic main") return assert.match(html,/<main>\s*<section id="cover" class="archive-shell"/);
- if(page==="living" && name==="photo strip") return assert.match(html,/<div class="archive-photo">\s*<h1 id="title">人间照影<\/h1>/);
- if(pattern) assert.match(html,pattern); else assert.doesNotMatch(html,/archive-atlas\.(?:css|js)|cursor-shoal\.(?:css|js)|<svg\b|data-orbit-role|data-atlas-|data-moon-scale-shoal/);
+ if(page==="living" && name==="photo strip") return assert.match(html,/<div class="archive-photo">\s*<fieldset class="journal-weather">[\s\S]*?<\/fieldset>\s*<svg class="journal-window"[^>]*>[\s\S]*?<\/svg>\s*<h1 id="title">人间照影<\/h1>/);
+ if(pattern) assert.match(html,pattern);
+ else {
+  assert.doesNotMatch(html,/archive-atlas\.(?:css|js)|cursor-shoal\.(?:css|js)|data-orbit-role|data-atlas-|data-moon-scale-shoal/);
+  const cover=html.match(/<(?:section|div) class="archive-photo\b[^>]*>[\s\S]*?<\/section>/)?.[0]??"";
+  assert.equal((html.match(/<svg\b/gi)??[]).length,coverArt[page].length);
+  for(const art of coverArt[page]) assert.match(cover,art);
+ }
  if(name==="early theme") assert.ok(html.indexOf("reading-theme.js")<html.indexOf('rel="stylesheet"'));
  if(name==="current page") assert.equal((html.match(/aria-current="page"/g)??[]).length,1);
  if(name==="archive navigation") for(const href of ["../learning/","../living/","../research/"]) assert.ok(html.includes('href="'+href+'"'));
@@ -65,7 +79,11 @@ test("research: project index anchors target each card",()=>{
 });
 test("research: shared styles preserve static themed content",()=>{
  assert.match(research,/href="\.\.\/assets\/research-cases.css"/);assert.match(research,/href="\.\.\/assets\/reading-theme.css"/);
- assert.doesNotMatch(research,/尚未发布|目前没有已发布条目/);assert.equal((research.match(/<script\b/g)??[]).length,1);
+ assert.doesNotMatch(research,/尚未发布|目前没有已发布条目/);
+ assert.deepEqual(research.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi),[
+  '<script src="../assets/reading-theme.js"></script>',
+  '<script defer src="../assets/lab-prediction.js"></script>'
+ ]);
 });
 class Element{
  constructor(tag="div"){this.tagName=tag.toUpperCase();this.children=[];this.dataset={};this.attributes={};this.listeners={};this.textContent="";}
