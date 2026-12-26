@@ -1,14 +1,14 @@
 (() => {
   const experiments = {
     scholarlens: {
-      question: "只看前五段原文，哪种检索能找回更多证据？",
+      question: "只看检索排名前五的片段，哪种方法能找回更多证据？",
       choices: ["Dense 向量检索", "RRF 混合检索"],
       answer: 0, unit: "Dense", value: "0.6290", fraction: 0.629,
       result: "冻结 Test 的 240 道可回答题中，Dense 的 EvidenceRecall@5 为 0.6290，高于 RRF 的 0.5901。这里衡量证据覆盖，不是答案正确率。",
     },
     retailflow: {
-      question: "模拟零售的四道测试题，三组模型里有一组能做对至少一道吗？",
-      choices: ["有", "三组都没做对"],
+      question: "四道模拟零售测试题，三种配置中有能做对至少一道的吗？",
+      choices: ["至少一种做对了", "三种配置都没做对"],
       answer: 1, unit: "B0–B2 各", value: "0/4", fraction: 0,
       result: "2026-10-20 的冻结 Test 中，B0、B1、B2 业务成功数各为 0/4。工具参数格式合规，任务仍可能失败。V5 尚未重跑这组题。",
     },

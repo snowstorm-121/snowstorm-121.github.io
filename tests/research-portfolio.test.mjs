@@ -121,6 +121,9 @@ test("prediction dial offers three experiments with sourced readings and two cho
   assert.match(html, /class="lab-result" hidden/);
   assert.match(html, /src="..\/assets\/lab-prediction.js"/);
   const script = await readFile(new URL("../assets/lab-prediction.js", import.meta.url), "utf8");
+  assert.match(script, /只看检索排名前五的片段，哪种方法能找回更多证据？/);
+  assert.match(script, /四道模拟零售测试题，三种配置中有能做对至少一道的吗？/);
+  assert.match(script, /choices: \["至少一种做对了", "三种配置都没做对"\]/);
   for (const [slug, readings] of Object.entries({
     scholarlens: ["0.6290", "0.5901", "EvidenceRecall@5"],
     retailflow: ["0/4", "2026-10-20", "V5"],
