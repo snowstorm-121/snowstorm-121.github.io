@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../assets/archive-directory.css">
   <link rel="stylesheet" href="../assets/learning-handbook.css">
   <script src="../assets/learning-directory.js" defer></script>
+  <script src="../assets/star-review.js" defer></script>
 </head>
 <body class="archive-page archive-learning learning-handbook">
   <header class="archive-header">
@@ -31,7 +32,52 @@
         <p class="archive-intro">按项目查阅 Datawhale 实验笔记，或沿七个阶段学习 PyTorch。</p>
         <a class="learning-browse" href="#learning-directory">浏览学习目录 ↓</a>
       </div>
-      <div class="learning-hero-image" aria-hidden="true"></div>
+      <div class="learning-sea">
+        <div class="learning-hero-image" aria-hidden="true"></div>
+        <section class="star-review" hidden aria-label="星图复习">
+          <div class="star-sky">
+            <svg viewBox="0 0 500 200" preserveAspectRatio="none" aria-hidden="true" fill="none">
+              <defs>
+                <pattern id="stardust" width="137" height="93" patternUnits="userSpaceOnUse">
+                  <path d="M9 51h.1M55 12h.1M84 61h.1M116 28h.1M74 85h.1M25 20h.1M109 74h.1" stroke="#fff9d9" stroke-width="1.6" stroke-linecap="round" opacity=".64"/>
+                  <circle cx="41" cy="72" r="1.2" fill="#c9fff9"/>
+                </pattern>
+                <linearGradient id="whale" x2=".3" y2="1">
+                  <stop stop-color="#aef8f4" stop-opacity=".6"/>
+                  <stop offset="1" stop-color="#487f99" stop-opacity=".08"/>
+                </linearGradient>
+              </defs>
+              <path fill="url(#stardust)" d="M0 0H500V200H0Z"/>
+              <g stroke="#b4e5ed" opacity=".52" stroke-width=".8">
+                <path d="M-10 193Q175 16 533 51M47 211Q210 33 507 26" stroke-dasharray="3 5"/>
+                <path d="M-12 180Q180 -19 508 105M225 10l-54 28m57-25-28 15"/>
+              </g>
+              <g stroke="#bcf3f4" stroke-linejoin="round">
+                <path fill="url(#whale)" d="M60 124Q68 71 150 76C224 72 258 113 340 114Q389 112 424 57Q389 57 374 17Q415 16 433 44Q448 15 488 14Q479 53 440 60C390 151 294 150 222 149Q128 183 60 124Z"/>
+                <path d="M62 125Q119 140 161 117M84 138Q125 149 166 126M109 150Q148 155 183 133M435 55Q390 143 270 134"/>
+                <path fill="url(#whale)" d="M169 129Q201 166 258 169Q234 155 215 131"/>
+                <circle cx="133" cy="112" r="2" fill="#ffe4a9"/>
+                <path d="M102 66q-4-24-27-21m28 14q2-21 24-25m-25 17-5-19"/>
+              </g>
+              <path stroke="#ffe9b5" stroke-width="1.4" d="M60 124 150 76 240 90 340 114 430 48"/>
+            </svg>
+            <button type="button" data-star="图片宽高都翻倍，同一卷积层的参数量会翻几倍？" data-answer="参数量不变。各个位置共用同一组卷积核，增加的是计算量。" data-source="./pytorch/notes/stage-3/day-1-学习笔记-卷积操作基础-shape-与参数量.html" aria-label="第 1 题 · 卷积">01</button>
+            <button type="button" data-star="注意力分数为什么要先除以 √dₖ，再做 softmax？" data-answer="维度越高，点积的波动往往越大。缩放能避免权重过早集中在一个位置。" data-source="./pytorch/notes/stage-4/day-1-学习笔记-attention-机制原理-scaled-dot-product-attention.html#五-为什么要除以-sqrtd-k" aria-label="第 2 题 · 注意力">02</button>
+            <button type="button" data-star="SFT 把答案也喂给模型，为什么它没法照抄？" data-answer="训练时标签错开一位，因果掩码又挡住了未来的位置。模型只能根据已知前缀预测下一个词元。" data-source="./datawhale/hugging-infra/task-01/#why-7" aria-label="第 3 题 · SFT">03</button>
+            <button type="button" data-star="LoRA 里 B 初始为零，首次反传时 A 的梯度是多少？" data-answer="为零。传给 A 的梯度要经过 B 的转置，初始时这一步就把梯度乘成了零。" data-source="./datawhale/hugging-infra/task-02/#why-2" aria-label="第 4 题 · LoRA">04</button>
+            <button type="button" data-star="GRPO 同组四条回答都得满分，组内优势有多大？" data-answer="全是零。每条奖励都等于组内均值，减去均值后就没有高低之分了。" data-source="./datawhale/agentic-rl/task-02/#focus-2" aria-label="第 5 题 · GRPO">05</button>
+          </div>
+          <div class="star-card">
+            <small>点一颗星，换一道题</small>
+            <p aria-live="polite" data-question></p>
+            <details>
+              <summary>查看答案</summary>
+              <p></p>
+              <a>回到原笔记 →</a>
+            </details>
+          </div>
+        </section>
+      </div>
     </section>
     <section id="learning-directory" aria-label="学习目录">
       <details class="learning-collection" id="datawhale">

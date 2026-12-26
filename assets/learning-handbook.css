@@ -237,3 +237,76 @@
 .learning-handbook .project-notes span { color: var(--handbook-accent); font-size: 14px; white-space: nowrap; }
 .learning-handbook .learning-collection summary:hover { color: var(--handbook-accent); }
 .learning-handbook .project-notes a:hover { text-decoration: underline; text-underline-offset: .22em; }
+
+.learning-handbook .learning-sea { position: relative; align-self: stretch; }
+.learning-handbook .learning-sea:has(.star-review:not([hidden])) .learning-hero-image {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.learning-handbook .star-review {
+  position: relative;
+  height: 100%;
+  color: #fffaf0;
+  background: linear-gradient(#071930f7, #133d5fb8 34%, #20476255 51%, #092539ef 66%, #071b2bf7);
+}
+.learning-handbook .star-sky {
+  position: relative;
+  height: clamp(164px, 18vw, 216px);
+}
+.learning-handbook .star-sky svg { width: 100%; height: 100%; }
+.learning-handbook .star-sky button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  overflow: visible;
+  background: radial-gradient(circle, #fffde8 6%, #ffe7b565 18%, transparent 65%);
+  border: 0;
+  border-radius: 50%;
+  color: #fff;
+  font: bold 12px/1 Georgia, serif;
+  display: grid;
+  justify-items: center;
+  grid-template-rows: 45px 12px;
+  text-shadow: 0 1px 3px #031529, 0 0 4px #031529;
+  cursor: pointer;
+}
+.learning-handbook .star-sky button::before {
+  content: "";
+  display: block;
+  width: 22px;
+  height: 22px;
+  margin-top: 11px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 59% 40%, 100% 50%, 59% 60%, 50% 100%, 41% 60%, 0 50%, 41% 40%);
+}
+.learning-handbook .star-sky button:nth-of-type(1) { left: 12%; top: 62%; }
+.learning-handbook .star-sky button:nth-of-type(2) { left: 30%; top: 38%; }
+.learning-handbook .star-sky button:nth-of-type(3) { left: 48%; top: 45%; }
+.learning-handbook .star-sky button:nth-of-type(4) { left: 68%; top: 57%; }
+.learning-handbook .star-sky button:nth-of-type(5) { left: 86%; top: 24%; }
+.learning-handbook .star-sky button:is(:hover, [aria-pressed="true"]) {
+  color: #ffe19a;
+  background: radial-gradient(circle, #fff1c1, #ffbd6155 40%, transparent 70%);
+  box-shadow: inset 0 0 0 1px #ffe19a;
+}
+.learning-handbook .star-sky button[aria-pressed="true"]::before { transform: scale(1.65); }
+.learning-handbook .star-review :focus-visible { outline-color: white; }
+.learning-handbook .star-card {
+  padding: 18px clamp(16px, 2vw, 28px) 8px;
+  background: linear-gradient(transparent, #082336e6 24px);
+}
+.learning-handbook .star-card small { color: #bee6e7; letter-spacing: .12em; }
+.learning-handbook .star-card p { margin: 4px 0 0; }
+.learning-handbook .star-card [data-question] { font: 500 18px/1.6 Georgia, "Songti SC", serif; }
+.learning-handbook .star-card :is(summary, a) {
+  width: fit-content;
+  line-height: 44px;
+  color: #ffe1a5;
+  cursor: pointer;
+  font-size: 14px;
+}
+.learning-handbook .star-card a { display: block; }
+.learning-handbook .star-card :is(summary, a):hover { text-decoration: underline; }

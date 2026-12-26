@@ -98,3 +98,18 @@ test("phone stage labels leave room for Transformer beside the stage number", ()
   assert.match(phoneCss, /\.learning-handbook \.archive-stage-list button,\s*\.learning-handbook \.archive-stage-list button \+ a\s*\{[^}]*font-size:\s*14px/);
   assert.match(phoneCss, /\.learning-handbook \.archive-stage-list button,\s*\.learning-handbook \.archive-stage-list a,\s*\.learning-handbook \.archive-stage-list button \+ a\s*\{[^}]*padding-inline-start:\s*24px/);
 });
+
+test("five recall stars point to distinct local notes and valid sections", async () => {
+  const stars = [...html.matchAll(/<button type="button" data-star="([^"]+)" data-answer="([^"]+)" data-source="([^"]+)"/g)];
+  assert.equal(stars.length, 5);
+  assert.equal(new Set(stars.map(match => match[3])).size, 5);
+  for (const [, question, answer, source] of stars) {
+    assert.ok(question.endsWith("？") && answer.endsWith("。"));
+    assert.match(source, /^\.\/(pytorch\/notes|datawhale)\//);
+    const [path, id] = source.split("#");
+    const note = await readFile(new URL("../learning/" + path + (path.endsWith("/") ? "index.html" : ""), import.meta.url), "utf8");
+    if (id) assert.ok(note.includes('id="' + id + '"'), source);
+  }
+  assert.match(html, /src="..\/assets\/star-review.js" defer/);
+  assert.match(html, /aria-live="polite" data-question/);
+});
