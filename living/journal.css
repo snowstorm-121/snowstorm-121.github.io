@@ -64,3 +64,74 @@
 .journal-page img { display: block; max-width: 100%; height: auto; margin: 1em auto; }
 .journal-page img:not([height]) { aspect-ratio: auto 4 / 3; }
 .journal-page hr { border: 0; border-top: 1px solid var(--reading-line); margin: 2em 0; }
+
+/* Keep the SVG pane registered to the left edge of the train photograph. */
+#cover .archive-photo:has(#unlock:not([hidden])) {
+  position: relative;
+  isolation: isolate;
+  background-position: left center;
+}
+.archive-photo:has(#unlock[hidden]) :is(.journal-window, .journal-weather) { display: none; }
+.journal-window {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  mask-image: linear-gradient(to left, transparent min(42%, 26rem), black min(65%, 36rem));
+}
+.journal-window :is(.sun, .rain, .snow) { display: none; }
+.journal-weather:has(#weather-sun:checked) + svg .sun,
+.journal-weather:has(#weather-rain:checked) + svg .rain,
+.journal-weather:has(#weather-snow:checked) + svg .snow { display: inline; }
+.journal-weather {
+  position: absolute;
+  left: 32px;
+  bottom: 32px;
+  display: flex;
+  margin: 0;
+  padding: 3px;
+  border: 1px solid #fff5;
+  border-radius: 32px;
+  color: white;
+  background: #0a1623bf;
+}
+.journal-weather legend, .journal-weather input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+}
+.journal-weather label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 68px;
+  height: 44px;
+  border-radius: 24px;
+  cursor: pointer;
+  font-size: 14px;
+}
+.journal-weather label svg { width: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; }
+.journal-weather label:hover { background: #ffffff26; }
+.journal-weather input:checked + label { color: #172636; background: #ffe2ac; }
+.journal-weather input:focus-visible + label { outline: 2px solid white; outline-offset: 2px; }
+@media (max-width: 720px) {
+  #cover .archive-photo:has(#unlock:not([hidden])) { min-height: clamp(28.5rem, 70svh, 42rem); }
+  .journal-window { mask-image: linear-gradient(to top, transparent 15rem, black 19rem); }
+  .journal-weather { position: static; order: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .journal-weather label { transition: background .25s; }
+  .journal-window .birds { animation: glide 9s ease-in-out infinite alternate; }
+  .journal-window .glints { animation: glimmer 2s ease-in-out infinite alternate; }
+  .journal-window .streaks { animation: shower .6s linear infinite; }
+  .journal-window .flurry { animation: snowfall 5s linear infinite; }
+  .journal-window .flurry:first-of-type { animation-duration: 7s; }
+}
+@keyframes glide { to { transform: translate(-58px, 12px); } }
+@keyframes glimmer { to { opacity: .24; transform: translateX(4px); } }
+@keyframes shower { to { transform: translateY(77px); } }
+@keyframes snowfall { to { transform: translate(-108px, 94px); } }
