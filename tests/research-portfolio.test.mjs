@@ -114,3 +114,23 @@ test("editorial layout keeps the index reachable and table values intact", async
   assert.match(css, /@media \(max-width: 1024px\)[\s\S]*?\.research-editorial \.archive-index[^{]*\{[^}]*position:\s*static/);
   assert.match(css, /\.research-editorial \.research-table td\s*\{[^}]*white-space:\s*nowrap/);
 });
+
+test("prediction dial offers three experiments with sourced readings and two choices", async () => {
+  assert.equal(html.match(/data-lab-project=/g)?.length, 3);
+  assert.equal(html.match(/data-lab-choice/g)?.length, 2);
+  assert.match(html, /class="lab-result" hidden/);
+  assert.match(html, /src="..\/assets\/lab-prediction.js"/);
+  const script = await readFile(new URL("../assets/lab-prediction.js", import.meta.url), "utf8");
+  for (const [slug, readings] of Object.entries({
+    scholarlens: ["0.6290", "0.5901", "EvidenceRecall@5"],
+    retailflow: ["0/4", "2026-10-20", "V5"],
+    tooltune: ["89/190", "100/190", "17", "6 题退化"],
+  })) {
+    assert.ok(html.includes(`data-lab-project="${slug}"`));
+    const article = await readFile(new URL(`../research/${slug}/index.html`, import.meta.url), "utf8");
+    for (const reading of readings) assert.ok(article.includes(reading) && script.includes(reading), reading);
+  }
+  assert.match(script, /#experiments/);
+  const css = await readFile(new URL("../assets/research-portfolio.css", import.meta.url), "utf8");
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)[^{]*\{\s*\.lab-/);
+});

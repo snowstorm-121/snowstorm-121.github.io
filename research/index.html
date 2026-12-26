@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="../assets/archive-directory.css">
   <link rel="stylesheet" href="../assets/research-cases.css">
   <link rel="stylesheet" href="../assets/research-portfolio.css">
+  <script defer src="../assets/lab-prediction.js"></script>
 </head>
 <body class="archive-page archive-research research-portfolio">
   <header class="archive-header">
@@ -31,7 +32,55 @@
         <p class="archive-intro"><span>从原文证据，</span><span>到执行边界，</span><span>再到模型训练。</span></p>
         <p>从问题出发，留下实验、工程与结论可以回望的记录。</p>
       </div>
-      <div class="portfolio-intro-image" role="img" aria-label="海岸氛围照片"></div>
+      <div class="portfolio-intro-image">
+        <section class="lab-prediction" aria-label="猜实验结果" hidden>
+          <div class="lab-projects" role="group" aria-label="选择实验">
+            <button data-lab-project="scholarlens">ScholarLens</button>
+            <button data-lab-project="retailflow">RetailFlow</button>
+            <button data-lab-project="tooltune">ToolTune</button>
+          </div>
+          <svg class="lab-gauge" viewBox="0 0 400 142" aria-hidden="true" fill="none" stroke="#ffdda2">
+            <defs>
+              <linearGradient id="lab-light">
+                <stop stop-color="#fff2bc" stop-opacity=".92"/>
+                <stop offset="1" stop-color="#ffdda2" stop-opacity=".04"/>
+              </linearGradient>
+              <radialGradient id="lab-glow">
+                <stop stop-color="#ffdea4"/>
+                <stop offset="1" stop-color="#ffb451" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+            <path d="M0 115Q27 112 48 99L72 95 121 117H0Z" fill="#10272d"/>
+            <path d="M53 98L59 51H74L81 99M55 51H78V44H55ZM60 44V33H73V44M54 33L66 24 79 33ZM66 24V17" fill="#18343c"/>
+            <path d="M57 66L75 57 76 67 56 77ZM54 88L78 76 79 86 60 96Z" fill="#ffdda2"/>
+            <circle cx="67" cy="39" r="26" fill="url(#lab-glow)" stroke="none"/>
+            <path d="M67 39L276 9V124Z" stroke="none" fill="url(#lab-light)"/>
+            <path d="M0 122Q30 117 60 122T120 122T180 122T240 122M28 130H75M49 136H59M123 112H166M345 114H400M367 121H388" stroke="#b8ebe2"/>
+            <path d="M125 25Q132 24 135 31Q137 24 144 23M155 15Q160 14 162 18Q164 13 170 13M365 38h12m-6-6v12M18 68h8m-4-4v8"/>
+            <g transform="translate(282 71)">
+              <circle r="67" stroke-opacity=".48" fill="#102b33" fill-opacity=".84"/>
+              <circle r="61" pathLength="100" stroke-dasharray=".25 1.75" stroke-width="5"/>
+              <circle r="52" stroke="#557175" stroke-width="4"/>
+              <circle class="lab-arc" r="52" pathLength="100" transform="rotate(-90)" stroke-width="5" stroke-dasharray="100" stroke-dashoffset="100"/>
+              <g fill="#ffdda2" stroke="none" text-anchor="middle" font-family="Georgia, serif">
+                <text class="lab-value" y="5" font-size="23"></text>
+                <text class="lab-unit" y="24" font-size="11" letter-spacing="1"></text>
+              </g>
+            </g>
+          </svg>
+          <strong>猜实验结果</strong>
+          <h2 class="lab-question" id="lab-question" aria-live="polite"></h2>
+          <div class="lab-choices" role="group" aria-labelledby="lab-question">
+            <button data-lab-choice></button>
+            <button data-lab-choice></button>
+          </div>
+          <div aria-live="polite">
+            <div class="lab-result" hidden>
+              <span></span> <a>查看实验记录 ↗</a>
+            </div>
+          </div>
+        </section>
+      </div>
     </section>
     <section class="archive-layout" aria-label="研究档案目录">
       <aside class="archive-index portfolio-index" aria-labelledby="category-index-title">
