@@ -1609,11 +1609,14 @@ if (postcard) {
   const contacts = document.querySelectorAll(".social-links [data-stamp]");
   let selected = -1;
   let press;
+  function localDate() {
+    const now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+      .map(value => String(value).padStart(2, "0")).join(".");
+  }
   function stamp() {
     next.classList.add("is-stamped");
-    const now = new Date();
-    const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()]
-      .map(value => String(value).padStart(2, "0")).join(".");
+    const date = localDate();
     document.querySelector("#postcard-date").textContent = date;
     mark.setAttribute("opacity", "1");
     status.textContent = (contacts[selected]?.dataset.stamp ?? "Stamped") + " · " + date;
@@ -1651,10 +1654,83 @@ if (postcard) {
     motion.textContent = postcard.classList.toggle("is-paused") ? "Play" : "Pause";
   });
 
-  const save = document.querySelector("#postcard-save");
-  save.addEventListener("click", async () => {
-    save.disabled = true;
-    let url;
+  const flip = document.querySelector("#postcard-flip");
+  const back = document.querySelector("#postcard-back");
+  const message = document.querySelector("#postcard-message");
+  const signature = document.querySelector("#postcard-signature");
+  const both = document.querySelector("#postcard-save-both");
+  flip.addEventListener("click", () => {
+    const writing = document.querySelector("#postcard-sheet").classList.toggle("is-reversed");
+    document.querySelector("#postcard-front").inert = writing;
+    document.querySelector("#postcard-reverse").inert = !writing;
+    document.querySelector("#postcard-tools").hidden = writing;
+    document.querySelector("#postcard-editor").hidden = !writing;
+    document.querySelector("#postcard-postdate").textContent = localDate();
+    flip.setAttribute("aria-expanded", writing);
+    flip.textContent = writing ? "翻回正面" : "写张明信片";
+    status.textContent = "";
+    if (writing) writeMessage();
+  });
+
+  function writeMessage() {
+    const rows = message.value.split("\n").flatMap(line => line.match(/.{1,16}/gsu) || [""]);
+    for (let i = 0; i < 4; i++) {
+      document.querySelector("#postcard-row-" + i).textContent = rows[i] || "";
+    }
+    document.querySelector("#postcard-signed").textContent = signature.value;
+    both.disabled = rows.length > 4;
+    status.textContent = both.disabled ? "寄语超过四行，请缩短后再保存。" : "";
+  }
+  message.addEventListener("input", writeMessage);
+  signature.addEventListener("input", writeMessage);
+
+  const ink = document.querySelector("#postcard-ink");
+  const strokes = document.querySelector("#postcard-strokes");
+  let pen;
+  function draw(event, command) {
+    const rect = ink.getBoundingClientRect();
+    const x = Math.round(630 + 310 * (event.clientX - rect.left) / rect.width);
+    const y = Math.round(260 + 140 * (event.clientY - rect.top) / rect.height);
+    if (x < 630 || x > 940 || y < 260 || y > 400) {
+      pen = undefined;
+      return;
+    }
+    const segment = command + x + " " + y + (command === "M" ? "h0" : "");
+    strokes.setAttribute("d", (strokes.getAttribute("d") || "") + segment);
+  }
+  ink.addEventListener("pointerdown", event => {
+    event.stopPropagation();
+    if (pen !== undefined || event.button !== 0) return;
+    pen = event.pointerId;
+    ink.setPointerCapture(pen);
+    draw(event, "M");
+  });
+  ink.addEventListener("pointermove", event => {
+    if (pen === event.pointerId) draw(event, "L");
+  });
+  ink.addEventListener("lostpointercapture", event => {
+    if (pen === event.pointerId) pen = undefined;
+  });
+  document.querySelector("#postcard-clear").addEventListener("click", () => {
+    strokes.setAttribute("d", "");
+  });
+
+  async function renderSide(side) {
+    const svg = new XMLSerializer().serializeToString(side);
+    const url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
+    try {
+      const image = new Image();
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function saveCard(button) {
+    button.disabled = true;
+    if (button === both) message.readOnly = signature.readOnly = true;
     try {
       const copy = postcard.cloneNode(true);
       const layers = copy.querySelectorAll("[data-tide]");
@@ -1662,25 +1738,25 @@ if (postcard) {
         const { transform, transformOrigin, opacity } = getComputedStyle(layer);
         Object.assign(layers[i].style, { transform, transformOrigin, opacity });
       });
-      const svg = new XMLSerializer().serializeToString(copy);
-      url = URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" }));
-      const image = new Image();
-      image.src = url;
-      await image.decode();
+      const sides = button === both ? [copy, back] : [copy];
+      const images = await Promise.all(sides.map(renderSide));
       const canvas = document.createElement("canvas");
       canvas.width = 2000;
-      canvas.height = 1040;
-      canvas.getContext("2d").drawImage(image, 0, 0);
+      canvas.height = 1040 * images.length;
+      images.forEach((image, i) => canvas.getContext("2d").drawImage(image, 0, 1040 * i));
       const link = document.createElement("a");
-      link.download = "Snowstorm-postcard.png";
+      link.download = button === both ? "Snowstorm-postcard-both.png" : "Snowstorm-postcard.png";
       link.href = canvas.toDataURL("image/png");
       link.click();
       status.textContent = "PNG ready";
     } catch {
       status.textContent = "Could not save PNG. Please try again.";
     } finally {
-      if (url) URL.revokeObjectURL(url);
-      save.disabled = false;
+      if (button === both) message.readOnly = signature.readOnly = false;
+      button.disabled = false;
     }
-  });
+  }
+  const save = document.querySelector("#postcard-save");
+  save.addEventListener("click", () => saveCard(save));
+  both.addEventListener("click", () => saveCard(both));
 }

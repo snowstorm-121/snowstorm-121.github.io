@@ -407,6 +407,8 @@
             <a href="https://x.com/yongyi_121" target="_blank" rel="noreferrer" data-stamp="X" aria-label="X"><svg class="social-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M4.8 3h3.83l3.72 5.1L16.7 3h2.5l-5.7 6.55L20 21h-3.83l-4.13-5.67L7.1 21H4.6l6.31-7.25L4.8 3Zm2.73 1.75 8.79 14.5h1.95L9.48 4.75H7.53Z"/></svg></a>
           </nav>
           <div id="postcard" lang="en" role="group" aria-label="Slow travel postcard">
+            <div id="postcard-sheet">
+            <div id="postcard-front">
             <svg id="postcard-art" xmlns="http://www.w3.org/2000/svg" width="2000" height="1040" viewBox="0 0 1000 520" role="img" aria-label="A sailboat passing a lighthouse on the coast at dusk">
               <defs>
                 <linearGradient id="card-sky" x2="0" y2="1">
@@ -496,7 +498,64 @@
             </svg>
             <button type="button" id="postcard-line-next" lang="zh-CN" title="点击换一句" aria-label="换一句"></button>
             <button type="button" id="postcard-next" aria-label="Next stamp icon">Next icon</button>
-            <div class="postcard-controls">
+            </div>
+            <div id="postcard-reverse" inert>
+              <svg id="postcard-back" xmlns="http://www.w3.org/2000/svg" width="2000" height="1040" viewBox="0 0 1000 520" role="img" lang="zh-CN" aria-label="海岸明信片背面，右下角可手绘" font-family="Georgia, Songti SC, serif" fill="#274959">
+                <defs>
+                  <linearGradient id="post-paper" x2=".3" y2="1">
+                    <stop stop-color="#fff6df"/><stop offset="1" stop-color="#efdbb7"/>
+                  </linearGradient>
+                  <mask id="post-edge">
+                    <rect width="1000" height="520" fill="white" stroke="black" stroke-width="12" stroke-linecap="round" stroke-dasharray=".01 19.99"/>
+                  </mask>
+                  <mask id="post-teeth">
+                    <rect width="160" height="180" fill="white" stroke="black" stroke-width="7" stroke-linecap="round" stroke-dasharray=".01 9.99"/>
+                  </mask>
+                </defs>
+                <g mask="url(#post-edge)">
+                  <rect width="1000" height="520" fill="url(#post-paper)"/>
+                  <rect x="22" y="22" width="956" height="476" fill="none" stroke="#a65245" stroke-width="5" stroke-dasharray="32 54"/>
+                  <rect x="22" y="22" width="956" height="476" fill="none" stroke="#467586" stroke-width="5" stroke-dasharray="32 54" stroke-dashoffset="43"/>
+                  <path stroke="#987f60" fill="none" d="M598 60V460M65 191H556M65 261H556M65 331H556M65 401H556M630 447H940"/>
+                  <text x="65" y="99" font-size="42" letter-spacing="6">POST CARD</text>
+                  <text x="418" y="96" font-size="26" fill="#a65245" letter-spacing="12">明信片</text>
+                  <g transform="translate(790 45) rotate(6 80 90)" mask="url(#post-teeth)">
+                    <rect width="160" height="180" fill="#fffdf0"/>
+                    <path fill="#f4b481" d="M10 10H150V166H10Z"/>
+                    <circle cx="104" cy="58" r="29" fill="#fff4c6"/>
+                    <path fill="#ab6763" d="M10 77L35 48 66 70 86 61 122 79 150 51V100H10Z"/>
+                    <path fill="#285164" d="M10 54L46 74 61 72 94 91 150 76V170H10Z"/>
+                    <path fill="#479999" d="M10 92H150V144H10Z"/>
+                    <path stroke="#f9e2ae" stroke-width="2" d="M10 101H46M115 104H145M20 114H58M96 119H136M55 130H99M110 136H150M33 135H47"/>
+                    <path fill="#fffade" d="M81 67L59 113H81ZM85 80V113H102Z"/>
+                    <path d="M53 117H108L96 125H64Z"/>
+                    <text x="17" y="38" font-size="22">80</text>
+                    <text x="80" y="162" text-anchor="middle" fill="#fff4ce" font-size="14" letter-spacing="3">COAST</text>
+                  </g>
+                  <g transform="translate(712 149) rotate(-12)" opacity=".82" text-anchor="middle" fill="#924438">
+                    <g fill="none" stroke="#924438" stroke-width="2.5">
+                      <circle r="80"/><circle r="72"/>
+                      <path d="M-72 -19H72M-72 19H72M76 -14q22 -15 44 0t44 0t44 0M80 0q22 -15 44 0t44 0t44 0M76 14q22 -15 44 0t44 0t44 0"/>
+                    </g>
+                    <text y="-32" font-size="16" letter-spacing="3">BY SEA</text>
+                    <text id="postcard-postdate" y="8" font-size="24"></text>
+                    <text y="49" font-size="22">海 岸</text>
+                  </g>
+                  <g font-size="30" xml:space="preserve">
+                    <text id="postcard-row-0" x="65" y="178"></text>
+                    <text id="postcard-row-1" x="65" y="248"></text>
+                    <text id="postcard-row-2" x="65" y="318"></text>
+                    <text id="postcard-row-3" x="65" y="388"></text>
+                    <text id="postcard-signed" x="785" y="436" text-anchor="middle" font-size="25"></text>
+                  </g>
+                  <path id="postcard-strokes" stroke="#214363" fill="none" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+                  <text x="65" y="461" font-size="18" letter-spacing="5" fill="#995644">SNOWSTORM  ·  SLOW TRAVEL</text>
+                </g>
+              </svg>
+              <div id="postcard-ink"></div>
+            </div>
+            </div>
+            <div class="postcard-controls" id="postcard-tools">
               <div role="group" aria-label="Time of day">
                 <button type="button" data-scene="dawn" aria-pressed="false">Dawn</button>
                 <button type="button" data-scene="dusk" aria-pressed="true">Dusk</button>
@@ -506,6 +565,16 @@
                 <button type="button" id="postcard-motion">Pause</button>
                 <button type="button" id="postcard-stamp">Stamp</button>
                 <button type="button" id="postcard-save">Save PNG</button>
+              </div>
+            </div>
+            <div class="postcard-controls" lang="zh-CN">
+              <button type="button" id="postcard-flip" aria-expanded="false" aria-controls="postcard-editor">写张明信片</button>
+              <div id="postcard-editor" hidden>
+                <textarea id="postcard-message" rows="2" maxlength="64" autocomplete="off" aria-label="寄语，最多四行，每行十六字" placeholder="寄语 · 每行 16 字，最多 4 行"></textarea>
+                <input id="postcard-signature" maxlength="12" autocomplete="off" aria-label="署名，最多十二字" placeholder="署名 · 选填">
+                <small>可在邮票下方手绘，内容仅留在本页。</small>
+                <button type="button" id="postcard-clear">清除笔迹</button>
+                <button type="button" id="postcard-save-both">保存双面 PNG</button>
               </div>
             </div>
             <div id="postcard-status" role="status"></div>
