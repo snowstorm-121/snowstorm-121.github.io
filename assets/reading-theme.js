@@ -30,6 +30,15 @@
       });
     });
     apply();
+    if (/^\/(learning|research)\//.test(window.location?.pathname) &&
+        document.querySelector(".learning-handbook, .research-portfolio, .note-article, .research-case")) {
+      const style = document.createElement("link");
+      style.rel = "stylesheet";
+      style.href = "/assets/archive-find.css";
+      const script = document.createElement("script");
+      script.src = "/assets/archive-find.js";
+      document.head.append(style, script);
+    }
   });
   media.addEventListener?.("change", () => { if (choice === null) apply(); });
   window.addEventListener("storage", (event) => {

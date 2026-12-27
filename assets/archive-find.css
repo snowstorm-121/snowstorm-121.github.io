@@ -1,0 +1,51 @@
+.archive-reading-meta {
+  margin-bottom: 24px;
+  color: var(--portfolio-muted, var(--reading-muted));
+  font-size: 13px;
+  line-height: 1.85;
+  text-wrap: pretty;
+}
+.note-article h1:has(+ .archive-reading-meta) { margin-bottom: 10px; }
+.research-editorial .archive-content > .archive-reading-meta + section { padding-top: 0; border-top: 0; }
+
+.archive-find {
+  --find-line: var(--handbook-line, var(--portfolio-rule));
+  --find-muted: var(--handbook-muted, var(--portfolio-muted));
+  --find-accent: var(--handbook-accent, var(--portfolio-accent));
+  margin: 24px 0;
+  max-width: 760px;
+}
+.archive-find > div { display: flex; align-items: center; gap: 12px; }
+.archive-find :is(input, button, select) {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.archive-find input {
+  flex: 1;
+  min-width: 0;
+  max-width: 440px;
+  border: 1px solid var(--find-line);
+  border-radius: 5px;
+  padding: 0 14px;
+}
+.archive-find input::placeholder { color: var(--find-muted); opacity: 1; }
+.archive-find input::-webkit-search-cancel-button { display: none; }
+.archive-find :is(button, select) { min-width: 44px; color: var(--find-accent); cursor: pointer; }
+[data-reading-theme="dark"] .archive-find { color-scheme: dark; }
+.archive-find output:not(:empty) { display: block; margin-top: 12px; color: var(--find-muted); font-size: 14px; }
+.archive-find-results { margin: 0; padding: 0; list-style: none; }
+.archive-find-results li { border-bottom: 1px solid var(--find-line); }
+.archive-find-results a { display: block; padding: 14px 0; overflow-wrap: anywhere; }
+.archive-find-results a:hover strong { color: var(--find-accent); text-decoration: underline; }
+.archive-find-results small { display: inline-block; margin-left: 12px; color: var(--find-muted); }
+.archive-find-results span { display: block; margin-top: 4px; color: var(--find-muted); font-size: 15px; }
+.archive-find-results mark { color: inherit; background: #e9ce84a6; }
+[data-reading-theme="dark"] .archive-find-results mark { background: #725726; }
+@media (max-width: 520px) {
+  .archive-find > div { flex-wrap: wrap; gap: 4px 12px; }
+  .archive-find input { flex-basis: calc(100% - 64px); max-width: none; }
+  .archive-find-results small { display: block; margin-left: 0; }
+}
