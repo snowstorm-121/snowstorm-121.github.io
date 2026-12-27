@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 5 学习笔记：在线训练的轨迹准入、流水线吞吐与故障恢复 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 5 · 在线训练的轨迹准入、流水线吞吐与故障恢复">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../../agentic-rl/task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 5　在线训练的轨迹准入、流水线吞吐与故障恢复</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">5.1 从生成到提交</a></li>
+<li class="toc-level-3"><a href="#section-2">该把哪些信息写进轨迹</a></li>
+<li class="toc-level-3"><a href="#section-3">一条轨迹走过哪些状态</a></li>
+<li class="toc-level-2"><a href="#section-4">5.2 轨迹进入 PPO 之前</a></li>
+<li class="toc-level-3"><a href="#section-5">旧概率为什么必须跟着轨迹走</a></li>
+<li class="toc-level-3"><a href="#section-6">版本差很小，动作就一定还合适吗</a></li>
+<li class="toc-level-2"><a href="#section-7">5.3 采样翻倍，训练为什么没变快</a></li>
+<li class="toc-level-3"><a href="#section-8">先问每一组要花多少工作量</a></li>
+<li class="toc-level-3"><a href="#section-9">pipeline_capacity 如何表示题设</a></li>
+<li class="toc-level-2"><a href="#section-10">5.4 权重同步与显存</a></li>
+<li class="toc-level-3"><a href="#section-11">共置省下什么，又会争用什么</a></li>
+<li class="toc-level-3"><a href="#section-12">为什么通信被隐藏了，链路仍会过载</a></li>
+<li class="toc-level-2"><a href="#section-13">5.5 故障恢复先查提交状态</a></li>
+<li class="toc-level-3"><a href="#section-14">为什么有检查点也不能直接重跑</a></li>
+<li class="toc-level-3"><a href="#section-15">在魔搭构造三种异常</a></li>
+<li class="toc-level-2"><a href="#section-16">5.6 在线 DPO 的反馈窗口</a></li>
+<li class="toc-level-3"><a href="#section-17">在线采样改变了数据来源，也改变了损失吗</a></li>
+<li class="toc-level-3"><a href="#section-18">延迟到达的反馈为什么要等下一轮</a></li>
+<li class="toc-level-3"><a href="#section-19">build_preference_window 的数据流</a></li>
+<li class="toc-level-2"><a href="#section-20">魔搭验证清单</a></li>
+<li class="toc-level-2"><a href="#section-21">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/356">Task 5｜轨迹、执行与恢复</a></strong>　·　<a href="https://github.com/datawhalechina">Datawhale 社区</a>　·　<a href="https://github.com/datawhalechina/hugging-infra">教程仓库</a></p>
+<p><a href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/post_training_optimization/08_trajectory_lifecycle_and_environment_interaction.md">08 轨迹生命周期</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/post_training_optimization/09_rl_execution_system_and_efficiency.md">09 执行系统</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/PT-ROLLOUT-LIFECYCLE_Rollout_and_Policy_Freshness.ipynb">轨迹新鲜度</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/PT-RL-SYSTEM_Rollout_Training_and_Reward_System.ipynb">系统容量</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/86_DPO_Online_Benchmark.ipynb">86 恢复</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/51_Online_DPO.ipynb">51 在线 DPO</a></p>
+</aside>
+<h1>在线训练的轨迹准入、流水线吞吐与故障恢复</h1>
+<p><em>Task 5　·　预习笔记　｜　4.1、4.2、4.3 第 1 题　｜　示例为手算和代码推演，魔搭测试待完成</em></p>
+<p>同一条回答，第一次评分超时，第二次评出 0 分。学习器取走它之后又断了连接。这时该重跑评分、重新生成回答，还是重新做一次参数更新？关键是找到最后一件能够确认成功的事。</p>
+<p><strong>回看</strong>　<a href="#section-1">轨迹</a>　→　<a href="#section-4">新鲜度</a>　→　<a href="#section-7">吞吐</a>　→　<a href="#section-10">部署</a>　→　<a href="#section-13">恢复</a>　→　<a href="#section-16">窗口</a>　→　<a href="#section-20">验证</a></p>
+<h2 id="section-1">5.1 从生成到提交</h2>
+<h3 id="section-2">该把哪些信息写进轨迹</h3>
+<p>同一道 prompt 可以采四次，甚至可能两次采到完全相同的文字。若用文本当唯一标识，就分不清是两次独立采样，还是网络重发了同一条消息。保留采样事件 ID 和组 ID，可以分别追踪一次生成和同一题下的多条回答。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>记录</th>
+<th>何时用到</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>采样事件、题目、组、生成策略版本</td>
+<td>核实来源，重试时保持原身份</td>
+</tr>
+<tr>
+<td>上下文、动作 token、动作掩码、采样时的 log 概率</td>
+<td>在相同前缀下重算概率，只比较模型实际选择的动作</td>
+</tr>
+<tr>
+<td>评分状态、奖励、评分尝试次数、终止原因</td>
+<td>区分超时、正常结束和确实答错</td>
+</tr>
+<tr>
+<td>使用状态、记录修订号、预留批次、提交凭证</td>
+<td>避免两个学习器抢到同一条，故障后核对是否已用</td>
+</tr>
+</tbody>
+</table></div>
+<p>沿用 Task 1 的掩码直觉。工具给出的观察可以改变下一步生成，所以保留在上下文里。模型没有选择这些观察 token，因此它们不进入策略动作的概率比。</p>
+<h3 id="section-3">一条轨迹走过哪些状态</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>当前状态</th>
+<th>事件</th>
+<th>新状态</th>
+<th>条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>generated</td>
+<td>reward_ready</td>
+<td>rewarded</td>
+<td>生成已保存，现已拿到可用评分，允许 0 分</td>
+</tr>
+<tr>
+<td>rewarded</td>
+<td>reserve</td>
+<td>reserved</td>
+<td>通过准入检查，当前更新成功取得使用权</td>
+</tr>
+<tr>
+<td>reserved</td>
+<td>commit</td>
+<td>consumed</td>
+<td>确认这次更新已提交，登记消费</td>
+</tr>
+<tr>
+<td>reserved</td>
+<td>abort</td>
+<td>rewarded</td>
+<td>确认没有提交，释放预留，后续仍需重新检查</td>
+</tr>
+<tr>
+<td>reserved</td>
+<td>commit_uncertain</td>
+<td>quarantined</td>
+<td>无法确认提交结果，暂时隔离</td>
+</tr>
+</tbody>
+</table></div>
+<p>以轨迹 R17 为例。评分超时后它仍处于 generated，重试评分时沿用 R17。评分器明确返回 0 分，才转到 rewarded。若直接把超时记成零，模型就可能因评分服务故障受到惩罚。</p>
+<p><strong>为什么读到就标 consumed 会丢数据？</strong> 假设学习器读完 R17 就登记消费，还没更新参数便崩溃。恢复时账上显示已用，实际模型从没学过它。反过来，如果完全不预留，两个学习器都可能读到可用状态，分别用它更新一次。</p>
+<pre><code class="language-python"># PT-ROLLOUT-LIFECYCLE · Step 4 · TODO 1，保留题目给出的状态表
+def transition_lifecycle(state, event):
+    key = (state, event)
+    try:
+        return LIFECYCLE_TRANSITIONS[key]
+    except KeyError:
+        raise ValueError(f&quot;不能从 {state} 执行 {event}&quot;) from None
+</code></pre>
+<p>这个函数只判断转移是否合法。假设 A、B 都读到 R17 的 revision = 6。A 先以“仍是 rewarded 且 revision 等于 6”为条件写入预留批次，并把修订号加到 7。B 再用 6 申请会失败。比较与写入必须原子完成。版本 6 在这里是记录修订号，和模型策略版本是两回事。</p>
+<h2 id="section-4">5.2 轨迹进入 PPO 之前</h2>
+<h3 id="section-5">旧概率为什么必须跟着轨迹走</h3>
+<p>Task 5 中的疑问是“优势为正，为什么 ratio 还能小于 1？”现在加上队列就更直观了。轨迹入队后，学习器可能先用其他批次更新了参数。即使这条回答后来得了高分，它的动作在当前策略下也可能已经变得不常见。</p>
+<pre><code class="language-text">同一前缀 s、同一采样动作 a
+ratio = π_current(a|s) / π_behavior(a|s)
+      = exp(logp_current − logp_behavior)
+
+采样时概率 0.40，当前概率 0.20 → ratio = 0.50
+若拿当前策略补算分母，变成 0.20 / 0.20 = 1，偏离被掩盖了。
+</code></pre>
+<p>生成版本帮助定位哪套权重产生了回答。行为 log 概率给出分母。两者都要对应实际采样过程，不能把参考模型的 log 概率拿来替代。参考模型在 Task 5 中主要用于衡量偏离参考策略的代价。</p>
+<h3 id="section-6">版本差很小，动作就一定还合适吗</h3>
+<p>设当前版本为 12，允许最多落后 2 版。以下阈值 0.3 只作说明。Notebook 的 assess_policy_compatibility 在有效动作集合 M 上计算：</p>
+<pre><code class="language-text">lag = current_version − behavior_version
+D = sum(abs(logp_current[t] − logp_behavior[t]) for t in M) / len(M)
+</code></pre>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>来源</th>
+<th>两个有效动作的 log 概率差</th>
+<th style="text-align:right">D</th>
+<th>决定</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>v11</td>
+<td>+0.8，−0.8</td>
+<td style="text-align:right">0.8</td>
+<td>只差一版，行为偏离仍过大</td>
+</tr>
+<tr>
+<td>v10</td>
+<td>+0.1，−0.2</td>
+<td style="text-align:right">0.15</td>
+<td>通过这两项检查</td>
+</tr>
+<tr>
+<td>v8</td>
+<td>+0.01，−0.01</td>
+<td style="text-align:right">0.01</td>
+<td>超出版本上限</td>
+</tr>
+<tr>
+<td>v13</td>
+<td>+0.01，−0.01</td>
+<td style="text-align:right">0.01</td>
+<td>来源版本在未来，先核对记录</td>
+</tr>
+</tbody>
+</table></div>
+<p>先取绝对值再平均，正负偏移不会抵消。这个统计量只看已采到的动作，不能代表整个词表的 KL。有效位置为空时没有可比动作；掩码错位、概率非有限也要先处理。</p>
+<p><strong>PPO Clip 为什么兜不住？</strong> 当 A &gt; 0，ratio = 0.5，裁剪区间为 [0.8, 1.2] 时，策略目标取 min(0.5A, 0.8A) = 0.5A，梯度仍在。Clip 只约束部分方向上的优化收益，无法补齐旧概率、识别重复消费或修正错误的奖励。轨迹要先过准入检查，再进入损失计算。</p>
+<h2 id="section-7">5.3 采样翻倍，训练为什么没变快</h2>
+<h3 id="section-8">先问每一组要花多少工作量</h3>
+<p>题设中每组有 4 条回答，每条平均 100 个输出 token。学习器每次更新消化 8 组，每组用一次。统一公式为“阶段每秒处理的工作量 ÷ 每组需要的工作量”。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>阶段</th>
+<th style="text-align:right">原始速率</th>
+<th style="text-align:right">每组需要</th>
+<th style="text-align:right">组/秒</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rollout</td>
+<td style="text-align:right">12000 token/s</td>
+<td style="text-align:right">400 token</td>
+<td style="text-align:right">30</td>
+</tr>
+<tr>
+<td>Reward</td>
+<td style="text-align:right">80 回答/s</td>
+<td style="text-align:right">4 回答</td>
+<td style="text-align:right">20</td>
+</tr>
+<tr>
+<td>Learner</td>
+<td style="text-align:right">4 更新/s</td>
+<td style="text-align:right">1/8 次更新</td>
+<td style="text-align:right">32</td>
+</tr>
+</tbody>
+</table></div>
+<p>容易写反的是 Learner。每次处理 8 组，所以每组只摊到 1/8 次更新。反过来检查，32 组恰好装满 4 次更新。</p>
+<p>三个阶段能并行，稳定运行时每秒最多通过 min(30, 20, 32) = <strong>20 组</strong>。这相当于 80 条回答，平均每秒可供 2.5 次满批更新。Rollout 提升到 60 组/s，最小值仍是 20。这里算的是持续处理能力。第一组从生成到训练仍要按顺序经过各阶段。</p>
+<h3 id="section-9">pipeline_capacity 如何表示题设</h3>
+<pre><code class="language-python">import math
+
+def pipeline_capacity(stage_rates, arrival_rate, items_per_work_unit):
+    if not stage_rates or stage_rates.keys() != items_per_work_unit.keys():
+        raise ValueError(&quot;两侧必须有相同的阶段&quot;)
+    arrival = float(arrival_rate)
+    if not math.isfinite(arrival) or arrival &lt; 0:
+        raise ValueError(&quot;到达率必须非负且有限&quot;)
+    rates = {}
+    for name, rate in stage_rates.items():
+        speed, cost = float(rate), float(items_per_work_unit[name])
+        if not all(math.isfinite(x) and x &gt; 0 for x in (speed, cost)):
+            raise ValueError(&quot;速率和单位工作量必须为正且有限&quot;)
+        rates[name] = speed / cost
+    limit = min(rates.values())
+    margins = {k: v - arrival for k, v in rates.items()}
+    unstable = sorted(k for k, v in margins.items() if v &lt; 0)
+    return dict(capacity=limit, effective_rates=rates,
+                bottlenecks=sorted(k for k, v in rates.items()
+                                   if math.isclose(v, limit, abs_tol=1e-12)),
+                queue_margins=margins, unstable_stages=unstable,
+                queue_stable=not unstable)
+</code></pre>
+<p>题目没指定到达率。下面额外假设按原始 Rollout 满速送入 30 组/s，用于观察余量。换成其他到达率不会改变各阶段的容量。</p>
+<pre><code class="language-python">cost = {&quot;rollout&quot;: 400, &quot;reward&quot;: 4, &quot;learner&quot;: 1/8}
+for speed in (12000, 24000):
+    rates = {&quot;rollout&quot;: speed, &quot;reward&quot;: 80, &quot;learner&quot;: 4}
+    report = pipeline_capacity(rates, speed / 400, cost)
+    print(report[&quot;effective_rates&quot;], report[&quot;bottlenecks&quot;], report[&quot;capacity&quot;])
+</code></pre>
+<p>第二次按提速后的满速送入。若不限流、不丢弃，奖励队列的增长从每秒 30 − 20 = 10 组变为 60 − 20 = 40 组。下游实际只能收到评分完成的 20 组/s。报告把同一个假设到达率与每一段比较，不能把每个负余量都当成实际新增积压。</p>
+<p><strong>和新鲜度有什么关系？</strong> 按先进先出，前面排了 200 组，评分速度 20 组/s，新来的组仅等评分就约需 10 秒。若这段时间每秒提交两次更新且每次升一版，策略就已前进约 20 版。先调评分吞吐、限制在途数量，再看通过准入的组数和等待时间，比只盯生成 token/s 更有用。</p>
+<h2 id="section-10">5.4 权重同步与显存</h2>
+<h3 id="section-11">共置省下什么，又会争用什么</h3>
+<p>Task 2 里冻结基座后仍要为前向保留权重。类似地，Rollout 不做反向传播，仍然要保存推理权重和 KV Cache。Learner 还要保留训练激活、可训练参数梯度和优化器状态。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>部署</th>
+<th>主要代价</th>
+<th>何时考虑</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>共置</td>
+<td>同一设备池容纳两类任务，重叠驻留时要核算显存峰值；轮流用卡则要支付切换、卸载、重载时间</td>
+<td>设备少，跨机同步贵，阶段可以分时</td>
+</tr>
+<tr>
+<td>分离</td>
+<td>推理、训练各存权重，需传轨迹、同步参数，还要处理版本滞后</td>
+<td>两侧资源需求差异大，需独立扩容或持续并行</td>
+</tr>
+</tbody>
+</table></div>
+<p>共置不保证两个引擎自动共用同一份权重。若错峰执行，不能机械地把两个独立峰值相加，还要看切换时哪些缓冲区仍然驻留。分离能提高并行度，但若瓶颈在评分，增加推理卡同样可能让设备闲置。</p>
+<h3 id="section-12">为什么通信被隐藏了，链路仍会过载</h3>
+<p>假设一次同步传 6 GB，链路有效带宽 10 GB/s，一次实际占用 0.6 秒。如果能与 0.5 秒独立计算重叠，关键路径只需额外等 0.1 秒。</p>
+<pre><code class="language-text">传输时间 = 数据量 / 有效带宽
+暴露时间 = max(0, 传输时间 − 可重叠计算时间)
+每秒链路需求 = 每次传输量 × 每秒传输次数
+</code></pre>
+<p>若每秒同步两次，单看暴露时间会以为只多等 0.2 秒。但每秒要传 12 GB，链路只能传 10 GB，长期要求每秒占用 1.2 秒。即使有足够计算可以重叠，积压仍会增长。多条传输若共享同一链路，原始占用还要合计。</p>
+<p>权重传完后，先校验目标版本和完整性，等采样端确认加载，再切换活动策略。已经在队列中的旧轨迹保留原始版本。若把旧标签批量改新，后续准入检查就失去依据。</p>
+<h2 id="section-13">5.5 故障恢复先查提交状态</h2>
+<h3 id="section-14">为什么有检查点也不能直接重跑</h3>
+<p>第 86 节 choose_recovery_action 的两个输入线索是失败阶段和还可信的状态。更新阶段还有一个优先级更高的条件，即提交结果。即使两个案例都保留了同一份检查点，动作也可能不同。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>故障</th>
+<th>可用证据</th>
+<th>函数预期返回的 action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>评分失败</td>
+<td>轨迹完整</td>
+<td>resume_reward_from_saved_trajectories</td>
+</tr>
+<tr>
+<td>更新确认未提交</td>
+<td>更新前检查点可用</td>
+<td>restore_pre_update_checkpoint</td>
+</tr>
+<tr>
+<td>更新结果未知</td>
+<td>更新前检查点可用</td>
+<td>quarantine_and_reconcile_commit</td>
+</tr>
+<tr>
+<td>确认已提交</td>
+<td>提交记录可查</td>
+<td>inspect_committed_update</td>
+</tr>
+</tbody>
+</table></div>
+<p>第一种保留原回答，重新评分。重新采样可能给出另一份回答，无法复原当时动作。第二种从一致的更新前状态恢复，除了权重还要留意优化器、步数和数据位置。第三种可能是更新已经成功，只是回执丢了。先按更新 ID 核对提交记录、检查点及轨迹消费记录，再决定补记还是释放。第四种只检查已经提交的结果，不能重放。</p>
+<pre><code class="language-python">def choose_recovery_action(failure):
+    stage = failure[&quot;stage&quot;]
+    saved = failure[&quot;available&quot;]
+    def report(action, state=None):
+        return dict(stage=stage, action=action, recovery_state=state,
+                    reused_state=state is not None)
+
+    if stage == &quot;update&quot;:
+        status = failure.get(&quot;commit_state&quot;, &quot;unknown&quot;)
+        if status == &quot;unknown&quot;:
+            return report(&quot;quarantine_and_reconcile_commit&quot;)
+        if status == &quot;committed&quot;:
+            return report(&quot;inspect_committed_update&quot;)
+        if status != &quot;not_committed&quot;:
+            raise ValueError(&quot;提交状态无效&quot;)
+
+    baseline = (&quot;verified_baseline&quot;, &quot;rollback_to_verified_baseline&quot;)
+    plans = {
+        &quot;sampling&quot;: ([(&quot;prompt_queue&quot;, &quot;retry_sampling_from_prompt_queue&quot;)],
+                     &quot;rebuild_prompt_queue&quot;),
+        &quot;reward&quot;: ([(&quot;trajectories&quot;, &quot;resume_reward_from_saved_trajectories&quot;),
+                    (&quot;prompt_queue&quot;, &quot;restart_sampling_from_prompt_queue&quot;)],
+                   &quot;restart_sampling&quot;),
+        &quot;update&quot;: ([(&quot;pre_update_checkpoint&quot;, &quot;restore_pre_update_checkpoint&quot;),
+                    baseline], &quot;block_update&quot;),
+        &quot;artifact_validation&quot;: ([baseline], &quot;block_release&quot;),
+    }
+    if stage not in plans:
+        raise ValueError(&quot;未知故障阶段&quot;)
+    options, fallback = plans[stage]
+    for state, action in options:
+        if saved.get(state):
+            return report(action, state)
+    return report(fallback)
+</code></pre>
+<h3 id="section-15">在魔搭构造三种异常</h3>
+<pre><code class="language-python">cases = [{&quot;stage&quot;: &quot;reward&quot;, &quot;available&quot;: {&quot;trajectories&quot;: True}}]
+for status in (&quot;not_committed&quot;, &quot;unknown&quot;):
+    cases.append({&quot;stage&quot;: &quot;update&quot;, &quot;commit_state&quot;: status,
+                  &quot;available&quot;: {&quot;pre_update_checkpoint&quot;: True}})
+for case in cases:
+    print(case, choose_recovery_action(case))
+</code></pre>
+<p>只改变最后两个输入的 commit_state，观察 recovery_state 和 reused_state。提交未知时，即便保存了检查点，函数也应返回 None 和 False。这里只决定下一步动作，实际恢复由执行系统完成。</p>
+<h2 id="section-16">5.6 在线 DPO 的反馈窗口</h2>
+<h3 id="section-17">在线采样改变了数据来源，也改变了损失吗</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>数据从哪里来</th>
+<th>优化时用什么信号</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>离线 DPO</td>
+<td>事先收集的同题偏好对，训练期间可重复读取</td>
+<td>相对参考模型，提高 chosen 相对 rejected 的序列对数概率差</td>
+</tr>
+<tr>
+<td>在线 DPO</td>
+<td>近期策略生成候选，经人工、规则或评审模型比较后形成偏好对</td>
+<td>仍优化偏好对，按轮更新反馈窗口</td>
+</tr>
+<tr>
+<td>在线 PPO / GRPO</td>
+<td>近期策略采样的动作、旧概率和奖励</td>
+<td>用优势给动作加权，结合新旧策略概率比优化策略目标</td>
+</tr>
+</tbody>
+</table></div>
+<p>回忆 Task 3，令 d(y) = log πθ(y|x) − log πref(y|x)。对同一道题的两个回答，标准 DPO 的单对损失为：</p>
+<pre><code class="language-text">L = −log sigmoid(β × (d(chosen) − d(rejected)))
+</code></pre>
+<p>假设 d(chosen) 从 0 增加到 0.2，d(rejected) 从 0 减少到 −0.1，差值从 0 变成 0.3。β 为正时损失下降。在线 DPO 可以使用评分器生成排序，但训练时用的是排序后的偏好对。GRPO 则用同组的数值奖励算相对优势，奖励变化还可能改变优势大小。</p>
+<h3 id="section-18">延迟到达的反馈为什么要等下一轮</h3>
+<p>当前策略 v10，允许滞后两版，窗口容量为 2。按第 51 节的测试构造以下输入。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>到达记录</th>
+<th>处理</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>b、a、c</td>
+<td>合格，稳定排序得 a、b、c</td>
+</tr>
+<tr>
+<td>b 再次到达，内容相同</td>
+<td>duplicate，只保留一份</td>
+</tr>
+<tr>
+<td>used 已在之前的更新中消费</td>
+<td>consumed，拒绝跨轮重放</td>
+</tr>
+<tr>
+<td>stale 来自 v6</td>
+<td>版本差 4，超过 2</td>
+</tr>
+<tr>
+<td>unsafe 带风险标记</td>
+<td>risk，不进入训练</td>
+</tr>
+</tbody>
+</table></div>
+<p>本轮成员为 [a, b]，c 进入溢出列表。若本轮开始后新的 aa 到达，不能重新排序把 b 挤出本轮，否则同一个更新 ID 在重试前后可能对应不同数据。新反馈留到下一轮，再检查新鲜度。</p>
+<p>同一个 ID 的 chosen 若从“北京”改为“上海”，只保留先到的一条会受网络顺序影响。先标出冲突，再把该 ID 之前暂存的记录一并移除。<strong>成员固定决定用哪些样本，窗口 ID 决定恢复时如何认出这一批。</strong></p>
+<h3 id="section-19">build_preference_window 的数据流</h3>
+<p>保留第 51 节的 classify_preference_pair。它检查身份、答案是否实际不同、训练集切分、风险及版本范围。以下函数接收其准入结果，处理跨轮消费、重复、冲突与容量。</p>
+<pre><code class="language-python">import hashlib
+import json
+from collections import Counter
+
+def build_preference_window(feedback_stream, current_policy_version,
+                            max_policy_lag, max_pairs, previously_consumed_ids=None):
+    if max_pairs &lt;= 0:
+        raise ValueError(&quot;窗口至少容纳一对&quot;)
+    used = previously_consumed_ids or set()
+    first, candidates = {}, {}
+    rejected = Counter()
+    fields = (&quot;prompt_id&quot;, &quot;chosen&quot;, &quot;rejected&quot;, &quot;policy_version&quot;, &quot;split&quot;, &quot;source&quot;)
+    for pair in feedback_stream:
+        key = str(pair.get(&quot;pair_id&quot;, &quot;&quot;)).strip()
+        signature = tuple(str(pair.get(k, &quot;&quot;)) for k in fields) + (bool(pair.get(&quot;risk&quot;)),)
+        if key in used:
+            rejected[&quot;consumed&quot;] += 1
+        elif key in first:
+            if first[key] == signature:
+                rejected[&quot;duplicate&quot;] += 1
+            else:
+                rejected[&quot;identity_conflict&quot;] += 1
+                candidates.pop(key, None)
+        else:
+            first[key] = signature
+            reason = classify_preference_pair(pair, current_policy_version, max_policy_lag)
+            if reason == &quot;eligible&quot;:
+                candidates[key] = pair
+            else:
+                rejected[reason] += 1
+
+    ordered = sorted(candidates)
+    ids = ordered[:max_pairs]
+    data = json.dumps([current_policy_version, ids], ensure_ascii=False, separators=(&quot;,&quot;, &quot;:&quot;))
+    return dict(window_id=hashlib.sha256(data.encode()).hexdigest()[:16],
+                policy_version=current_policy_version, pair_ids=ids,
+                overflow_pair_ids=ordered[max_pairs:],
+                eligible_sources=sorted({str(candidates[k].get(&quot;source&quot;, &quot;unknown&quot;)) for k in ids}),
+                rejection_counts=dict(sorted(rejected.items())))
+</code></pre>
+<p>课程用策略版本和有序成员 ID 生成窗口标识。把成员列表按 JSON 编码，可以区分 [&quot;a|b&quot;, &quot;c&quot;] 和 [&quot;a&quot;, &quot;b|c&quot;]。窗口标识本身没有包含回答内容，所以还依赖上游保证 ID 与内容的对应关系，实际恢复时需要保存成员快照。只保存一个窗口 ID 无法还原所有偏好对。</p>
+<h2 id="section-20">魔搭验证清单</h2>
+<p>只做这些机制题可以用魔搭 CPU Notebook，无需下载模型。下面按各节 Step 4 的代码组织，列出本次对应的测试。此处未记录任何运行结果。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>Notebook</th>
+<th>练习</th>
+<th>对应测试函数</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PT-ROLLOUT-LIFECYCLE</td>
+<td>TODO 1</td>
+<td>test_lifecycle_transitions</td>
+</tr>
+<tr>
+<td>PT-RL-SYSTEM</td>
+<td>TODO 1</td>
+<td>test_capacity</td>
+</tr>
+<tr>
+<td>86</td>
+<td>TODO 2</td>
+<td>test_recovery_actions、test_uncertain_or_completed_update_is_not_replayed</td>
+</tr>
+<tr>
+<td>51</td>
+<td>TODO 2，依赖 TODO 1</td>
+<td>test_preference_window_identity_and_capacity</td>
+</tr>
+</tbody>
+</table></div>
+<ol>
+<li>在对应 Notebook 中先运行导入和前置定义，再放入目标函数。第 51 节先定义 classify_preference_pair，测试还需要辅助函数 _pair。</li>
+<li>只验证本题时，将对应测试函数的定义复制到新单元格，显式调用它们，最后打印测试名。原测试单元格末尾还调用其他 TODO，整格通过需要补齐其他函数。</li>
+<li>另运行题设容量和三种异常示例。核对组/s、瓶颈以及提交未知时的隔离动作。截取实际通过的测试名和输出，区分单项测试与整节测试。</li>
+<li>在 Issue #356 评论上传截图。再截包含 Issue 标题、GitHub ID 和微信群昵称的页面发到群里。</li>
+</ol>
+<h2 id="section-21">复习卡片</h2>
+<details class="aside question"><summary>评分超时和得到 0 分，哪一种能进入 rewarded？A 两种都能　B 只有后者</summary>
+<p>B。超时缺少反馈，0 分已经有明确反馈。</p>
+</details>
+<details class="aside question"><summary>一次更新的回执丢失，有完整检查点。A 直接重跑　B 先隔离核对</summary>
+<p>B。检查点能证明有恢复起点，无法证明更新没有提交。</p>
+</details>
+<details class="aside question"><summary>Reward 提升至 160 回答/s，其他保持原题初始配置。瓶颈是 A Rollout　B Learner</summary>
+<p>A。三个阶段换算后是 30、40、32 组/s。若同时让采样翻倍，才轮到 Learner 成为瓶颈。</p>
+</details>
+<details class="aside question"><summary>同一批偏好只是到达顺序变化，窗口 ID 应该 A 改变　B 不变</summary>
+<p>B。相同策略版本和相同合格成员经过稳定排序后应得到同一窗口。</p>
+</details>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#hugging-infra">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
