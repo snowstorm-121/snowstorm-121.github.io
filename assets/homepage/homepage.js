@@ -1760,3 +1760,58 @@ if (postcard) {
   save.addEventListener("click", () => saveCard(save));
   both.addEventListener("click", () => saveCard(both));
 }
+
+function setupRailJourney() {
+  const [journey] = document.querySelectorAll(".rail-journey");
+  if (!journey) return;
+  const play = journey.querySelector("#rail-play");
+  const slider = journey.querySelector("#rail-progress");
+  const layers = journey.querySelectorAll("[data-travel]");
+  let frame, start;
+
+  function paint(percent) {
+    const position = percent / 100;
+    for (const layer of layers) {
+      layer.setAttribute("transform", `translate(${-position * layer.dataset.travel} 0)`);
+    }
+    journey.style.setProperty("--dusk", position);
+    journey.style.setProperty("--distance", percent + "%");
+    slider.value = percent;
+  }
+
+  function pause() {
+    cancelAnimationFrame(frame);
+    frame = start = undefined;
+    play.textContent = slider.value >= 100 ? "Replay" : "Play";
+  }
+
+  function advance(now) {
+    start ??= now - slider.value * 240;
+    const percent = Math.min(100, (now - start) / 240);
+    paint(percent);
+    if (percent === 100) pause();
+    else frame = requestAnimationFrame(advance);
+  }
+
+  play.onclick = () => {
+    if (frame !== undefined) return pause();
+    if (slider.value >= 100) paint(0);
+    play.textContent = "Pause";
+    frame = requestAnimationFrame(advance);
+  };
+  slider.oninput = () => {
+    pause();
+    paint(slider.value);
+  };
+  if (typeof IntersectionObserver === "function") {
+    new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) pause();
+    }).observe(journey);
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause();
+  });
+  paint(slider.value);
+}
+
+setupRailJourney();

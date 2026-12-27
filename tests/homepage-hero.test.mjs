@@ -2563,3 +2563,42 @@ test("submarine follows the curved route and changes habitats before arrival", (
   get("#dive-close").dispatch("click");
   assert.equal(runtime.animationFrameCount(), 0);
 });
+
+test("the illustrated rail journey can scrub, pause offscreen and replay", () => {
+  assert.match(html, /School of Artificial Intelligence and Automation[\s\S]*?class="rail-journey"[\s\S]*?id="rail-progress" type="range"/);
+  let tick, observe;
+  const button = {}, slider = { value: 0, style: { setProperty() {} } };
+  const layer = { dataset: { travel: "2000" }, setAttribute(key, value) { this[key] = value; } };
+  const journey = {
+    querySelector: selector => selector === "#rail-play" ? button : slider,
+    querySelectorAll: () => [layer],
+    style: { setProperty() {} },
+  };
+  vm.runInNewContext(script.slice(script.indexOf("function setupRailJourney()")), {
+    document: { querySelectorAll: () => [journey], addEventListener() {} },
+    requestAnimationFrame(callback) { tick = callback; return 1; },
+    cancelAnimationFrame() { tick = null; },
+    IntersectionObserver: class { constructor(callback) { observe = callback; } observe() {} },
+  });
+  assert.equal(tick, undefined);
+  slider.value = 75;
+  slider.oninput();
+  assert.equal(layer.transform, "translate(-1500 0)");
+  slider.value = 50;
+  slider.oninput();
+  assert.equal(layer.transform, "translate(-1000 0)");
+  button.onclick();
+  tick(100);
+  tick(6100);
+  assert.equal(Number(slider.value), 75);
+  observe([{ isIntersecting: false }]);
+  assert.equal(tick, null);
+  button.onclick();
+  tick(7000);
+  tick(13000);
+  assert.equal(button.textContent, "Replay");
+  button.onclick();
+  assert.equal(Number(slider.value), 0);
+  button.onclick();
+  assert.equal(tick, null);
+});
