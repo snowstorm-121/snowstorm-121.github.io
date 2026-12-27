@@ -11,6 +11,31 @@
     return response.json();
   }
 
+  const key = "archive-bookmark:" + path.split("/")[1];
+  function bookmark() {
+    try {
+      const mark = JSON.parse(localStorage.getItem(key));
+      if (typeof mark?.id === "string" && mark.id && typeof mark.chapter === "string" && mark.chapter) return mark;
+    } catch { /* Storage may be blocked or contain invalid JSON. */ }
+  }
+
+  const notice = element("output");
+  notice.className = "archive-bookmark-status";
+  notice.setAttribute("role", "status");
+  let timer;
+  function save(mark) {
+    let success = false;
+    try {
+      if (mark) localStorage.setItem(key, JSON.stringify(mark));
+      else localStorage.removeItem(key);
+      success = true;
+    } catch { /* Keep the previous selection. */ }
+    notice.textContent = success ? (mark ? "已在此浏览器保存章节书签" : "已移除书签") : "无法更新书签，请检查浏览器存储权限";
+    clearTimeout(timer);
+    timer = setTimeout(() => { notice.textContent = ""; }, 2600);
+    return success;
+  }
+
   if (path !== "/learning/" && path !== "/research/") {
     const index = await load("index").catch(() => []);
     const entry = index.find(item => item.url === path);
@@ -21,6 +46,33 @@
     const title = document.querySelector(".note-article h1");
     if (title) title.after(meta);
     else document.querySelector(".research-case article.archive-content")?.prepend(meta);
+    document.body.append(notice);
+    const ribbons = new Map();
+    function refresh() {
+      const mark = bookmark();
+      for (const [button, { id, chapter }] of ribbons) {
+        const active = mark?.url === path && mark.id === id;
+        button.setAttribute("aria-pressed", String(active));
+        button.title = (active ? "移除书签 · " : "添加书签 · ") + chapter;
+        button.setAttribute("aria-label", button.title);
+      }
+    }
+    for (const heading of document.querySelectorAll(".note-article h2[id], .research-case article.archive-content section[id] > h2")) {
+      const id = heading.id || heading.parentElement.id;
+      const chapter = heading.textContent.trim();
+      const button = element("button");
+      button.type = "button";
+      button.className = "archive-ribbon";
+      ribbons.set(button, { id, chapter });
+      button.addEventListener("click", () => {
+        const mark = bookmark();
+        const active = mark?.url === path && mark.id === id;
+        if (save(active ? null : { url: path, id, chapter })) refresh();
+      });
+      heading.append(button);
+    }
+    refresh();
+    window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
     return;
   }
 
@@ -127,4 +179,31 @@
   });
   clear.addEventListener("click", reset);
   sort.addEventListener("change", update);
+
+  document.body.append(notice);
+  const slip = element("aside");
+  slip.className = "archive-slip";
+  search.append(slip);
+  async function showBookmark() {
+    slip.replaceChildren();
+    const mark = bookmark();
+    if (!mark) return;
+    const index = await load("index").catch(() => []);
+    const entry = index.find(item => item.url === mark.url && item.url.startsWith(path));
+    if (!entry) return;
+    const link = element("a");
+    link.href = entry.url + "#" + encodeURIComponent(mark.id.toWellFormed());
+    link.append(element("small", "从书签继续阅读 →"), element("strong", entry.title), element("span", mark.chapter));
+    const remove = element("button", "移除书签");
+    remove.type = "button";
+    remove.addEventListener("click", () => {
+      if (save(null)) {
+        slip.replaceChildren();
+        input.focus();
+      }
+    });
+    slip.replaceChildren(link, remove);
+  }
+  window.addEventListener("pageshow", event => { if (event.persisted) return showBookmark(); });
+  await showBookmark();
 })();

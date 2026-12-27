@@ -11,7 +11,7 @@ const index = [
 ];
 const texts = { "/learning/中文.html": "文".repeat(160) + "<pYtorch> [示例]" };
 
-function page(pathname, body = () => texts) {
+function page(pathname, body = () => texts, storage = new Map()) {
   const requests = [];
   function createElement(tag) {
     return {
@@ -27,8 +27,19 @@ function page(pathname, body = () => texts) {
   root.after = root.prepend = root.append;
   const find = (tag, node = root) => node.tag === tag ? node :
     node.children?.map(child => find(tag, child)).find(Boolean);
+  const headings = ["开篇", "第二节"].map((textContent, i) => ({
+    ...createElement("h2"), textContent, id: pathname.startsWith("/learning/") ? textContent : "",
+    parentElement: { id: "case-" + i },
+  }));
+  const window = createElement("window");
   const done = vm.runInNewContext(source, {
-    document: { createElement, querySelector: selector =>
+    window, setTimeout() {}, clearTimeout() {},
+    localStorage: {
+      getItem: key => storage.get(key) ?? null,
+      setItem: (key, value) => storage.set(key, value),
+      removeItem: key => storage.delete(key),
+    },
+    document: { body: root, createElement, querySelectorAll: () => headings, querySelector: selector =>
       selector.includes("note-article") && pathname.startsWith("/research/") ? null : root },
     location: { pathname },
     async fetch(url) {
@@ -36,7 +47,7 @@ function page(pathname, body = () => texts) {
       return { ok: true, json: () => url.endsWith("index.json") ? index : body() };
     },
   });
-  return { find, requests, done, async search(value) {
+  return { find, requests, done, window, headings, async search(value) {
     const input = find("input");
     input.value = value;
     await input.input({});
@@ -118,4 +129,60 @@ test("theme only loads archive resources on public archive routes after DOM read
     assert.deepEqual(assets, path === "/" || path === "/living/" ? [] :
       ["/assets/archive-find.css", "/assets/archive-find.js"]);
   }
+});
+
+test("explicit bookmarks replace within one archive, survive back navigation and can be removed", async () => {
+  const storage = new Map();
+  const open = url => page(url, undefined, storage);
+  const home = open("/learning/");
+  const note = open(index[0].url);
+  const research = open(index[2].url);
+  await Promise.all([home.done, note.done, research.done]);
+  assert.equal(storage.size, 0);
+  const [first, second] = note.headings.map(h => note.find("button", h));
+  assert.ok(first && second);
+  assert.match(first["aria-label"], /开篇/);
+  first.click();
+  assert.equal(first["aria-pressed"], "true");
+  second.click();
+  assert.equal(first["aria-pressed"], "false");
+  assert.equal(storage.size, 1);
+  const caseButton = research.find("button", research.headings[0]);
+  caseButton.click();
+  const cases = open("/research/");
+  await cases.done;
+  assert.equal(cases.find("a").href, "/research/model/#case-0");
+  await home.window.pageshow({ persisted: true });
+  const slip = home.find("aside");
+  assert.equal(home.find("a", slip).href, index[0].url + "#" + encodeURIComponent("第二节"));
+  assert.equal(home.find("strong", slip).textContent, "入门");
+  assert.equal(home.find("span", slip).textContent, "第二节");
+  await home.find("button", slip).click();
+  assert.equal(home.find("a"), undefined);
+  note.window.pageshow({ persisted: true });
+  assert.equal(second["aria-pressed"], "false");
+  caseButton.click();
+  assert.equal(storage.size, 0);
+});
+
+test("unlisted pages, stale or foreign bookmarks and blocked storage stay safe", async () => {
+  const storage = new Map();
+  const open = url => page(url, undefined, storage);
+  const privatePage = open("/learning/private/");
+  await privatePage.done;
+  assert.equal(privatePage.find("button", privatePage.headings[0]), undefined);
+  for (const url of ["//evil.example", "/learning/missing/", index[2].url]) {
+    storage.set("archive-bookmark:learning", JSON.stringify({ url, id: "x", chapter: "x" }));
+    const home = open("/learning/");
+    await home.done;
+    assert.equal(home.find("a"), undefined);
+  }
+  storage.get = storage.set = () => { throw Error("denied"); };
+  const note = open(index[0].url);
+  await note.done;
+  const button = note.find("button", note.headings[0]);
+  assert.ok(button);
+  button.click();
+  assert.equal(button["aria-pressed"], "false");
+  assert.match(note.find("output").textContent, /无法/);
 });
