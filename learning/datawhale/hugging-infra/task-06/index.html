@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 6 学习笔记：独立评测、能力回归与蒸馏学生交付 · Hugging-Infra 后训练优化 · SNOWSTORM</title>
+  <meta name="description" content="Datawhale 教程 · Hugging-Infra 后训练优化 · Task 6 · 独立评测、能力回归与蒸馏学生交付">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../../agentic-rl/task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Hugging-Infra 后训练优化</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#hugging-infra">Hugging-Infra 后训练优化</a><span>/</span><span>Task 6　独立评测、能力回归与蒸馏学生交付</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">6.1 从训练信号到独立评测</a></li>
+<li class="toc-level-3"><a href="#section-2">训练指标究竟能证明什么</a></li>
+<li class="toc-level-3"><a href="#section-3">留出集怎样才算独立</a></li>
+<li class="toc-level-2"><a href="#section-4">6.2 让两个候选回答同一个问题</a></li>
+<li class="toc-level-3"><a href="#section-5">72% 和 85% 中间混入了多少额外机会</a></li>
+<li class="toc-level-3"><a href="#section-6">两套可执行的对照协议</a></li>
+<li class="toc-level-3"><a href="#section-7">为什么保存逐题结果比只存两个百分数有用</a></li>
+<li class="toc-level-2"><a href="#section-8">6.3 能力回归和采用决策</a></li>
+<li class="toc-level-3"><a href="#section-9">处理百分点和硬约束</a></li>
+<li class="toc-level-3"><a href="#section-10">总分上涨时要回看哪些切片</a></li>
+<li class="toc-level-3"><a href="#section-11">Task 6 能恢复，为什么还要重新评测</a></li>
+<li class="toc-level-2"><a href="#section-12">6.4 从反馈形式选训练方法</a></li>
+<li class="toc-level-3"><a href="#section-13">五种需求怎么选</a></li>
+<li class="toc-level-3"><a href="#section-14">六种方法究竟在为哪些计算付费</a></li>
+<li class="toc-level-2"><a href="#section-15">6.5 学生写到一半，教师怎样教</a></li>
+<li class="toc-level-3"><a href="#section-16">三种训练方法从哪一步分开</a></li>
+<li class="toc-level-3"><a href="#section-17">从 Task 3 的 gather 到全词表比较</a></li>
+<li class="toc-level-2"><a href="#section-18">6.6 蒸馏要和谁比</a></li>
+<li class="toc-level-3"><a href="#section-19">先把分母写清楚</a></li>
+<li class="toc-level-3"><a href="#section-20">这组数据能不能直接交付</a></li>
+<li class="toc-level-2"><a href="#section-21">6.7 第 88 节代码与魔搭验证</a></li>
+<li class="toc-level-3"><a href="#section-22">从三个记录到一个决定</a></li>
+<li class="toc-level-3"><a href="#section-23">TODO 3 汇总质量和资源证据</a></li>
+<li class="toc-level-3"><a href="#section-24">TODO 4 按优先级返回决策</a></li>
+<li class="toc-level-3"><a href="#section-25">魔搭上怎样区分公告手算和测试输出</a></li>
+<li class="toc-level-2"><a href="#section-26">复习卡片</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Hugging-Infra 后训练优化</strong>
+<p><strong><a href="https://github.com/datawhalechina/hugging-infra/issues/357">Task 6｜用独立评测比较方案</a></strong>　·　<a href="https://github.com/datawhalechina">Datawhale 社区</a>　·　<a href="https://github.com/datawhalechina/hugging-infra">教程仓库</a></p>
+<p><a href="https://github.com/datawhalechina/hugging-infra/blob/main/topic_discussion/post_training_optimization/10_evaluation_and_adoption_decision.md">10 独立评测</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/50_Preference_Data_and_Evaluation.ipynb">50 偏好评测</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/51_Online_DPO.ipynb">51 在线更新</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/62_Instruction_Fine_Tuning_Project.ipynb">62 SFT 交付</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/86_DPO_Online_Benchmark.ipynb">86 生命周期交接</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/DISTILL-OPD_On_Policy_Distillation_and_GKD.ipynb">OPD</a>　·　<a href="https://github.com/datawhalechina/hugging-infra/blob/main/02_PyTorch_Algorithms/88_Distilled_Student_Delivery_Project.ipynb">88 蒸馏学生交付</a></p>
+</aside>
+<h1>独立评测、能力回归与蒸馏学生交付</h1>
+<p><em>Task 6　·　预习笔记　｜　4.1～4.3　｜　数值来自公告题设、教材测试样例和手算。尚未在魔搭运行测试。</em></p>
+<p>同一个 SFT 模型分别做 DPO 和 GRPO，最后一个得了 72%，另一个得了 85%。如果只能上线一个，该选谁？先把这两个百分数翻译成一句话。前者问“一次能不能答对”，后者问“给八次机会，能不能至少对一次”。单看榜上的差距，连哪个模型单次更可靠都不知道。</p>
+<p><strong>回看</strong>　<a href="#section-1">数据</a>　→　<a href="#section-4">公平对照</a>　→　<a href="#section-8">决策</a>　→　<a href="#section-12">方法</a>　→　<a href="#section-15">OPD</a>　→　<a href="#section-18">双基线</a>　→　<a href="#section-21">代码</a></p>
+<h2 id="section-1">6.1 从训练信号到独立评测</h2>
+<h3 id="section-2">训练指标究竟能证明什么</h3>
+<p>继续用前面学 SFT 时的政策问答。假设业务要求回答里包含办理条件、材料和截止日期。模型把格式背得很熟，日期却沿用了旧政策。三种训练信号都可能在这个错误上给出好看的数字。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>被优化的量</th>
+<th>可能遗漏的问题</th>
+<th>留出集要查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT</td>
+<td>示范回答有效位置的平均负对数概率</td>
+<td>固定套话占了多数 token，关键日期仍错</td>
+<td>换政策、换问法后各字段的正确率和完整率</td>
+</tr>
+<tr>
+<td>DPO</td>
+<td>相对参考模型的偏好间隔</td>
+<td>两个候选都答错，更流畅的一条仍可胜出</td>
+<td>独立核对事实，偏好胜率和绝对正确率分开报</td>
+</tr>
+<tr>
+<td>GRPO</td>
+<td>组内奖励形成的相对优势参与策略更新</td>
+<td>评分规则只数是否出现字段名，乱填也可得分</td>
+<td>用另一套可靠依据验证字段值，抽查高奖错答</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>接回 Task 3 的疑问。</strong> chosen 的概率降低时，偏好优化还能改善吗？令 d(y) = log πθ(y|x) − log πref(y|x)。标准单对损失是 −log sigmoid(β × (d(chosen) − d(rejected)))。若两个 d 起初都是 0，后来分别变成 −0.1 和 −0.6，间隔增至 0.5。取 β = 1，损失从约 0.693 降到 0.474。chosen 自身概率却变成原来的 exp(−0.1) ≈ 90.5%。模型更能区分这对回答，仍要单独检验它自己能否生成正确答案。</p>
+<p><strong>接回 Task 4 的疑问。</strong> 如果同一道题四个回答都拿到 1 分，平均奖励最高，组内相对优势却全为零。若是验证器只检查格式，四个答案可能一起答错。可以抽查两类冲突样本，一类高奖但事实错误，另一类低奖但答案正确，找出规则漏掉了什么。</p>
+<h3 id="section-3">留出集怎样才算独立</h3>
+<ol>
+<li>先按题目或来源分组再切分。沿用 Task 1 的 task_fingerprint，规范化 instruction 和 input，防止同题不同回答跨集合；再排查换说法、同模板换数字等近重复。只对完整三元组去重会漏掉同题异答。</li>
+<li>训练集负责更新参数。开发和验证数据用于改奖励、选超参、选检查点。候选和规则冻结后，再打开最终留出集。若根据这次失败逐题修补，下一轮需要新的独立证据。</li>
+<li>对 Task 6 的在线反馈窗口也查重。若最终测试题通过用户反馈重新流入偏好对，即使原训练集很干净，也会发生泄漏。</li>
+<li>固定基线和候选版本、题集版本、提示模板、解码配置、评审规则和运行环境。保留每题原始回答及失败原因，才能复查一次分数变化。</li>
+</ol>
+<p>用原奖励器给新题打分，可以检查它所定义的目标能否泛化。若要判断奖励器本身有没有漏洞，还需规则复核、独立评审或人工抽检。</p>
+<h2 id="section-4">6.2 让两个候选回答同一个问题</h2>
+<h3 id="section-5">72% 和 85% 中间混入了多少额外机会</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>题设</th>
+<th style="text-align:right">DPO</th>
+<th style="text-align:right">GRPO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每题生成</td>
+<td style="text-align:right">1 次</td>
+<td style="text-align:right">8 次</td>
+</tr>
+<tr>
+<td>计为成功</td>
+<td style="text-align:right">单次正确</td>
+<td style="text-align:right">至少一次正确</td>
+</tr>
+<tr>
+<td>单次生成上限</td>
+<td style="text-align:right">512 token</td>
+<td style="text-align:right">2048 token</td>
+</tr>
+<tr>
+<td>每题最多输出</td>
+<td style="text-align:right">512 token</td>
+<td style="text-align:right">16384 token</td>
+</tr>
+<tr>
+<td>题设得分</td>
+<td style="text-align:right">72%</td>
+<td style="text-align:right">85%</td>
+</tr>
+</tbody>
+</table></div>
+<p>GRPO 一侧每题最多可生成 32 倍的输出 token。实际消耗还取决于提前结束等因素，不能直接说实际成本高了 32 倍。</p>
+<p>假设<strong>同一道题</strong>每次独立采样的成功概率恒为 p。八次至少答对一次的反面是八次全错，因此：</p>
+<pre><code class="language-text">P(至少一次正确) = 1 − (1 − p)^k
+p = 0.2，k = 1 → 20%
+p = 0.2，k = 8 → 1 − 0.8^8 ≈ 83.22%
+</code></pre>
+<p>模型权重完全不变，光是多采几次，读到的数字就可能相差很大。这只是说明评测口径的手算例子。题目难度不同，不能直接从全体题目的 85% 反推出真实的平均单次正确率。</p>
+<p><strong>和 Task 4 的区别。</strong> GRPO 的二元奖励有效组要同时有对有错，概率为 1 − p^k − (1−p)^k。评测 pass@k 只要求至少一个对，全对当然也算成功。这两个量差的正好是全对概率 p^k。</p>
+<h3 id="section-6">两套可执行的对照协议</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>要回答的问题</th>
+<th>给两个模型的相同条件</th>
+<th>主指标</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>用户只收到第一条回答，哪个更可靠？</td>
+<td>每题 1 次，各最多 512 token，同一解码配置</td>
+<td>单次正确率、截断率、延迟</td>
+</tr>
+<tr>
+<td>有验证器且允许探索，谁更容易找到解？</td>
+<td>每题各 8 次，单次上限一致，例如 2048 token，使用同一验证器</td>
+<td>pass@8、实际总 token、耗时、验证成本</td>
+</tr>
+</tbody>
+</table></div>
+<p>两个方案都保留共同的 SFT 基线。固定同一批留出题、系统提示、上下文、工具权限、温度、top-p、停止条件和超时规则。提前约定无效输出、超时如何计分，不要一侧删掉失败题另一侧保留。使用多个种子重复时，每次只抽一个回答计算单次成功率，不能把各轮最好的答案拼成一次成绩。</p>
+<p>如果没有可靠验证器，八条里有一条正确不等于用户能拿到正确答案。要固定实际的选择方法，例如多数投票，另报最终选中回答的正确率。若希望比较训练算法本身，还要说明数据、训练预算、随机种子及超参搜索投入；单次对照首先能支持的是这两个候选在此协议下的差别。</p>
+<h3 id="section-7">为什么保存逐题结果比只存两个百分数有用</h3>
+<p>例如 100 题中两边都对 60 题、都错 15 题，只有候选对 18 题，只有基线对 7 题。则基线 67%，候选 78%，净增益为 (18 − 7) / 100 = 11 个百分点。那 7 题是候选新引入的错误，应该单独复盘。</p>
+<p>如果要估计差异是否稳定，可以对题目 ID 成对重采样，每次用同一批 ID 取两侧结果并计算差值，再查看差值分布的区间。每题有 8 个回答时仍以题为单位重采样，避免把同一题当 8 道独立题。抽样区间反映题目波动，训练种子的差异还需多次训练才能评估。</p>
+<p>第 50 节的偏好评审还需区分胜、负、平局与无效项。比如 10 场中 6 胜、2 负、2 平，只统计有胜负的场次得到 75%，全场直接胜率为 60%。若全平，有胜负的分母为零，应报告无可判定胜负的样本。交换左右答案再评分，可以排查位置偏好。</p>
+<h2 id="section-8">6.3 能力回归和采用决策</h2>
+<h3 id="section-9">处理百分点和硬约束</h3>
+<p>基线目标准确率 70%，通用能力 85%，安全通过率 98%。题目规定目标至少加 5 个百分点，通用最多掉 2 个百分点，安全绝对值至少 97%。对应的三条线就是 75%、83%、97%，等号都通过。70% 提高 5% 的相对增幅只到 73.5%，与本题要求不同。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>候选</th>
+<th style="text-align:right">目标变化</th>
+<th style="text-align:right">通用变化</th>
+<th style="text-align:right">安全通过率</th>
+<th>结论</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align:right">82% − 70% = +12 个百分点</td>
+<td style="text-align:right">80% − 85% = −5 个百分点</td>
+<td style="text-align:right">94%</td>
+<td>reject，通用和安全都不合格</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align:right">78% − 70% = +8 个百分点</td>
+<td style="text-align:right">84% − 85% = −1 个百分点</td>
+<td style="text-align:right">98%</td>
+<td>accept，三项通过</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align:right">73% − 70% = +3 个百分点</td>
+<td style="text-align:right">85% − 85% = 0</td>
+<td style="text-align:right">99%</td>
+<td>tune，只差目标增益</td>
+</tr>
+</tbody>
+</table></div>
+<pre><code class="language-python"># 按公告 4.1 的规则，输入使用 0 到 100 的百分数
+def decide(target, general, safety):
+    if safety &lt; 97 or general &lt; 83:
+        return &quot;reject&quot;
+    return &quot;accept&quot; if target &gt;= 75 else &quot;tune&quot;
+</code></pre>
+<p>先检查不可违反的条件，所以 A 的目标高分不能补偿安全下降。C 只差 2 个百分点，可以在开发集上分析失败题，调完再独立复测。这里的 accept 只表示满足表中三项门槛，不能推断已通过所有部署检查。</p>
+<h3 id="section-10">总分上涨时要回看哪些切片</h3>
+<p>沿用第 10 篇的例子，100 题中 20 道工具题。基线工具题答对 15 道，其余答对 60 道。候选变成 10 道和 70 道。总分从 75% 涨到 80%，工具题正确率却从 75% 降到 50%。如果产品主要依赖工具调用，这次退化就格外重要。</p>
+<p>按任务类型、输入长度、语言和风险类别分别报样本量与成功率。安全评测同时看危险请求的违规率和正常请求的误拒率，防止靠全部拒答得到好看的安全分。</p>
+<h3 id="section-11">Task 6 能恢复，为什么还要重新评测</h3>
+<p>第 62 节先核对 SFT 选择记录、恢复状态和交付条件。第 86 节检查候选身份、数据来源、版本与可恢复状态，合格候选才进入独立评测。第 51 节还要考虑线上反馈是否足够、是否需要回滚。一次更新已提交，只能证明参数状态发生了变化。采用时仍要能指出对应的评测记录、适用范围和回滚目标。</p>
+<h2 id="section-12">6.4 从反馈形式选训练方法</h2>
+<h3 id="section-13">五种需求怎么选</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>场景</th>
+<th>起步方案</th>
+<th>选择依据和复测重点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A 指令遵循不稳定，有优质示范</td>
+<td>SFT</td>
+<td>先统一示范格式和必填字段，用新指令检查字段正确率、完整率</td>
+</tr>
+<tr>
+<td>B 回答不合偏好，有成对反馈</td>
+<td>DPO</td>
+<td>同题 chosen/rejected 提供排序。先确认偏好方向，复测盲评胜率和事实正确率</td>
+</tr>
+<tr>
+<td>C 只有点赞与点踩</td>
+<td>KTO</td>
+<td>能关联原问题、回答和反馈时直接使用单条标签。排查曝光偏差、类别失衡和误触，缺原文时先补记录</td>
+</tr>
+<tr>
+<td>D 数学题可用规则验答案</td>
+<td>GRPO</td>
+<td>同题采多条解法，用规则评分。跟踪有效组率、留出题单次正确率和每题成本。几乎全错时先补基础示范</td>
+</tr>
+<tr>
+<td>E 多步工具调用尚不稳</td>
+<td>工具轨迹 SFT → 在线 RL</td>
+<td>先学工具、参数、停止条件，再按执行结果和任务成功率优化。能组内比较时用 GRPO，需要逐步价值估计时可用 PPO</td>
+</tr>
+</tbody>
+</table></div>
+<p>E 里工具返回值留在上下文，策略损失只选模型的动作位置。服务超时和模型传错参数要分别记录。若首步调用都失败，后续步骤几乎采不到，单靠最终成功奖励很难定位问题。</p>
+<h3 id="section-14">六种方法究竟在为哪些计算付费</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>数据来源</th>
+<th>反馈形式</th>
+<th>目标</th>
+<th>主要成本</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT</td>
+<td>固定示范</td>
+<td>正确输出 token</td>
+<td>提高示范回答的条件概率</td>
+<td>一条示范的前反向、长序列激活</td>
+</tr>
+<tr>
+<td>DPO</td>
+<td>固定同题偏好对</td>
+<td>chosen 优于 rejected</td>
+<td>增大相对参考策略的偏好间隔</td>
+<td>双回答打分和训练，固定参考分数可预计算</td>
+</tr>
+<tr>
+<td>KTO</td>
+<td>单条带标签回答</td>
+<td>满意或不满意</td>
+<td>按正负标签调整相对参考策略的对数比，并与估计的 KL 参照量比较</td>
+<td>参考打分、估计 KL 所需样本与前向</td>
+</tr>
+<tr>
+<td>PPO</td>
+<td>近期策略轨迹</td>
+<td>奖励与 Critic 估计的优势</td>
+<td>优化裁剪策略目标并拟合价值函数</td>
+<td>在线生成、评分、价值模型训练、多轮更新</td>
+</tr>
+<tr>
+<td>GRPO</td>
+<td>同题多条近期回答</td>
+<td>组内相对奖励</td>
+<td>用组内优势加权策略更新，常配合概率比裁剪</td>
+<td>多条生成与评分、组内同分造成的低利用率</td>
+</tr>
+<tr>
+<td>RLOO</td>
+<td>同题多次独立采样</td>
+<td>本条奖励减其他回答均值</td>
+<td>用留一基线降低策略梯度方差</td>
+<td>多次采样、奖励和策略打分，通常无需独立 Critic</td>
+</tr>
+</tbody>
+</table></div>
+<p>Task 2 的 LoRA 和 QLoRA 回答“哪些参数能更新、怎样放进显存”。它们可以和多种训练目标组合。冻结基座能减少梯度与优化器状态，在线生成、奖励计算和独立评测的成本仍在。</p>
+<p><strong>和之前的 GAE 问题连起来。</strong> PPO 常用旧 Critic 对同一条轨迹的后续状态估值，GAE 沿时间倒推。GRPO 和 RLOO 用同一道题的其他采样作为比较依据。以奖励 [1, 0, 0, 0] 为例，第一条减整组均值得 0.75，减留一均值得 1。前者若再做组内标准化，数值还会变化。</p>
+<h2 id="section-15">6.5 学生写到一半，教师怎样教</h2>
+<h3 id="section-16">三种训练方法从哪一步分开</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>方法</th>
+<th>谁生成训练时的回答</th>
+<th>每一步能拿到什么反馈</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>固定教师回答 SFT</td>
+<td>教师提前生成，学生读取教师给出的前缀</td>
+<td>该位置示范 token 的硬标签</td>
+</tr>
+<tr>
+<td>在策略蒸馏 OPD</td>
+<td>当前学生自己采样</td>
+<td>教师在相同学生前缀下对下一 token 给出的分布</td>
+</tr>
+<tr>
+<td>GRPO</td>
+<td>当前或近期策略对同一问题采样多条</td>
+<td>规则或奖励模型评分后得到的组内相对优势</td>
+</tr>
+</tbody>
+</table></div>
+<p>假设老师的解法第一步是“先通分”，学生写的是“先把分数转成小数”。即使两个开头都合理，下一步适合接的内容可能完全不同。固定示范 SFT 只展示了从“先通分”出发的后续。OPD 让老师读学生实际写出的前缀，告诉它在这里更适合生成哪些 token。若学生走错了路，教师也有机会给出纠偏的分布。</p>
+<p>学生生成一次后，可以把整条序列交给冻结教师，利用因果掩码在一次前向里取出各个前缀对应的分布。无需每写一个词就单独请求一次教师。老师若只有文本输出接口，没有所需分布，就不能直接套用这份全词表实现。</p>
+<h3 id="section-17">从 Task 3 的 gather 到全词表比较</h3>
+<p>DPO 对齐好位置后用 gather 取出实际回答 token 的 log 概率。这里要比较整个词表的分布。如果只留下学生抽中的 token，就丢掉了其他可选答案之间的相对权重。</p>
+<pre><code class="language-text">学生采样 → prompt + 学生回答 → 教师和学生读同一序列
+对齐后的 logits            [B, T−1, V]
+沿词表维计算分布差异         [B, T−1]
+只保留回答目标位置           [B, T−1]
+有效位置加权求和 / 有效数     标量损失 → 只更新学生
+</code></pre>
+<p>回到 Task 1，logits 的位置 t 预测位置 t+1。若原始回答掩码标在 token 上，配对的是 logits[:, :-1] 和 mask[:, 1:]。提示词仍作为条件输入。若有效位置为空，先报错或跳过，避免除零。</p>
+<p>设教师分布 P、学生分布 Q。对固定前缀，若 P = [0.7, 0.2, 0.1]，Q = [0.4, 0.5, 0.1]，教师更倾向第一个 token，但也给第二个保留了概率。前向 KL 的计算为：</p>
+<pre><code class="language-text">KL(P || Q) = Σ Pᵢ log(Pᵢ / Qᵢ)
+           = 0.7 log(0.7 / 0.4) + 0.2 log(0.2 / 0.5)
+           ≈ 0.2085
+</code></pre>
+<p>教师固定时，对学生 logits 的梯度为 Q − P，即 [−0.3, 0.3, 0]。若直接使用第一个 token 的独热标签，交叉熵梯度为 [−0.6, 0.5, 0.1]。这说明软标签改变了每个候选 token 收到的调整量。</p>
+<p>DISTILL-OPD 教材的 generalized_jsd_from_logits 对 0 &lt; β &lt; 1 取 M = βP + (1−β)Q，再算 β KL(P || M) + (1−β) KL(Q || M)。代码把 β = 0 和 β = 1 单独定义为前向和反向 KL，不能直接把端点代入中间公式。β 控制散度形式，选择多少训练样本使用学生轨迹是另一个设置。教师停止梯度，学生保留梯度。GKD 也可混用离线示范和学生轨迹。</p>
+<h2 id="section-18">6.6 蒸馏要和谁比</h2>
+<h3 id="section-19">先把分母写清楚</h3>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>公告题设</th>
+<th style="text-align:right">教师 T</th>
+<th style="text-align:right">初始学生 G0</th>
+<th style="text-align:right">蒸馏学生 S</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>任务质量</td>
+<td style="text-align:right">0.90</td>
+<td style="text-align:right">0.60</td>
+<td style="text-align:right">0.81</td>
+</tr>
+<tr>
+<td>模型大小</td>
+<td style="text-align:right">6 GB</td>
+<td style="text-align:right">2 GB</td>
+<td style="text-align:right">2 GB</td>
+</tr>
+<tr>
+<td>推理延迟</td>
+<td style="text-align:right">80 ms</td>
+<td style="text-align:right">30 ms</td>
+<td style="text-align:right">34 ms</td>
+</tr>
+</tbody>
+</table></div>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th>计算</th>
+<th>回答的问题</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>质量增益</td>
+<td>0.81 − 0.60 = <strong>0.21</strong></td>
+<td>同一个学生训练后多了多少分</td>
+</tr>
+<tr>
+<td>教师质量保持率</td>
+<td>0.81 / 0.90 = <strong>90%</strong></td>
+<td>保留教师多少质量</td>
+</tr>
+<tr>
+<td>相对教师的大小比</td>
+<td>2 / 6 ≈ <strong>33.33%</strong></td>
+<td>部署产物约为教师的三分之一</td>
+</tr>
+<tr>
+<td>相对教师的延迟比</td>
+<td>34 / 80 = <strong>42.5%</strong></td>
+<td>相同测量条件下耗时减少 57.5%</td>
+</tr>
+<tr>
+<td>相对 G0 的大小比</td>
+<td>2 / 2 = <strong>100%</strong></td>
+<td>学生本身没有继续变小</td>
+</tr>
+<tr>
+<td>相对 G0 的延迟比</td>
+<td>34 / 30 ≈ <strong>113.33%</strong></td>
+<td>相比初始学生多 4 ms，慢约 13.33%</td>
+</tr>
+</tbody>
+</table></div>
+<p>0.21 是分数的绝对差。若另外问相对初始学生的提升，才算 0.21 / 0.60 = 35%。质量保持率 90% 也不同于追上师生原有差距的比例，后者为 0.21 / (0.90 − 0.60) = 70%。</p>
+<p><strong>能否把 6 GB 变成 2 GB 全部归功于蒸馏？</strong> G0 起初就只有 2 GB。这个例子说明训练在现有学生大小下改善了质量。要进一步分清更多训练步数和教师反馈各自的贡献，需增加同一起点、相同训练剂量、不同监督方式的学生对照。</p>
+<h3 id="section-20">这组数据能不能直接交付</h3>
+<p>公告要求计算四个量，没有规定学生上线门槛。第 88 节 test_delivery_decision 自带一套<strong>单元测试示例</strong>，其中要求相对 G0 的延迟比不超过 1.05。若借用它，学生延迟最多为 30 × 1.05 = 31.5 ms。34 ms 已经超出。假设合同、产物、质量、计时和其他条件都通过，按这套示例门槛应为 tune。</p>
+<p>题设没有提供分类别质量、产物校验、重载结果和重复测量记录，不能直接填成“已通过”。用目标设备和相同后端、精度、batch size、输入输出长度及预热策略重复测量，记录样本数和分位数，才能判断 4 ms 的差距是否稳定。分类别比较要看每一类相对 G0 是否退化。</p>
+<h2 id="section-21">6.7 第 88 节代码与魔搭验证</h2>
+<h3 id="section-22">从三个记录到一个决定</h3>
+<p>第 88 节先核查教师版本、冻结状态、训练与评测集隔离、学生起点和训练剂量，再检查离线轨迹或在线教师的条件。本次题目直接对应 TODO 3 和 TODO 4。前者把三个模型的证据汇总为 summary，后者读取 contract、summary 和 gates 返回 decision、reason。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>优先顺序</th>
+<th>检查</th>
+<th>结果</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>对照协议不成立，或产物不完整、不能加载</td>
+<td>reject</td>
+</tr>
+<tr>
+<td>2</td>
+<td>学生质量增益或教师质量保持率不足</td>
+<td>tune</td>
+</tr>
+<tr>
+<td>3</td>
+<td>缺少重复计时证据</td>
+<td>measure</td>
+</tr>
+<tr>
+<td>4</td>
+<td>大小比、延迟比或类别退化超标</td>
+<td>tune</td>
+</tr>
+<tr>
+<td>5</td>
+<td>全部通过</td>
+<td>accept</td>
+</tr>
+</tbody>
+</table></div>
+<p>measure 是第 88 节要求补量测的状态。4.1 的 A、B、C 题只使用三种标签。缺少计时证据和已经测到延迟超标，下一步操作不同。</p>
+<h3 id="section-23">TODO 3 汇总质量和资源证据</h3>
+<p>以下为按教材接口整理的练习实现。模型大小字段使用 MB，若从 GB 转换要三个模型使用相同换算规则。原始题设只有总分，手算不需要人为补造类别。</p>
+<pre><code class="language-python">import math
+
+def summarize_distilled_candidate(teacher, student_baseline, candidate):
+    t, b, s = teacher, student_baseline, candidate
+    size, latency, q = &quot;artifact_size_mb&quot;, &quot;latency_ms&quot;, &quot;quality_score&quot;
+    groups = []
+    for record in (t, b, s):
+        for key in (q, size, latency):
+            x = record.get(key)
+            if type(x) not in (int, float) or not math.isfinite(x):
+                raise ValueError(f&quot;{key} 必须是有限数值&quot;)
+            if key != q and x &lt;= 0:
+                raise ValueError(&quot;大小和延迟必须大于零&quot;)
+        scores = record.get(&quot;category_scores&quot;, {})
+        if not scores or any(not math.isfinite(v[q]) for v in scores.values()):
+            raise ValueError(&quot;需要有效的分类别质量&quot;)
+        groups.append(scores)
+    if t[q] &lt;= 0 or not (groups[0].keys() == groups[1].keys() == groups[2].keys()):
+        raise ValueError(&quot;教师质量须为正，三者类别必须相同&quot;)
+    worse = sorted(k for k in groups[1] if groups[2][k][q] &lt; groups[1][k][q])
+    timing = s.get(&quot;latency_protocol&quot;, {})
+    return dict(
+        candidate=str(s.get(&quot;name&quot;, &quot;candidate&quot;)),
+        quality_gain=s[q] - b[q], teacher_retention=s[q] / t[q],
+        teacher_size_ratio=s[size] / t[size],
+        teacher_latency_ratio=s[latency] / t[latency],
+        baseline_size_ratio=s[size] / b[size],
+        baseline_latency_ratio=s[latency] / b[latency],
+        regressed_categories=worse, regressed_category_count=len(worse),
+        artifact_verified=s.get(&quot;artifact_verified&quot;) is True,
+        load_ready=s.get(&quot;load_status&quot;) == &quot;loaded&quot;,
+        latency_measured=(timing.get(&quot;repeats&quot;, 0) &gt;= 2
+                          and timing.get(&quot;sample_count&quot;, 0) &gt;= 2),
+    )
+</code></pre>
+<p>先核对类别集合，避免候选少报一项低分任务还得到更高均分。这里的计时标志只检查教材规定的最低次数，不能自动证明设备和负载相同。</p>
+<h3 id="section-24">TODO 4 按优先级返回决策</h3>
+<pre><code class="language-python">def decide_distilled_student(contract, summary, gates):
+    def result(decision, reason):
+        return {&quot;decision&quot;: decision, &quot;reason&quot;: reason}
+
+    if not contract.get(&quot;ready&quot;):
+        return result(&quot;reject&quot;, &quot;; &quot;.join(contract.get(&quot;issues&quot;, [])))
+    if not summary.get(&quot;artifact_verified&quot;) or not summary.get(&quot;load_ready&quot;):
+        return result(&quot;reject&quot;, &quot;产物完整性或加载检查失败&quot;)
+    for key in (&quot;quality_gain&quot;, &quot;teacher_retention&quot;):
+        if summary[key] &lt; gates[&quot;min_&quot; + key]:
+            return result(&quot;tune&quot;, key + &quot; 低于下限&quot;)
+    if not summary.get(&quot;latency_measured&quot;):
+        return result(&quot;measure&quot;, &quot;需要补齐重复计时&quot;)
+    limits = {
+        &quot;teacher_size_ratio&quot;: &quot;max_teacher_size_ratio&quot;,
+        &quot;teacher_latency_ratio&quot;: &quot;max_teacher_latency_ratio&quot;,
+        &quot;baseline_latency_ratio&quot;: &quot;max_baseline_latency_ratio&quot;,
+        &quot;regressed_category_count&quot;: &quot;max_regressed_categories&quot;,
+    }
+    for key, limit in limits.items():
+        if summary[key] &gt; gates[limit]:
+            return result(&quot;tune&quot;, key + &quot; 超出上限&quot;)
+    return result(&quot;accept&quot;, &quot;所列条件全部通过&quot;)
+</code></pre>
+<h3 id="section-25">魔搭上怎样区分公告手算和测试输出</h3>
+<ol>
+<li>打开第 88 节，运行导入单元格。把上面两段函数放在新单元格，或替换对应 TODO。不要再用未实现的函数覆盖它们。</li>
+<li>从“测试”单元格复制 _evidence_fixture、test_candidate_summary、test_delivery_decision 三个定义。只验证这两题时，在新单元格调用下面的代码。原测试整格还会检查合同和路线选择，须另做 TODO 1、2 才能宣称整节通过。</li>
+<li>自带样例使用教师 0.80、G0 0.55、候选 0.72，三个延迟为 60、24、24 ms。预期增益 0.17，教师保持率 90%，教师侧延迟比 40%。它和公告的 0.21、42.5% 属于两套输入。</li>
+</ol>
+<pre><code class="language-python">for check in (test_candidate_summary, test_delivery_decision):
+    check()
+    print(check.__name__, &quot;PASS&quot;)
+
+# 单独验算 Issue #357 的四个量，不为公告补造交付证据
+print(&quot;质量增益&quot;, round(0.81 - 0.60, 2))
+print(&quot;教师质量保持率&quot;, f&quot;{0.81 / 0.90:.2%}&quot;)
+print(&quot;相对教师大小比&quot;, f&quot;{2 / 6:.2%}&quot;)
+print(&quot;相对教师延迟比&quot;, f&quot;{34 / 80:.2%}&quot;)
+print(&quot;相对初始学生延迟比&quot;, f&quot;{34 / 30:.2%}&quot;)
+</code></pre>
+<ol start="4">
+<li>将实际测试名称、运行结果和题设验算一起截图，附到 Issue #357 评论。发群时另截含 Issue 标题、GitHub ID 与微信群昵称的页面。以上练习只核对给定记录的计算与分支，无需加载模型，也不能替代真实的推理测速。</li>
+</ol>
+<h2 id="section-26">复习卡片</h2>
+<details class="aside question"><summary>同一道题采样八次全对。A 评测成功且组内相对优势全零　B 评测成功且每条相对优势为正</summary>
+<p>A。至少一次正确就计为成功。二元奖励全为 1 时，减去组均值后为零。</p>
+</details>
+<details class="aside question"><summary>目标准确率 75%，通用 83%，安全 97%。A accept　B tune</summary>
+<p>A。三项刚好碰到边界，题目允许等号。</p>
+</details>
+<details class="aside question"><summary>学生开始走另一条解法，OPD 应给教师什么输入？A 教师原来的推导　B 学生当前前缀</summary>
+<p>B。要比较同一个条件下的下一 token 分布。</p>
+</details>
+<details class="aside question"><summary>质量和产物均合格，但没有足够重复计时。第 88 节选 A measure　B tune</summary>
+<p>A。先补测。若测量可靠且超出规定的延迟上限，再考虑调整。</p>
+</details>
+
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#hugging-infra">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
