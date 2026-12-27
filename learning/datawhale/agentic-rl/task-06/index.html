@@ -1,0 +1,401 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f0e9">
+  <script src="/assets/reading-theme.js"></script>
+  <title>Task 6 学习笔记：Search-R1 多轮搜索与策略训练 · Agentic RL Lab · SNOWSTORM</title>
+  <meta name="description" content="手算终局奖励、组内优势与工具掩码，读懂 Search-R1 的训练和评测。">
+  <link rel="icon" href="/assets/homepage/profile-coast-backview.png" type="image/png">
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/library.css">
+  <link rel="stylesheet" href="/assets/pytorch-reading.css">
+  <link rel="stylesheet" href="../task-01/note.css">
+  <style>
+    @media (max-width: 480px) {
+      .note-content .note-table :is(td, th) { min-width: auto; padding-inline: 5px; }
+      .note-content .note-table table { font-size: .85em; }
+      .note-content .equation { font-size: 1em; }
+    }
+  </style>
+</head>
+<body class="library-page pytorch-reading-page">
+  <div class="reading-progress" data-reading-progress aria-hidden="true"></div>
+  <header class="library-header">
+    <a class="library-brand" href="/">SNOWSTORM / ARCHIVE</a>
+    <button type="button" data-reading-theme-toggle aria-label="切换阅读模式"><span>昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span>夜</span></button>
+  </header>
+  <main class="library-shell">
+    <div class="pytorch-banner"><p class="library-eyebrow">Datawhale · Agentic RL Lab</p></div>
+    <nav class="breadcrumbs" aria-label="当前位置"><a href="/learning/">← 星野问津</a><span>/</span><a href="/learning/#datawhale">Datawhale</a><span>/</span><a href="/learning/#agentic-rl">Agentic RL Lab</a><span>/</span><span>Task 6　Search-R1 多轮搜索与策略训练</span></nav>
+    <div class="reading-layout">
+      <aside class="reading-toc">
+        <details class="reading-toc-details" open>
+          <summary>本页目录</summary>
+          <ol>
+<li class="toc-level-2"><a href="#section-1">6.1 一道题的三轮决策</a></li>
+<li class="toc-level-3"><a href="#section-2">哪些部分属于策略，哪些属于环境？</a></li>
+<li class="toc-level-2"><a href="#section-3">6.2 同题轨迹如何分叉</a></li>
+<li class="toc-level-3"><a href="#section-4">为什么第一轮可以一次采八条，之后要分别采？</a></li>
+<li class="toc-level-3"><a href="#section-5">达到上限会自动得到答案吗？</a></li>
+<li class="toc-level-2"><a href="#section-6">6.3 三档奖励与组内优势</a></li>
+<li class="toc-level-3"><a href="#section-7">手算一组四条轨迹</a></li>
+<li class="toc-level-2"><a href="#section-8">6.4 多轮 Datum 的逐位对齐</a></li>
+<li class="toc-level-3"><a href="#section-9">为什么不能直接删掉搜索结果？</a></li>
+<li class="toc-level-3"><a href="#section-10">如何避免重复拼接历史？</a></li>
+<li class="toc-level-2"><a href="#section-11">6.5 从最终得分更新搜索策略</a></li>
+<li class="toc-level-3"><a href="#section-12">为什么 Task 3 跳过退化组，这里还留下来？</a></li>
+<li class="toc-level-3"><a href="#section-13">查错资料却猜对，模型也会被鼓励吗？</a></li>
+<li class="toc-level-2"><a href="#section-14">6.6 教程评测与结果边界</a></li>
+<li class="toc-level-2"><a href="#section-15">6.7 实验前的检查与验收</a></li>
+<li class="toc-level-2"><a href="#section-16">6.8 预习自测</a></li>
+          </ol>
+        </details>
+      </aside>
+      <article class="note-article">
+        <div class="note-content">
+<aside class="aside info"><strong>Datawhale 教程 · Agentic RL Lab</strong><p><strong><a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/search-r1/">Search-R1｜多轮搜索智能体的强化学习</a></strong><br>
+<a href="https://github.com/datawhalechina/agentic-rl-lab/tree/main/experiments/search-r1">实验目录</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/search-r1/rollout.py">采样</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/search-r1/reward.py">判分</a>　·　<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/search-r1/train.py">训练</a></p>
+</aside>
+<h1>Search-R1 多轮搜索与策略训练</h1>
+<p><em>Task 6　·　公开仓库 LAB 11　｜　预习笔记　·　个人实验待做</em></p>
+<p>在 Task 2 里，题目之后的回答全由模型生成。这次模型写到一半会停下来，程序替它查资料，把几段文字塞回上下文。<strong>把整段对话送去训练时，怎样让模型学会查资料，又不把搜索引擎写的文字算到模型头上？</strong></p>
+<p><strong>沿着一道题读</strong>　<a href="#section-1">决策</a>　→　<a href="#section-3">采样</a>　→　<a href="#section-6">判分</a>　→　<a href="#section-8">掩码</a>　→　<a href="#section-11">更新</a><br>
+<strong>复盘</strong>　<a href="#section-14">读评测</a>　·　<a href="#section-15">实操准备</a>　·　<a href="#section-16">选择题</a></p>
+<hr>
+<h2 id="section-1">6.1 一道题的三轮决策</h2>
+<p><strong>手算场景</strong>　虚构题目“小说《潮汐信笺》的作者出生在哪座城市？”下面的书名、人物与搜索结果都是教学设定。假设判分器接受的英文答案为 <code>Lumen</code>。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>回合</th>
+<th>模型根据已有信息作出的选择</th>
+<th>环境追加的内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>调用搜索，查询书名与作者</td>
+<td>摘要提到作者是 Mira Vale</td>
+</tr>
+<tr>
+<td>2</td>
+<td>用新得到的人名查询出生地</td>
+<td>摘要说她出生在 Lumen，后来移居 Orin</td>
+</tr>
+<tr>
+<td>3</td>
+<td>输出 <code>Answer: Lumen</code></td>
+<td>轨迹结束，判分器给 1 分</td>
+</tr>
+</tbody>
+</table></div>
+<p>第二次搜索依赖第一次返回的人名。模型要决定缺什么信息、用哪些词查、要不要再查，以及什么时候可以作答。直接回答也是一种选择。若第一轮就有可靠答案，额外搜索可能增加延迟，还可能引入同名人物的资料。</p>
+<h3 id="section-2">哪些部分属于策略，哪些属于环境？</h3>
+<p>在 token 层面，策略每次根据当前前缀选一个 token。把一段连续输出放在一起看，它可能表达一次工具调用，也可能表达最终答案。同一条轨迹可以包含多轮这样的输出。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>概念</th>
+<th>在上面那道题里对应什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>状态</td>
+<td>原问题、已有对话和截至目前看到的摘要</td>
+</tr>
+<tr>
+<td>动作</td>
+<td>模型生成的查询或答案中的 token</td>
+</tr>
+<tr>
+<td>观察</td>
+<td>搜索服务返回的资料，由程序写入后续上下文</td>
+</tr>
+<tr>
+<td>轨迹</td>
+<td>从接收问题到停止，按时间串起每一轮动作和观察</td>
+</tr>
+<tr>
+<td>终局奖励</td>
+<td>结束后根据最后一轮文本与参考答案计算的分数</td>
+</tr>
+</tbody>
+</table></div>
+<p>在固定的检索增强流程里，开发者可以事先规定每题都查一次。这里把是否搜索、查询措辞和停止时机交给模型尝试。训练更新的是语言模型的策略参数，搜索服务继续作为外部环境提供资料。</p>
+<h2 id="section-3">6.2 同题轨迹如何分叉</h2>
+<p>教程用 NQ 和 HotpotQA 的问题与参考答案训练。模型看到题目和工具说明，参考答案留在判分端。工具声明告诉模型可以调用 search，并要求它提供字符串参数 query。<strong>模型只负责生成调用内容，程序负责解析、请求与回填。</strong></p>
+<pre><code class="language-text">同一道题，共享初始提示
+├─ 甲  直接回答 Orin                         → 0
+├─ 乙  查书名 → 查作者出生地 → 回答 Lumen    → 1
+├─ 丙  查书名 → 查作者居住地 → 回答 Orin     → 0
+└─ 丁  连续发起查询，到达上限仍未提交答案     → −0.1
+</code></pre>
+<p>第二轮开始，乙和丙看到的资料可能不同。若把乙的搜索结果统一发给所有分支，就无法判断丙自己选的查询有什么后果。<strong>同组由最初的问题决定，后续上下文按各自轨迹保存。</strong></p>
+<h3 id="section-4">为什么第一轮可以一次采八条，之后要分别采？</h3>
+<p>在 <a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/search-r1/rollout.py">rollout.py</a> 中，首轮可以把同一个提示交给采样器并请求多条回答。分叉后，每条未结束的轨迹带着自己的前缀继续采一条。不同轨迹可以并发，一条轨迹中必须先拿到搜索结果，才能据此生成下一轮。</p>
+<p>若首轮 8 条中有 3 条已经作答，其余 5 条调用搜索，下一轮只需推进仍可继续的分支。<strong>8 条轨迹、5 次工具调用、若干次 HTTP 请求</strong>是三种计数。重试和缓存等机制都可能改变请求量，实际以运行记录为准。</p>
+<h3 id="section-5">达到上限会自动得到答案吗？</h3>
+<p>脚本同时限制搜索次数、助手回合数和轨迹长度。用完搜索预算时，继续输出工具调用未必能执行。若最终文本只有调用而没有合规答案，就会丢分。搜索摘要太长还可能挤占下一轮回答的空间，复盘时应检查末轮原文和停止原因。</p>
+<h2 id="section-6">6.3 三档奖励与组内优势</h2>
+<p><a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/search-r1/reward.py">reward.py</a> 先检查最后一轮里能否提取出唯一一行非空的 Answer，再把候选答案和每个参考答案规范化后比较。规范化包括转小写、去标点和英文冠词、合并多余空白。匹配任一参考即可得分。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>最后一轮输出</th>
+<th style="text-align:right">得分</th>
+<th>理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Answer: LUMEN.</code></td>
+<td style="text-align:right">1</td>
+<td>规范化后匹配</td>
+</tr>
+<tr>
+<td><code>Answer: Orin</code></td>
+<td style="text-align:right">0</td>
+<td>格式合规，选成了居住地</td>
+</tr>
+<tr>
+<td><code>Answer: Lumen because she was born there</code></td>
+<td style="text-align:right">0</td>
+<td>多余解释也进入了待比较的字符串</td>
+</tr>
+<tr>
+<td><code>Lumen</code></td>
+<td style="text-align:right">−0.1</td>
+<td>没有指定答案行</td>
+</tr>
+<tr>
+<td>两行分别写 <code>Answer: Orin</code>、<code>Answer: Lumen</code></td>
+<td style="text-align:right">−0.1</td>
+<td>不能唯一提取答案</td>
+</tr>
+</tbody>
+</table></div>
+<p>这能检查最终文字是否匹配，却无法证明模型引用了可靠证据。猜对与查对可能同得 1 分。单独奖励调用次数又会激励无意义搜索。要理解模型学到了什么，必须连同查询和返回的资料一起看。</p>
+<h3 id="section-7">手算一组四条轨迹</h3>
+<p>用上面甲、乙、丙、丁四条轨迹，按同题均值中心化。教程常用每题 8 条，这里用 4 条方便复算。</p>
+<pre><code class="language-text">奖励       [ 0,      1,      0,     −0.1   ]
+平均奖励   (0 + 1 + 0 − 0.1) / 4 = 0.225
+优势       [−0.225, +0.775, −0.225, −0.325]
+</code></pre>
+<p>乙获得正优势。甲和丙虽然搜索次数不同，却拿到相同的负优势。丁的分数最低，说明本组里没有提交答案的行为比合规答错受到更强的抑制。</p>
+<aside class="aside note"><strong>预习疑问 · 如果一题都没答对，还有训练信号吗？</strong><p>试把奖励改成 [0, 0, 0, −0.1]，均值为 −0.025。三条答错但合规的轨迹各得 +0.025，另一条得 −0.075。此时能学到格式偏好，却没有正确答案示范。若四条都得 0，或都得 −0.1，优势才会逐条归零。</p>
+</aside>
+<p>这也解释了为什么要把正确率与格式率一起看。按三档奖励，同一批样本有 <strong>平均奖励 = 正确率 − 0.1 ×（1 − 格式率）</strong>。即使正确率不变，只要少一些格式失败，平均奖励也会提高。</p>
+<h2 id="section-8">6.4 多轮 Datum 的逐位对齐</h2>
+<p>假设把整条轨迹压缩成 6 个示意 token。P 表示提示，Q 表示模型写的查询，E 表示外部证据，F 表示模型提交的答案。取乙的优势 +0.775。</p>
+<pre><code class="language-text">完整序列   P   Q₁   E₁   Q₂   E₂   F
+输入       P   Q₁   E₁   Q₂   E₂
+目标       Q₁  E₁   Q₂   E₂   F
+</code></pre>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>用哪个位置预测</th>
+<th>目标</th>
+<th>目标来源</th>
+<th>旧 logprob</th>
+<th style="text-align:right">优势</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P</td>
+<td>Q₁</td>
+<td>模型</td>
+<td>采样记录</td>
+<td style="text-align:right">+0.775</td>
+</tr>
+<tr>
+<td>Q₁</td>
+<td>E₁</td>
+<td>工具</td>
+<td>0 占位</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>E₁</td>
+<td>Q₂</td>
+<td>模型</td>
+<td>采样记录</td>
+<td style="text-align:right">+0.775</td>
+</tr>
+<tr>
+<td>Q₂</td>
+<td>E₂</td>
+<td>工具</td>
+<td>0 占位</td>
+<td style="text-align:right">0</td>
+</tr>
+<tr>
+<td>E₂</td>
+<td>F</td>
+<td>模型</td>
+<td>采样记录</td>
+<td style="text-align:right">+0.775</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>决定是否参与损失的是目标 token 的来源。</strong> E₁ 由工具写入，模型无需学习生成 E₁。读完 E₁ 后，模型要学习怎样提出 Q₂。若看到输入位置是 E₁ 就把这一列清零，恰好会抹掉根据证据继续查询的信号。</p>
+<h3 id="section-9">为什么不能直接删掉搜索结果？</h3>
+<p>删除 E₁ 后，第二次查询是在不同前缀下重新计算概率。旧概率描述的是“已知作者后查出生地”，当前概率描述的却可能是“还不知道作者时查出生地”。两者的比值混入了上下文变化。保留证据并将其目标位置的优势置零，既保留条件信息，又避免把工具文字当作模型动作。</p>
+<h3 id="section-10">如何避免重复拼接历史？</h3>
+<p>下一轮的 prompt 已经包含上一轮对话。<a href="https://github.com/datawhalechina/agentic-rl-lab/blob/main/experiments/search-r1/train.py">train.py 中的 build_datum</a> 先核对已有 token 是否完整匹配新提示的开头，只追加新出现的观察、模板片段和本轮生成结果。若历史被重新分词或模板改写，光检查总长度相等仍可能对错位置。</p>
+<p>下面的离线练习只用 Python 标准库。把第三个位置的来源从 tool 改成 assistant，检查哪一项会被误训练。</p>
+<pre><code class="language-python">from math import isclose
+
+rewards = [0, 1, 0, -0.1]
+mean = sum(rewards) / len(rewards)
+adv = [r - mean for r in rewards]
+tokens = [&quot;P&quot;, &quot;Q1&quot;, &quot;E1&quot;, &quot;Q2&quot;, &quot;E2&quot;, &quot;F&quot;]
+sources = [&quot;user&quot;, &quot;assistant&quot;, &quot;tool&quot;, &quot;assistant&quot;, &quot;tool&quot;, &quot;assistant&quot;]
+weights = [adv[1] if s == &quot;assistant&quot; else 0 for s in sources]
+assert isclose(sum(adv), 0, abs_tol=1e-9)
+assert len(tokens) == len(weights)
+for x, y, a in zip(tokens[:-1], tokens[1:], weights[1:]):
+    print(x, &quot;→&quot;, y, round(a, 3))
+</code></pre>
+<h2 id="section-11">6.5 从最终得分更新搜索策略</h2>
+<p>以乙为例，最后答对带来的 +0.775 会分给它生成的查询和答案 token。同一条轨迹中不同位置的优势相同，各位置的上下文和概率梯度却不同。搜索的影响通过“选择查询 → 获得资料 → 改变答对机会”体现。训练无须对外部搜索服务求导。</p>
+<p>先固定一个查询 token，假设采样时概率为 0.2，当前概率为 0.3。把旧 logprob 当作常量，单位置的重要性采样损失可以这样手算。</p>
+<pre><code class="language-text">ratio = exp(当前 logprob − 旧 logprob) = 0.3 / 0.2 = 1.5
+loss  = −ratio × A = −1.5 × 0.775 = −1.1625
+对当前 logprob 的导数 = −ratio × A = −1.1625
+</code></pre>
+<p>这项梯度倾向于提高该选择的概率。即使更新刚开始、ratio 等于 1，导数仍为 −0.775。若目标是工具返回的文字，优势为 0，这一项的直接梯度也为 0。共享参数最终怎么变，还取决于其他位置贡献的梯度。</p>
+<h3 id="section-12">为什么 Task 3 跳过退化组，这里还留下来？</h3>
+<p>Task 3 的脚本先过滤同分组。这份 Search-R1 实现保留完整批次，零优势轨迹也构造 Datum，便于按完整批次归一化。整批优势全为零时才跳过优化器更新。<strong>Datum 数、非零优势轨迹数和更新次数要分开记。</strong></p>
+<p>举例说，每步 8 题、每题 8 条，若其中 6 组完全同分，另两组各有 4 条答对、4 条合规答错，那么可构造 64 条 Datum，16 条轨迹有非零优势，这一批执行一次优化器更新。底层分批传输或累积梯度不会自动变成多次更新。</p>
+<h3 id="section-13">查错资料却猜对，模型也会被鼓励吗？</h3>
+<p>会。终局奖励可能让一次无用查询和正确推理一起得到正优势。这是信用分配的局限。想判断查询是否有效，可以逐条对照查询前缺少的事实、返回摘要是否补上该事实、下一轮有没有用到它。只看平均搜索次数无法回答这些问题。</p>
+<h2 id="section-14">6.6 教程评测与结果边界</h2>
+<aside class="aside note"><strong>数据来源 · Datawhale 教程的 30 步记录</strong><p>下表来自<a href="https://datawhalechina.github.io/agentic-rl-lab/experiments/search-r1/">官方教程的评测段落</a>。这是作者使用 DeepSeek 官方搜索接口的结果。教程还保留了旧 Evidence 后端的 20 步记录，两组实验的搜索环境不同，不能拼成一条学习曲线。</p>
+</aside>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>指标</th>
+<th style="text-align:right">基础模型</th>
+<th style="text-align:right">第 30 步</th>
+<th style="text-align:right">变化</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>答对题数</td>
+<td style="text-align:right">28/70</td>
+<td style="text-align:right">30/70</td>
+<td style="text-align:right">净增 2 题</td>
+</tr>
+<tr>
+<td>Macro EM</td>
+<td style="text-align:right">40.00%</td>
+<td style="text-align:right">42.86%</td>
+<td style="text-align:right">+2.86 个百分点</td>
+</tr>
+<tr>
+<td>格式合规题数</td>
+<td style="text-align:right">58/70</td>
+<td style="text-align:right">64/70</td>
+<td style="text-align:right">净增 6 题</td>
+</tr>
+<tr>
+<td>平均每题搜索次数</td>
+<td style="text-align:right">1.76</td>
+<td style="text-align:right">2.77</td>
+<td style="text-align:right">+1.01 次</td>
+</tr>
+<tr>
+<td>搜索请求成功率</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">100%</td>
+<td style="text-align:right">持平</td>
+</tr>
+</tbody>
+</table></div>
+<p>EM 先做答案规范化，再检查是否精确匹配。Macro EM 先分别算每个数据集的正确率，再给每个数据集相同权重。这里 7 个数据集各抽 10 题，所以宏平均刚好等于总答对数除以 70。每个子集只要一题改变，得分就变化 10 个百分点。</p>
+<p><strong>能从表里推断什么？</strong> 合规但答错的题从 58 − 28 = 30 题增到 64 − 30 = 34 题。模型更常给出可解析答案，平均也查得更多。净增 2 题可能来自 2 题变好、0 题变差，也可能来自 8 题变好、6 题变差。没有逐题配对数据，不能像 Task 3 那样断言新增得分来自哪类题。</p>
+<p>即使搜索请求全部成功，摘要也可能无关、过时或指向同名人物。比较策略时固定题单、模板、搜索后端、返回条数、解码参数与预算，并保存每轮的摘要。网络环境会变，完全相同的查询也可能得到不同证据。</p>
+<h2 id="section-15">6.7 实验前的检查与验收</h2>
+<p><strong>阅读代码的顺序</strong>　先看 prepare_data.py 中问题与参考答案如何分离，再看 rollout.py 中工具调用与停止条件、reward.py 中的判分，最后回到 train.py 检查掩码和更新。教程的 20 步运行示例与上面的 30 步报告用途不同。个人实验尚未选定规模。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>位置</th>
+<th>实验时承担的工作</th>
+<th>最先检查</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>魔搭 CPU</td>
+<td>组织消息、调度查询、判分、构造训练数据</td>
+<td>各轮前缀是否连续，token 和 logprob 是否对齐</td>
+</tr>
+<tr>
+<td>PyTRIO</td>
+<td>模型采样、反向传播、优化器更新和权重保存</td>
+<td>账户额度、可用模型和实际 token 用量</td>
+</tr>
+<tr>
+<td>搜索后端</td>
+<td>查询外部资料并返回摘要</td>
+<td>成功率、空结果、限流、延迟与计费请求数</td>
+</tr>
+<tr>
+<td>SwanLab</td>
+<td>记录各步指标</td>
+<td>正确率、格式率、退化比例、搜索次数与损失 token 数</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>最低成本验证</strong>　先用上面的虚构轨迹离线核对掩码与奖励。远端试跑前分别确认模型服务和搜索服务的额度与单价。同题只采一条能查协议，但减去自己的分数后优势必为零。要观察非零更新，至少要两条轨迹且奖励不同。个人训练、评测和费用都待记录。</p>
+<div class="note-table"><table>
+<thead>
+<tr>
+<th>看到的现象</th>
+<th>先查什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>平均奖励涨了，正确率没动</td>
+<td>格式失败是否减少</td>
+</tr>
+<tr>
+<td>搜索次数变多，正确率没动</td>
+<td>是否重复相同查询，第二次是否补到新事实</td>
+</tr>
+<tr>
+<td>正确率突然跌落</td>
+<td>同期搜索错误率、空结果和超时记录</td>
+</tr>
+<tr>
+<td>轨迹很多，模型几乎没变</td>
+<td>同题奖励是否相同，查询位置是否被误屏蔽</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="section-16">6.8 预习自测</h2>
+<p><strong>①</strong> 工具返回的最后一个 token 用来预测下一次查询的首 token。若轨迹优势为 +0.4，这个预测位置应填什么？<br>
+A. 0　　B. +0.4　　C. 工具返回的相关性分数</p>
+<p><strong>②</strong> 奖励是 [0, 0, 0, −0.1]，哪些轨迹得到正优势？<br>
+A. 全部没有　　B. 最后一条　　C. 前三条</p>
+<p><strong>③</strong> 训练后每题多搜一次，净增两道正确答案。哪项证据最有助于判断新增搜索的作用？<br>
+A. 同题前后查询、证据与最终答案　　B. 总训练时长　　C. 权重文件名</p>
+<p><em>答案留到学习时核对。先试着用目标 token 的来源、组内均值和配对评测解释自己的选择。</em></p>
+        </div>
+      </article>
+    </div>
+    <a class="reading-return" href="/learning/#agentic-rl">← 返回星野问津</a>
+  </main>
+  <script src="/assets/pytorch-reading.js" defer></script>
+</body>
+</html>
