@@ -187,10 +187,16 @@
 }
 
 .learning-handbook #learning-directory {
+  counter-reset: collection;
   margin-top: clamp(28px, 4vw, 48px);
   border-bottom: 1px solid var(--handbook-line);
 }
-.learning-handbook .learning-collection { border-top: 1px solid var(--handbook-line); }
+.learning-handbook .learning-collection {
+  counter-increment: collection;
+  border-top: 1px solid var(--handbook-line);
+  --spine: var(--handbook-accent);
+}
+.learning-handbook #pytorch { --spine: var(--archive-accent-text); }
 .learning-handbook .learning-collection summary {
   display: flex;
   align-items: center;
@@ -201,8 +207,21 @@
 }
 .learning-handbook .learning-collection summary::-webkit-details-marker { display: none; }
 .learning-handbook .learning-collection > summary {
-  padding-block: 21px;
+  padding: 21px clamp(8px, 2vw, 24px);
+  background: color-mix(in srgb, var(--spine) 5%, transparent);
+  box-shadow: inset 3px 0 color-mix(in srgb, var(--spine) 55%, transparent);
   font: 500 clamp(22px, 2.4vw, 30px)/1.4 Georgia, "Songti SC", serif;
+}
+.learning-handbook .learning-collection > summary::before {
+  content: counter(collection, decimal-leading-zero);
+  color: var(--spine);
+  font: italic clamp(18px, 2vw, 24px)/1 Georgia, serif;
+  padding-right: clamp(8px, 2vw, 24px);
+  border-right: 1px solid var(--handbook-line);
+}
+.learning-handbook .learning-collection[open] > summary {
+  background: color-mix(in srgb, var(--spine) 10%, transparent);
+  box-shadow: inset 4px 0 var(--spine);
 }
 .learning-handbook .learning-collection small {
   margin-left: auto;
@@ -214,14 +233,15 @@
   width: 8px;
   height: 8px;
   margin: 0 8px 0 4px;
-  border: solid var(--handbook-accent);
+  flex: none;
+  border: solid var(--spine);
   border-width: 0 2px 2px 0;
   transform: rotate(-45deg);
 }
 .learning-handbook .learning-collection[open] > summary::after,
 .learning-handbook .learning-project[open] > summary::after { transform: rotate(45deg); }
 .learning-handbook .learning-project {
-  margin: 0 0 22px clamp(8px, 2vw, 24px);
+  margin: 18px 0 22px clamp(8px, 2vw, 24px);
   padding-left: clamp(12px, 2vw, 24px);
   border-left: 2px solid var(--handbook-line);
 }
@@ -234,6 +254,12 @@
   min-height: 48px;
   color: var(--handbook-ink);
 }
-.learning-handbook .project-notes span { color: var(--handbook-accent); font-size: 14px; white-space: nowrap; }
-.learning-handbook .learning-collection summary:hover { color: var(--handbook-accent); }
-.learning-handbook .project-notes a:hover { text-decoration: underline; text-underline-offset: .22em; }
+.learning-handbook .project-notes li { border-top: 1px solid var(--handbook-line); }
+.learning-handbook .project-notes span { font-variant-numeric: tabular-nums; color: var(--handbook-accent); font-size: 14px; white-space: nowrap; }
+.learning-handbook .learning-collection summary:hover { color: var(--spine); }
+.learning-handbook .project-notes a:is(:hover, :focus-visible) { background: var(--handbook-selected); text-decoration: underline; text-underline-offset: .22em; }
+@media (max-width: 420px) {
+  .learning-handbook .learning-collection > summary { gap: 6px; font-size: 19px; }
+  .learning-handbook .learning-collection small { flex: none; font-size: 13px; }
+  .learning-handbook .project-notes a { gap: 10px; overflow-wrap: anywhere; }
+}
