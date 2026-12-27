@@ -74,6 +74,97 @@ function element(tag, className, text) {
   return node;
 }
 
+function articleLink(entry) {
+  const link = element("a", "", entry.title);
+  link.href = "#" + encodeURIComponent(entry.path);
+  return link;
+}
+
+async function articleNodes(entry, signal) {
+  if (!validId.test(entry.id)) throw Error();
+  const bytes = await read(entry.id, signal);
+  signal.throwIfAborted();
+  return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+}
+
+function plainText(nodes) {
+  return nodes.map(node => {
+    if (typeof node === "string") return node;
+    if (node.tag === "img") return " ";
+    const text = plainText(node.children ?? []);
+    return ["strong", "em", "a"].includes(node.tag) ? text : " " + text + " ";
+  }).join("");
+}
+
+function searchBox(entries, signal) {
+  const box = element("section", "journal-search");
+  box.setAttribute("role", "search");
+  const input = element("input");
+  input.type = "search";
+  input.placeholder = "搜索文章标题";
+  input.setAttribute("aria-label", "搜索文章标题或正文");
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  const button = element("button", "", "搜索正文");
+  button.disabled = true;
+  const hint = "点击「搜索正文」会逐篇加载并在本机解密文章。";
+  const status = element("p", "archive-status", hint);
+  status.setAttribute("role", "status");
+  const results = element("nav", "journal-list journal-results");
+  results.setAttribute("aria-label", "搜索结果");
+  box.append(input, button, status, results);
+
+  let pending;
+  const query = () => input.value.trim().toLowerCase();
+  function clear() {
+    pending?.abort();
+    input.value = "";
+    results.replaceChildren();
+    status.textContent = signal.aborted ? "" : hint;
+    button.disabled = true;
+  }
+  signal.addEventListener("abort", clear, { once: true });
+  function show(matches, scope) {
+    results.replaceChildren(...matches.map(articleLink));
+    status.textContent = scope + "匹配 " + matches.length + " 篇";
+  }
+  input.addEventListener("keydown", event => {
+    if (event.key === "Escape") clear();
+  });
+  input.addEventListener("input", () => {
+    if (signal.aborted || expired()) return;
+    pending?.abort();
+    const term = query();
+    if (!term) return clear();
+    button.disabled = false;
+    show(entries.filter(entry => entry.title.toLowerCase().includes(term)), "标题");
+    status.textContent += "。 " + hint;
+  });
+  button.addEventListener("click", async () => {
+    const term = query();
+    if (!term || signal.aborted || expired()) return;
+    button.disabled = true;
+    pending = new AbortController();
+    const scan = pending.signal;
+    const matches = [];
+    try {
+      // Read every entry in directory order, independent of which titles match.
+      for (const [i, entry] of entries.entries()) {
+        status.textContent = "正在搜索正文 " + (i + 1) + " / " + entries.length;
+        const nodes = await articleNodes(entry, scan);
+        if (scan.aborted || expired()) return;
+        if (entry.title.toLowerCase().includes(term) || plainText(nodes).toLowerCase().includes(term)) matches.push(entry);
+      }
+      show(matches, "标题或正文");
+    } catch {
+      if (scan.aborted || expired()) return;
+      status.textContent = "正文加载失败，保留标题搜索结果。";
+      button.disabled = false;
+    }
+  });
+  return box;
+}
+
 function directory(groups) {
   const layout = element("section", "archive-layout");
   const index = element("aside", "archive-index");
@@ -101,9 +192,7 @@ function directory(groups) {
       const list = element("nav", "journal-list");
       list.setAttribute("aria-label", title);
       for (const entry of entries) {
-        const link = element("a", "", entry.title);
-        link.href = "#" + encodeURIComponent(entry.path);
-        list.append(link);
+        list.append(articleLink(entry));
       }
       details.append(summary, list);
       item.append(details);
@@ -166,21 +255,20 @@ async function route() {
   try {
     const target = decodeURIComponent(location.hash.slice(1) || location.pathname.split("/").pop());
     const { groups } = session.index;
-    const entry = groups.flatMap(group => group.entries).find(item => item.path === target);
+    const entries = groups.flatMap(group => group.entries);
+    const entry = entries.find(item => item.path === target);
     cover.hidden = !!entry;
     back.hidden = !entry;
     content.className = entry ? "journal-page" : "archive-shell";
     scrollTo(0, 0);
     if (!entry) {
-      content.append(directory(groups));
+      content.append(searchBox(entries, signal), directory(groups));
       cover.focus();
       return;
     }
-    if (!validId.test(entry.id)) throw Error();
     content.append(element("p", "archive-status", "正在加载…"));
-    const bytes = await read(entry.id, signal);
+    const nodes = await articleNodes(entry, signal);
     if (signal.aborted || expired()) return;
-    const nodes = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
     observer = new IntersectionObserver(items => {
       if (signal.aborted || expired()) return;
       for (const { target, isIntersecting } of items) {
@@ -193,7 +281,10 @@ async function route() {
     for (const node of nodes) body.append(render(node));
     const footer = element("a", "archive-destination", "← 返回目录");
     footer.href = "#directory";
-    content.replaceChildren(element("h1", "", entry.title), body, footer);
+    const words = plainText(nodes).match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{N}])+/gu)?.length ?? 0;
+    const minutes = Math.max(1, Math.ceil(words / 350));
+    const meta = element("p", "archive-status journal-meta", `最后修改 未记录 · ${words} 字 · 预计阅读 ${minutes} 分钟`);
+    content.replaceChildren(element("h1", "", entry.title), meta, body, footer);
     content.focus();
   } catch {
     failed(signal);

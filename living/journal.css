@@ -82,3 +82,23 @@
 .journal-page img { display: block; max-width: 100%; height: auto; margin: 1em auto; }
 .journal-page img:not([height]) { aspect-ratio: auto 4 / 3; }
 .journal-page hr { border: 0; border-top: 1px solid var(--reading-line); margin: 2em 0; }
+.journal-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  margin-top: 28px;
+}
+.journal-search input, .journal-search button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--reading-line);
+  border-radius: 3px;
+}
+.journal-search button { color: var(--archive-accent-text); border-color: currentColor; cursor: pointer; }
+.journal-search button:disabled { opacity: .55; cursor: default; }
+.journal-search .archive-status, .journal-results { grid-column: 1 / -1; margin: 0; overflow-wrap: anywhere; }
+.journal-meta { margin-top: 12px; line-height: 1.8; }

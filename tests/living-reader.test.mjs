@@ -159,3 +159,82 @@ test("late unlock or article responses cannot restore data after leaving", async
     assert.equal(page.error.textContent, "");
   }
 });
+
+test("titles search locally, explicit body search loads articles only, Escape clears", async () => {
+  const page = runtime({ nodes: [{ tag: "p", children: ["一", { tag: "em", children: ["ABC"] }] }, image] });
+  assert.equal(page.content.all("input").length, 0);
+  await page.enter();
+  const [search] = page.content.children;
+  const [input] = search.all("input");
+  assert.equal(input.autocomplete, "off");
+  input.value = " 样例 ";
+  input.dispatchEvent(new Event("input"));
+  assert.deepEqual(search.all("a").map(a => a.href), ["#sample.html"]);
+  input.value = "一abc";
+  input.dispatchEvent(new Event("input"));
+  assert.equal(search.all("a").length, 0);
+  assert.equal(page.requests.length, 1);
+  search.all("button")[0].dispatchEvent(new Event("click"));
+  await setImmediate();
+  assert.deepEqual(search.all("a").map(a => a.href), ["#sample.html", "#next.html"]);
+  assert.equal(page.requests.length, 3);
+  assert.ok(page.requests.slice(1).every(r => /^\.\/vault\/[ac]{32}\.bin$/.test(r.url)));
+  input.dispatchEvent(Object.assign(new Event("keydown"), { key: "Escape" }));
+  assert.equal(input.value, "");
+  assert.equal(search.all("a").length, 0);
+});
+
+test("pending body searches cannot repopulate a cleared view", async () => {
+  for (const step of ["lock", "route", "expire", "edit"]) {
+    const pending = Promise.withResolvers();
+    const page = runtime({ open: () => pending.promise });
+    await page.enter();
+    const [search] = page.content.children;
+    const [input] = search.all("input");
+    input.value = "样例";
+    input.dispatchEvent(new Event("input"));
+    search.all("button")[0].dispatchEvent(new Event("click"));
+    await setImmediate();
+    assert.equal(page.requests.length, 2);
+    if (step === "lock") page.lock.dispatchEvent(new Event("click"));
+    if (step === "route") await page.route("#directory");
+    if (step === "expire") page.advance(900_000);
+    if (step === "edit") {
+      input.value = "";
+      input.dispatchEvent(new Event("input"));
+    }
+    pending.resolve(new TextEncoder().encode('["样例"]'));
+    await setImmediate();
+    assert.ok(page.requests[1].options.signal.aborted);
+    assert.equal(page.requests.length, 2);
+    assert.equal(input.value, "");
+    assert.deepEqual(search.all("a"), []);
+  }
+});
+
+test("reading metadata counts only visible body words and marks unknown dates", async () => {
+  const page = runtime({ path: article.path, nodes: [
+    { tag: "p", children: ["中".repeat(349), "A", { tag: "strong", children: ["B12"] }] },
+    { tag: "p", children: ["34，！"] }, image,
+  ] });
+  await page.enter();
+  const [heading, meta, body] = page.content.children;
+  assert.equal(heading.tag, "h1");
+  assert.equal(meta.textContent, "最后修改 未记录 · 351 字 · 预计阅读 2 分钟");
+  assert.equal(body.tag, "article");
+});
+
+test("failed body search preserves title links and allows retry", async () => {
+  const page = runtime({ open: async () => { throw Error(); } });
+  await page.enter();
+  const [search] = page.content.children;
+  const [input] = search.all("input");
+  input.value = "样例";
+  input.dispatchEvent(new Event("input"));
+  const [button] = search.all("button");
+  button.dispatchEvent(new Event("click"));
+  await setImmediate();
+  assert.equal(button.disabled, false);
+  assert.match(search.all("p")[0].textContent, /失败/);
+  assert.deepEqual(search.all("a").map(a => a.href), ["#sample.html"]);
+});
