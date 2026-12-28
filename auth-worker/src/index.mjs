@@ -20,8 +20,8 @@ async function githubUser(env, code, verifier) {
     }),
   });
   if (!exchange.ok) return null;
-  const { access_token } = await exchange.json();
-  if (typeof access_token !== "string" || !access_token) return null;
+  const { access_token, scope = "" } = await exchange.json();
+  if (typeof access_token !== "string" || !access_token || scope !== "") return null;
 
   const profile = await fetch("https://api.github.com/user", {
     redirect: "error",

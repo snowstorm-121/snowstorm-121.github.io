@@ -27,7 +27,7 @@ function setup(t) {
     },
   };
   const calls = [];
-  const replies = [{ access_token: "github-token" }, { ...user, email: "private" }];
+  const replies = [{ access_token: "github-token", scope: "" }, { ...user, email: "private" }];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls.push({ url, ...options });
     return Response.json(replies.shift());
@@ -92,6 +92,14 @@ test("PKCE exchange, minimal profile, hashed session, restore and logout", async
   assert.equal((await request("GET", "/session", auth)).status, 401);
   assert.equal((await request("DELETE", "/session", auth)).status, 401);
   assert.equal(calls.length, 2);
+});
+
+test("reject scoped tokens before fetching the GitHub profile", async (t) => {
+  const { login, calls, replies, db } = setup(t);
+  replies[0].scope = "repo";
+  assert.equal((await login()).status, 401);
+  assert.deepEqual(calls.map(call => call.url), ["https://github.com/login/oauth/access_token"]);
+  assert.equal(db.prepare("SELECT * FROM sessions").get(), undefined);
 });
 
 test("expired sessions fail and are cleaned up", async (t) => {
