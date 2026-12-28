@@ -25,7 +25,9 @@ The worker bundles `assets/archive-index.json` at deployment. After adding, movi
 
 Anyone can read comments and aggregate like counts. A valid site session is required to write. Comments are public plain text with a GitHub ID, username and timestamp. The author and site owner can delete a comment. The site owner is identified by numeric GitHub ID in `src/discussion.mjs`. Likes retain the GitHub ID until removed. The last posting time per GitHub ID is retained for throttling even after deletion.
 
-Apply `0002_discussion.sql` with the migration command above before deploying. Test writes against local D1 only. A read-only production check is
+Replies share the comment cooldown and quote only the immediate parent. Deleting a comment removes its likes. Its replies keep the parent ID but no copy of the deleted text or username. Comment likes are separate from article likes and cannot be applied to one's own posts.
+
+Apply `0002_discussion.sql` and `0003_replies.sql` with the migration command above before deploying. Test writes against local D1 only. A read-only production check is
 
 ```sh
 curl -fsS -H 'Origin: https://snowstorm-121.github.io' 'https://snowstorm-auth.2971234387.workers.dev/discussion?article=/research/tooltune/'
