@@ -9,7 +9,7 @@ async function hashToken(token) {
 async function githubUser(env, code, verifier) {
   const exchange = await fetch("https://github.com/login/oauth/access_token", {
     method: "POST",
-    redirect: "error",
+    redirect: "manual",
     headers: { Accept: "application/json" },
     body: new URLSearchParams({
       client_id: env.GITHUB_CLIENT_ID,
@@ -24,7 +24,7 @@ async function githubUser(env, code, verifier) {
   if (typeof access_token !== "string" || !access_token || scope !== "") return null;
 
   const profile = await fetch("https://api.github.com/user", {
-    redirect: "error",
+    redirect: "manual",
     headers: {
       Accept: "application/vnd.github+json",
       Authorization: "Bearer " + access_token,

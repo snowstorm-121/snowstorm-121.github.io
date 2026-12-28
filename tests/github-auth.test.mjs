@@ -30,7 +30,8 @@ function setup(t) {
   const replies = [{ access_token: "github-token", scope: "" }, { ...user, email: "private" }];
   t.mock.method(globalThis, "fetch", async (url, options) => {
     calls.push({ url, ...options });
-    return Response.json(replies.shift());
+    const reply = replies.shift();
+    return reply instanceof Response ? reply : Response.json(reply);
   });
   const request = (method, path = "/session", headers = {}, body) =>
     worker.fetch(new Request("https://snowstorm-auth.2971234387.workers.dev" + path, {
@@ -73,6 +74,7 @@ test("PKCE exchange, minimal profile, hashed session, restore and logout", async
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
   assert.equal(calls[0].url, "https://github.com/login/oauth/access_token");
   assert.equal(calls[0].method, "POST");
+  assert.deepEqual(calls.map(call => call.redirect), ["manual", "manual"]);
   assert.deepEqual(Object.fromEntries(new URLSearchParams(calls[0].body)), {
     client_id: "client", client_secret: "secret", redirect_uri: origin + "/",
     code: credentials.code, code_verifier: credentials.verifier,
@@ -93,6 +95,17 @@ test("PKCE exchange, minimal profile, hashed session, restore and logout", async
   assert.equal((await request("DELETE", "/session", auth)).status, 401);
   assert.equal(calls.length, 2);
 });
+
+for (const [step, name] of ["exchange", "profile"].entries()) {
+  test("reject redirects during GitHub " + name, async (t) => {
+    const { login, calls, replies, db } = setup(t);
+    replies[step] = Response.redirect("https://example.org/");
+    assert.equal((await login()).status, 401);
+    assert.equal(calls.length, step + 1);
+    assert.equal(calls[step].redirect, "manual");
+    assert.equal(db.prepare("SELECT * FROM sessions").get(), undefined);
+  });
+}
 
 test("reject scoped tokens before fetching the GitHub profile", async (t) => {
   const { login, calls, replies, db } = setup(t);
