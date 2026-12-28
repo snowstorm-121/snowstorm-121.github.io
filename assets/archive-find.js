@@ -11,7 +11,8 @@
     return response.json();
   }
 
-  const key = "archive-bookmark:" + path.split("/")[1];
+  const section = path.split("/")[1];
+  let key = "archive-bookmark:" + section;
   function bookmark() {
     try {
       const mark = JSON.parse(localStorage.getItem(key));
@@ -36,19 +37,70 @@
     return success;
   }
 
+  const catalog = window.publications && await window.publications;
   if (path !== "/learning/" && path !== "/research/") {
-    const index = await load("index").catch(() => []);
-    const entry = index.find(item => item.url === path);
-    if (!entry) return;
-    const styles = element("link");
-    styles.rel = "stylesheet";
-    styles.href = "/assets/discussion.css";
-    const discussion = element("script");
-    discussion.src = "/assets/discussion.js";
+    const fresh = path === "/posts/";
+    const url = fresh ? "/posts/?id=" + new URLSearchParams(location.search).get("id") : path;
+    const record = catalog?.records.get(url);
+    let entry = record;
+    if (!fresh && !record) {
+      const index = await load("index").catch(() => []);
+      entry = index.find(item => item.url === path);
+      if (!entry) return;
+    }
+    const style = href => {
+      const sheet = element("link");
+      sheet.rel = "stylesheet";
+      sheet.href = href;
+      document.body.append(sheet);
+    };
+    const script = src => {
+      const file = element("script");
+      file.async = false;
+      file.src = src;
+      return file;
+    };
+    style("/assets/markdown.css");
+    const parser = script("/assets/vendor/markdown-it.js");
+    const markdown = script("/assets/markdown.js");
+    const ready = new Promise(resolve => { markdown.onload = markdown.onerror = resolve; });
+    document.body.append(parser, markdown);
+    if (fresh || record) {
+      const main = document.querySelector("main");
+      const back = element("a", "← 返回档案");
+      back.href = fresh && !record ? "/" : "/" + (record?.section || section) + "/";
+      const article = element("article");
+      article.className = "note-article";
+      main.className = "online-reading";
+      main.replaceChildren(back, article);
+      const title = element("h1", catalog ? "文章已下架或不存在" : "文章加载失败，请稍后重试");
+      article.append(title);
+      document.title = title.textContent + " · SNOWSTORM";
+      if (!record || record.hidden) return;
+      key = "archive-bookmark:" + record.section;
+      title.textContent = record.title;
+      document.title = record.title + " · SNOWSTORM";
+      const content = element("div", "正在读取…");
+      content.className = "site-markdown";
+      article.append(content);
+      try {
+        const [post] = await Promise.all([catalog.read(url), ready]);
+        title.textContent = post.title;
+        window.renderMarkdown(content, post.body, true);
+        const words = content.textContent.match(/\p{Script=Han}|[a-z0-9]+/giu)?.length || 0;
+        entry = { ...post, words, minutes: Math.max(1, Math.ceil(words / 350)) };
+        content.querySelectorAll("h2").forEach((heading, index) => { heading.id = "part-" + (index + 1); });
+        if (location.hash.startsWith("#part-")) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+      } catch {
+        content.textContent = "文章加载失败，请刷新重试。";
+        return;
+      }
+    }
+    style("/assets/discussion.css");
+    const discussion = script("/assets/discussion.js");
     discussion.setAttribute("data-article", entry.url);
-    document.body.append(styles, discussion);
-
-    const date = entry.updated.slice(0, 16).replace("T", " ");
+    document.body.append(discussion);
+    const date = (record ? new Date(entry.updated).toLocaleString("sv-SE") : entry.updated).slice(0, 16).replace("T", " ");
     const meta = element("div", `最后修改 ${date} · ${entry.words} 字 · 预计阅读 ${entry.minutes} 分钟`);
     meta.className = "archive-reading-meta";
     const title = document.querySelector(".note-article h1");
@@ -59,7 +111,7 @@
     function refresh() {
       const mark = bookmark();
       for (const [button, { id, chapter }] of ribbons) {
-        const active = mark?.url === path && mark.id === id;
+        const active = mark?.url === url && mark.id === id;
         button.setAttribute("aria-pressed", String(active));
         button.title = (active ? "移除书签 · " : "添加书签 · ") + chapter;
         button.setAttribute("aria-label", button.title);
@@ -74,8 +126,8 @@
       ribbons.set(button, { id, chapter });
       button.addEventListener("click", () => {
         const mark = bookmark();
-        const active = mark?.url === path && mark.id === id;
-        if (save(active ? null : { url: path, id, chapter })) refresh();
+        const active = mark?.url === url && mark.id === id;
+        if (save(active ? null : { url, id, chapter })) refresh();
       });
       heading.append(button);
     }
@@ -111,6 +163,20 @@
   search.append(row, status, list);
   document.querySelector(".archive-photo").after(search);
 
+  const online = catalog ? [...catalog.records.values()].filter(post => post.section === section && !post.hidden) : [];
+  if (online.length) {
+    const feed = element("section");
+    feed.className = "online-feed";
+    feed.append(element("h2", "最近发布"));
+    for (const post of online) {
+      const link = element("a");
+      link.href = post.url;
+      link.append(element("time", post.updated.slice(0, 10)), element("strong", post.title), element("span", "↗"));
+      feed.append(link);
+    }
+    search.after(feed);
+  }
+
   function highlight(node, text, at, size) {
     if (at < 0) node.textContent = text;
     else node.append(text.slice(0, at), element("mark", text.slice(at, at + size)), text.slice(at + size));
@@ -130,6 +196,10 @@
     let index, texts;
     try {
       [index, texts] = await data;
+      if (online.length) {
+        const results = await catalog.search(query);
+        index = catalog.merge(index, results);
+      } else if (catalog) index = catalog.merge(index, []);
     } catch {
       data = null;
       if (current === revision) status.textContent = "加载失败，请重新输入以重试。";
@@ -138,18 +208,18 @@
     if (current !== revision) return;
     const matches = [];
     for (const entry of index) {
-      if (!entry.url.startsWith(path)) continue;
+      if (entry.section ? entry.section !== section : !entry.url.startsWith(path)) continue;
       const title = entry.title.toLowerCase();
-      const body = texts[entry.url] || "";
+      const body = entry.snippet ?? texts[entry.url] ?? "";
       const heading = title.indexOf(query);
       const at = body.toLowerCase().indexOf(query);
-      if (heading < 0 && at < 0) continue;
+      if (heading < 0 && at < 0 && !entry.section) continue;
       const rank = title === query ? 0 : heading === 0 ? 1 : heading > 0 ? 2 : 3;
       matches.push({ entry, body, heading, at, rank });
     }
     matches.sort((a, b) => {
       if (sort.value === "recent") return Date.parse(b.entry.updated) - Date.parse(a.entry.updated);
-      if (sort.value === "short") return a.entry.minutes - b.entry.minutes;
+      if (sort.value === "short") return (a.entry.minutes ?? Infinity) - (b.entry.minutes ?? Infinity);
       return a.rank - b.rank;
     });
     status.textContent = matches.length ? `找到 ${matches.length} 篇文章` : "没有找到相关文章，试试更短的关键词。";
@@ -166,7 +236,7 @@
       if (start) snippet.append("…");
       highlight(snippet, body.slice(start, end), at - start, query.length);
       if (end < body.length) snippet.append("…");
-      link.append(title, element("small", entry.updated.slice(0, 10) + " · " + entry.minutes + " 分钟"), snippet);
+      link.append(title, element("small", entry.updated.slice(0, 10) + (entry.minutes ? " · " + entry.minutes + " 分钟" : "")), snippet);
       item.append(link);
       list.append(item);
     }
@@ -197,7 +267,8 @@
     const mark = bookmark();
     if (!mark) return;
     const index = await load("index").catch(() => []);
-    const entry = index.find(item => item.url === mark.url && item.url.startsWith(path));
+    const entry = catalog?.records.get(mark.url) ?? index.find(item => item.url === mark.url && item.url.startsWith(path));
+    if (entry?.hidden || (entry?.section && entry.section !== section)) return;
     if (!entry) return;
     const link = element("a");
     link.href = entry.url + "#" + encodeURIComponent(mark.id.toWellFormed());

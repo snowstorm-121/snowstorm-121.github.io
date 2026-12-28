@@ -118,7 +118,7 @@ test("theme only loads archive resources on public archive routes after DOM read
       window: { location: { pathname: path }, addEventListener() {} },
       matchMedia: () => ({}),
       document: {
-        documentElement: { dataset: {}, hasAttribute: () => false },
+        documentElement: { dataset: {}, hasAttribute: () => path === "/" },
         addEventListener(event, fn) { if (event === "DOMContentLoaded") ready = fn; },
         querySelectorAll: () => [], querySelector: () => ({}), createElement: () => ({}),
         head: { append(...nodes) { assets.push(...nodes.map(node => node.href || node.src)); } },
@@ -126,8 +126,8 @@ test("theme only loads archive resources on public archive routes after DOM read
     });
     assert.deepEqual(assets, []);
     ready();
-    assert.deepEqual(assets, path === "/" || path === "/living/" ? [] :
-      ["/assets/archive-find.css", "/assets/archive-find.js"]);
+    assert.deepEqual(assets, path === "/" ? ["/assets/publications.js"] : path === "/living/" ? [] :
+      ["/assets/publications.js", "/assets/archive-find.css", "/assets/archive-find.js"]);
   }
 });
 

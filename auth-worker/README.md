@@ -32,3 +32,11 @@ Apply `0002_discussion.sql` and `0003_replies.sql` with the migration command ab
 ```sh
 curl -fsS -H 'Origin: https://snowstorm-121.github.io' 'https://snowstorm-auth.2971234387.workers.dev/discussion?article=/research/tooltune/'
 ```
+
+## Website editor
+
+Apply `0004_posts.sql` before deploying the worker. The homepage account menu links the numeric GitHub owner to `/studio/`. Authorization for management reads and all writes is enforced by the Worker. No GitHub repository permissions are needed.
+
+Online Markdown and publication state live in D1, outside Git. Back up the database separately. Deleting a new article permanently deletes its conversation and article likes. Static URLs retain their original Git files. Hiding a static article only removes it from the enhanced website and disables discussion. The original HTML and static search assets remain publicly accessible, including when scripts or the API are unavailable. Restoring discards any online override and shows the original again.
+
+The site serves local browser builds from npm in assets/vendor (markdown-it 15.2.2, turndown 7.2.5 and turndown-plugin-gfm 1.0.2). Never enable raw HTML for posts, previews or public comments.

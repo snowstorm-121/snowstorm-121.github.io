@@ -1,0 +1,13 @@
+.site-markdown { min-width: 0; overflow-wrap: anywhere; line-height: 1.85; }
+.site-markdown > :first-child { margin-top: 0; }
+.site-markdown > :last-child { margin-bottom: 0; }
+.site-markdown :is(h1,h2,h3,h4,h5,h6) { margin: 1.6em 0 .65em; line-height: 1.4; }
+.site-markdown pre, .site-markdown table { display: block; max-width: 100%; overflow-x: auto; }
+.site-markdown :is(th,td) { padding: .35em .8em; border: 1px solid var(--reading-line); }
+.site-markdown table { border-collapse: collapse; }
+.site-markdown img { max-width: 100%; height: auto; }
+.site-markdown a { color: inherit; text-decoration: underline; text-underline-offset: .22em; }
+.site-markdown blockquote { margin: 1em 0; padding-inline-start: 1em; border-left: 3px solid var(--reading-accent); color: var(--reading-muted); }
+.site-markdown pre, .site-markdown :not(pre) > code { background: color-mix(in srgb, currentColor 7%, transparent); border-radius: .45em; padding: .15em .35em; }
+.site-markdown pre { padding: 1em; line-height: 1.55; }
+.site-markdown code { font: .91em/1.6 ui-monospace, monospace; }

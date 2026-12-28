@@ -47,3 +47,5 @@
   #account { grid-area: 2 / 4; font-size: 12px; }
   #account-toggle { padding-inline: 8px; max-width: min(28vw, 132px); }
 }
+#account-studio[hidden] { display: none; }
+#account-studio:not([hidden]) { display: block; margin-top: 10px; padding: 9px 16px; text-align: center; border-radius: 20px; background: #8fc5d624; color: inherit; }

@@ -30,12 +30,20 @@
       });
     });
     apply();
-    if (/^\/(learning|research)\//.test(window.location?.pathname) &&
-        document.querySelector(".learning-handbook, .research-portfolio, .note-article, .research-case")) {
+    const path = window.location?.pathname;
+    if (path && (/^\/(learning|research|posts)\//.test(path) || document.documentElement.hasAttribute("data-reading-home"))) {
+      const publications = document.createElement("script");
+      publications.async = false;
+      publications.src = "/assets/publications.js";
+      document.head.append(publications);
+    }
+    if (path?.startsWith("/posts/") || (/^\/(learning|research)\//.test(path) &&
+        document.querySelector(".learning-handbook, .research-portfolio, .note-article, .research-case"))) {
       const style = document.createElement("link");
       style.rel = "stylesheet";
       style.href = "/assets/archive-find.css";
       const script = document.createElement("script");
+      script.async = false;
       script.src = "/assets/archive-find.js";
       document.head.append(style, script);
     }

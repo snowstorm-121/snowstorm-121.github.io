@@ -31,6 +31,7 @@
     const avatar = document.getElementById("account-avatar");
     const label = document.getElementById("account-label");
     const menu = document.getElementById("account-menu");
+    const studio = document.getElementById("account-studio");
     const logout = document.getElementById("account-logout");
     const status = document.getElementById("account-status");
     let token;
@@ -44,6 +45,7 @@
     function resetProfile() {
       clearTimeout(expiryTimer);
       menu.hidden = true;
+      studio.hidden = true;
       avatar.hidden = true;
       document.getElementById("account-name").textContent = "";
       avatar.removeAttribute("src");
@@ -64,6 +66,7 @@
       if (remaining <= 0) return signedOut(true);
       clearTimeout(expiryTimer);
       expiryTimer = setTimeout(() => signedOut(true), remaining);
+      studio.hidden = user.id !== 131848509;
       label.textContent = user.login;
       document.getElementById("account-name").textContent = "@" + user.login;
       avatar.src = "https://avatars.githubusercontent.com/u/" + user.id + "?s=64";
@@ -106,12 +109,15 @@
     }
 
     async function openDiscussion(path) {
-      if (!home || typeof path !== "string" || !/^\/(learning|research)\//.test(path)) return;
+      if (!home || typeof path !== "string") return;
       const target = new URL(path, url);
-      if (target.origin !== url.origin || decodeURIComponent(target.pathname) !== path) return;
-      const response = await fetch("/assets/archive-index.json", { signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error();
-      if (!(await response.json()).some(article => article.url === path)) return;
+      if (target.origin !== url.origin) return;
+      if (!/^\/posts\/\?id=[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(path)) {
+        if (!/^\/(learning|research)\//.test(path) || decodeURIComponent(target.pathname) !== path) return;
+        const response = await fetch("/assets/archive-index.json", { signal: AbortSignal.timeout(15000) });
+        if (!response.ok) throw new Error();
+        if (!(await response.json()).some(article => article.url === path)) return;
+      }
       if (!token) {
         if (!callback) await login(path);
         return;

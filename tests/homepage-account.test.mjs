@@ -222,3 +222,23 @@ test("an expired discussion callback never restarts login", async () => {
   assert.equal(p.storage.size, 0);
   assert.match(p.elements["account-status"].textContent, /过期/);
 });
+
+test("only the numeric owner gets a studio entry and logout hides it", async () => {
+  for (const id of [131848509, 42]) {
+    const p = page("", { "github.session": "saved" }, [
+      Response.json({user:{id,login:"snowstorm-121"},expiresAt:Date.now()+60000}),new Response(null,{status:204})]);
+    await p.document.DOMContentLoaded();
+    assert.equal(p.elements["account-studio"].hidden,id!==131848509);
+    await p.elements["account-logout"].click();
+    assert.equal(p.elements["account-studio"].hidden,true);
+  }
+});
+
+test("discussion login permits only canonical new article addresses",async()=>{
+  const path="/posts/?id=51bd38d9-2f5e-45cc-800e-ca1446eee352";
+  for(const link of [path,path+"&next=https://example.com", "/posts/?id=abc"]){
+    const p=page("?discuss="+encodeURIComponent(link),{"github.session":"saved"},[Response.json({user,expiresAt:Date.now()+60000})]);
+    await p.document.DOMContentLoaded();
+    assert.equal(p.location.href,link===path ? home.slice(0,-1)+path+"#discussion":home);
+  }
+});
