@@ -25,14 +25,17 @@
   window.publications.then(catalog => {
     if (!catalog?.records.size) return;
     function syncLinks() {
-      for (const link of document.querySelectorAll(".project-notes a, .archive-articles a, .archive-project a, .stage-note-link, .archive-bookmarks a, .archive-preview a")) {
+      for (const link of document.querySelectorAll(".project-notes a, .archive-articles a, .archive-project a, .stage-note-link, .archive-bookmarks a, .archive-preview a, .overview-links .note-list a, .article-neighbors a, .archive-index .research-links a")) {
         if (link.origin !== location.origin) continue;
         const entry = catalog.records.get(decodeURIComponent(link.pathname).replace(/\/index\.html$/, "/"));
         if (!entry) continue;
-        const item = link.closest("li") || link;
-        const label = item.querySelector(".portfolio-copy h2") || link.querySelector(".stage-note-link span") || link;
+        const item = link.closest(".archive-project, .project-notes > li, .archive-articles > li, .stage-note-list > li, .overview-links .note-list > li") || link;
+        const span = link.querySelector("span");
+        const text = span?.nextSibling;
+        const label = item.querySelector(".portfolio-copy h2") || (text?.nodeType === 3 ? text : span) || link;
+        const title = entry.title + (link.matches(".article-neighbor.next") ? " →" : "");
         if (entry.hidden) item.remove();
-        else if (label.textContent !== entry.title) label.textContent = entry.title;
+        else if (label.textContent !== title) label.textContent = title;
         if (item.id) {
           const ref = document.querySelector('.archive-category-index a[href="#' + item.id + '"]');
           if (entry.hidden) ref?.closest("li")?.remove();

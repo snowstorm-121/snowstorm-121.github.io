@@ -6,7 +6,8 @@ window.originalMarkdown = async url => {
   const doc = new DOMParser().parseFromString(await response.text(), "text/html");
   const article = doc.querySelector("article");
   if (!article) throw Error("没有找到原文");
-  article.querySelectorAll("h1, nav, script, style, button, .reading-toc").forEach(node => node.remove());
+  article.prepend(...doc.querySelectorAll(".research-cover, .portfolio-facts"));
+  article.querySelectorAll(".portfolio-cover-cta, h1, nav, script, style, button, .reading-toc").forEach(node => node.remove());
   for (const node of article.querySelectorAll(".katex")) {
     const tex = node.querySelector("annotation")?.textContent;
     if (tex) {
