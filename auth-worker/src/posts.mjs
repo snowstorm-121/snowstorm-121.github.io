@@ -3,7 +3,7 @@ import archive from "../../assets/archive-index.json" with { type: "json" };
 export const OWNER_ID = 131848509;
 export const originals = new Map(archive.map(entry => [entry.url, entry]));
 export const newPostUrl = /^\/posts\/\?id=[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
-const fields = "url, title, section, version, updated, hidden";
+const fields = "url, title, section, minutes, version, updated, hidden";
 
 function present(row, manage) {
   if (row.hidden && !manage) return { url: row.url, hidden: true };
@@ -85,22 +85,26 @@ export async function posts(request, db, user, headers) {
     return empty(400);
   }
 
+  // Match scripts/build-archive-index.mjs, counting the Markdown source.
+  const words = body?.match(/\p{Script=Han}|[[\p{L}\p{N}]--\p{Script=Han}]+/gv)?.length ?? 0;
+  const minutes = hide ? null : Math.max(1, Math.ceil(words / 350));
   const updated = new Date().toISOString();
   let row;
   if (create || version === 0) {
     // Start each override at a random 52-bit version, even after restoring within one millisecond.
     row = await db.prepare(`
-      INSERT INTO posts (url, title, section, body, version, updated, hidden)
-      VALUES (?, ?, ?, ?, 1 + (random() & 4503599627370495), ?, ?) ON CONFLICT(url) DO NOTHING RETURNING *`)
+      INSERT INTO posts (url, title, section, body, minutes, version, updated, hidden)
+      VALUES (?, ?, ?, ?, ?, 1 + (random() & 4503599627370495), ?, ?) ON CONFLICT(url) DO NOTHING RETURNING *`)
       .bind(create ? "/posts/?id=" + crypto.randomUUID() : url, hide ? original.title : title.trim(),
-        hide ? fixedSection : section, hide ? null : body, updated, Number(hide)).first();
+        hide ? fixedSection : section, hide ? null : body, minutes ?? original.minutes, updated, Number(hide)).first();
   } else {
     row = await db.prepare(`
       UPDATE posts SET title = coalesce(?, title), section = coalesce(?, section),
-        body = coalesce(?, body), hidden = ?, updated = ?, version = version + 1
+        body = coalesce(?, body), minutes = coalesce(?, minutes),
+        hidden = ?, updated = ?, version = version + 1
       WHERE url = ? AND version = ? RETURNING *`)
       .bind(hide ? null : title.trim(), hide ? null : section, hide ? null : body,
-        Number(hide), updated, url, version).first();
+        minutes, Number(hide), updated, url, version).first();
   }
   if (!row) return empty(409);
   return hide ? empty(204) : Response.json({ post: present(row, true) }, { headers });

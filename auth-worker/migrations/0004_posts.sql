@@ -3,6 +3,7 @@ CREATE TABLE posts (
   title TEXT NOT NULL,
   section TEXT NOT NULL CHECK (section IN ('learning', 'research')),
   body TEXT,
+  minutes INTEGER NOT NULL CHECK (minutes >= 1),
   version INTEGER NOT NULL,
   updated TEXT NOT NULL,
   hidden INTEGER NOT NULL CHECK (hidden IN (0, 1)),

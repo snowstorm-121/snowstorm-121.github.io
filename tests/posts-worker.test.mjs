@@ -113,12 +113,23 @@ test("new posts keep server URLs, reject stale edits and atomically remove discu
   assert.equal((await request(owner, edit)).status, 409);
 });
 
+test("search recalculates reading time when a post crosses 350 words", async t => {
+  const { request, owner } = setup(t);
+  const body = "雪".repeat(349) + "**Foo123**";
+  const { post: { url, version } } = await (await request(owner, { ...draft, body })).json();
+  const search = async () => (await (await request(null, null, { q: "Foo" })).json()).posts;
+  assert.equal((await search())[0].minutes, 1);
+  await request(owner, { ...draft, url, version, body: body + "山" });
+  assert.equal((await search())[0].minutes, 2);
+});
+
 test("search returns literal matches and short snippets, excluding hidden posts", async t => {
   const { request, owner } = setup(t);
   const body = "雪".repeat(200) + "Foo%_" + "山".repeat(200);
   const { post } = await (await request(owner, { ...draft, url: legacy, version: 0, body })).json();
   const search = async q => (await (await request(null, null, { q })).json()).posts;
   const [match] = await search("foo%_");
+  assert.equal(match.minutes, 2);
   assert.match(match.snippet, /Foo%_/);
   assert.ok(match.snippet.length <= 150);
   assert.equal("body" in match, false);
