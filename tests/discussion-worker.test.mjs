@@ -14,7 +14,7 @@ const remove = { action: "delete", id: 1 };
 function setup(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const file of ["0001_sessions", "0002_discussion", "0003_replies"]) {
+  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts"]) {
     db.exec(readFileSync(new URL("../auth-worker/migrations/" + file + ".sql", import.meta.url), "utf8"));
   }
   const DB = {

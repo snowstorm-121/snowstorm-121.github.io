@@ -1,14 +1,15 @@
-import archive from "../../assets/archive-index.json" with { type: "json" };
+import { OWNER_ID, originals, newPostUrl } from "./posts.mjs";
 
-const articles = new Set(archive.map(entry => entry.url));
-const OWNER_ID = 131848509;
 const MAX_BYTES = 8192;
 
 export async function discussion(request, db, user, headers) {
   const empty = status => new Response(null, { status, headers });
   const query = new URL(request.url).searchParams;
   const article = query.get("article");
-  if (!articles.has(article)) return empty(404);
+  const legacy = originals.has(article);
+  if (!legacy && !newPostUrl.test(article)) return empty(404);
+  const post = await db.prepare("SELECT hidden FROM posts WHERE url = ?").bind(article).first();
+  if (post?.hidden || (!legacy && !post)) return empty(404);
   const owner = user?.id === OWNER_ID;
 
   if (request.method === "GET") {
@@ -51,11 +52,15 @@ export async function discussion(request, db, user, headers) {
     return empty(400);
   }
   const { action, liked, body, id } = data ?? {};
+  // Recheck visibility inside inserts in case the article disappeared during upload.
+  const active = "coalesce((SELECT hidden = 0 FROM posts WHERE url = ?), ?)";
   if (action === "like" && typeof liked === "boolean") {
-    await db.prepare(liked
-      ? "INSERT OR IGNORE INTO likes (article, github_id) VALUES (?, ?)"
-      : "DELETE FROM likes WHERE article = ? AND github_id = ?")
-      .bind(article, user.id).run();
+    if (liked) {
+      await db.prepare(`INSERT OR IGNORE INTO likes (article, github_id) SELECT ?, ? WHERE ${active}`)
+        .bind(article, user.id, article, Number(legacy)).run();
+    } else {
+      await db.prepare("DELETE FROM likes WHERE article = ? AND github_id = ?").bind(article, user.id).run();
+    }
     return empty(204);
   }
   const validId = Number.isSafeInteger(id) && id > 0;
@@ -85,10 +90,11 @@ export async function discussion(request, db, user, headers) {
     const result = await db.prepare(`
       INSERT INTO comments (article, github_id, login, body, created_at, parent_id)
       SELECT ?, ?, ?, ?, ?, ?
-      WHERE (? IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id = ? AND article = ?))
+      WHERE ${active} AND (? IS NULL OR EXISTS (SELECT 1 FROM comments WHERE id = ? AND article = ?))
         AND NOT EXISTS
         (SELECT 1 FROM comment_times WHERE github_id = ? AND posted_at > ?)`)
-      .bind(article, user.id, user.login, text, now, parent, parent, parent, article, user.id, now - 10000).run();
+      .bind(article, user.id, user.login, text, now, parent, article, Number(legacy),
+        parent, parent, article, user.id, now - 10000).run();
     if (!result.meta.changes && parent !== null) {
       const found = await db.prepare("SELECT 1 FROM comments WHERE id = ? AND article = ?").bind(parent, article).first();
       if (!found) return empty(404);

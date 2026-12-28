@@ -1,3 +1,4 @@
+import { posts } from "./posts.mjs";
 import { discussion } from "./discussion.mjs";
 
 const ORIGIN = "https://snowstorm-121.github.io";
@@ -51,6 +52,7 @@ export default {
     const methods = {
       "/config": ["GET"],
       "/session": ["GET", "POST", "DELETE"],
+      "/posts": ["GET", "POST"],
       "/discussion": ["GET", "POST"],
     }[path];
     if (!methods) return empty(404);
@@ -88,6 +90,9 @@ export default {
         return Response.json({ token, user, expiresAt }, { headers });
       }
 
+      if (path === "/posts" && !request.headers.has("Authorization")) {
+        return await posts(request, DB, null, headers);
+      }
       if (path === "/discussion" && !request.headers.has("Authorization")) {
         return await discussion(request, DB, null, headers);
       }
@@ -103,6 +108,7 @@ export default {
         .bind(hash, Date.now()).first();
       if (!row) return empty(401);
       const { expiresAt, ...user } = row;
+      if (path === "/posts") return await posts(request, DB, user, headers);
       if (path === "/discussion") return await discussion(request, DB, user, headers);
       return Response.json({ user, expiresAt }, { headers });
     } catch {
