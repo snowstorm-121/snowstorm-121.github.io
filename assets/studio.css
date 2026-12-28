@@ -107,3 +107,40 @@ select:disabled { cursor: default; }
   #save { padding: 0 12px; }
   #body, #rendered { height: 50dvh; min-height: 245px; }
 }
+
+body { background: radial-gradient(ellipse at 88% 6%,var(--tint),transparent 52vw),var(--reading-surface); min-height: 100vh; }
+.studio-caption { font: 11px ui-monospace,monospace; color: var(--reading-accent); letter-spacing: .22em; }
+#editor { background: color-mix(in srgb,var(--paper) 82%,transparent); backdrop-filter: blur(24px); border-radius: 22px; box-shadow: inset 0 1px #ffffff1f,0 18px 52px #0011280b; }
+button,#articles button { border-radius: 12px; }
+#articles button { border: none; }
+#focus { margin-left: auto; }
+#view { margin: 0; }
+#focus,#history,#close-history { font-size: 13px; color: var(--reading-muted); }
+#save { border-radius: 32px; }
+#draft,#timeline { background: var(--tint); padding: 10px 14px; border-radius: 14px; font-size: 14px; margin-top: 10px; overflow-wrap: anywhere; }
+#recover,#close-history { margin-left: auto; }
+#discard { color: var(--danger); }
+#versions { max-height: 170px; overflow: auto; }
+#versions button { display: block; text-align: left; width: 100%; }
+#compare { border-top: var(--rule); padding-top: 10px; }
+.revision,#pages[data-mode=split] { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 18px; }
+.revision pre { background: var(--paper); padding: 12px; border-radius: 10px; height: 180px; white-space: pre-wrap; overflow: auto; font: 14px/1.7 system-ui; }
+#use-version,#recover { color: var(--reading-surface); background: var(--reading-ink); padding-inline: 14px; }
+#split[aria-pressed=true] { box-shadow: inset 0 -2px var(--reading-accent); color: var(--reading-ink); }
+#pages[data-mode=split] #rendered { border-left: var(--rule); padding-left: 18px; }
+#draft-status { margin-bottom: 12px; }
+main[data-focus=yes] { display: block; }
+main[data-focus=yes] aside { display: none; }
+main[data-focus=yes] :is(#body,#rendered) { height: 68dvh; }
+@media (max-width: 900px) {
+  .revision,#pages[data-mode=split] { grid-template-columns: minmax(0,1fr); gap: 0; }
+  #pages[data-mode=split] #rendered { padding: 14px 0 0; border: 0; border-top: var(--rule); }
+  #pages[data-mode=split] :is(#body,#rendered) { min-height: 145px; height: 28dvh; }
+  .studio-caption { display:none; }
+}
+@media (max-width: 460px) {
+  .modes { gap: 0; }
+  .modes button { padding: 0 7px; }
+  #count { flex-basis: 100%; margin-bottom: 8px; }
+  #editor .row { gap: 4px; }
+}

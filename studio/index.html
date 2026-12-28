@@ -20,7 +20,7 @@
 <body>
   <header>
     <a href="/" lang="en">Snowstorm</a>
-    <h1>写作室</h1>
+    <h1>写作室</h1><span class="studio-caption">FIELD NOTES</span>
     <button data-reading-theme-toggle aria-label="切换阅读模式">昼<span class="reading-theme-tide" aria-hidden="true"></span>夜</button>
   </header>
   <p id="status" role="status">正在核验作者身份…</p>
@@ -40,17 +40,37 @@
           <option value="learning">学习 · 星野问津</option>
           <option value="research">研究 · 烛微观澜</option>
         </select>
+        <button id="focus" aria-pressed="false">专注</button>
+        <button id="history" hidden>版本记录</button>
         <a id="view" target="_blank" rel="noopener" hidden>查看文章 ↗</a>
+      </div>
+      <div id="draft" class="row" hidden>
+        <span id="draft-info"></span>
+        <button id="recover">继续草稿</button><button id="discard">丢弃</button>
+      </div>
+      <div id="timeline" hidden>
+        <div class="row"><strong>最近 20 次改版</strong><button id="close-history">关闭</button></div>
+        <div id="versions"></div>
+        <div id="compare" hidden>
+          <div class="revision"><div><small>历史版本</small><pre id="past"></pre></div><div><small>当前编辑</small><pre id="present"></pre></div></div>
+          <button id="use-version">载入为草稿</button>
+        </div>
       </div>
       <input id="title" aria-label="文章标题" maxlength="120" placeholder="文章标题">
       <p id="warning" hidden>原文件会保留。转为 Markdown 后复杂排版和交互可能丢失，请预览核对。下架只影响展示，原文件仍可访问。</p>
       <div class="row modes">
         <button id="edit" aria-pressed="true">编辑</button>
+        <button id="split" aria-pressed="false">分栏</button>
         <button id="preview" aria-pressed="false">预览</button>
+        <button id="upload" title="选择、粘贴或拖入图片">＋ 图片</button>
+        <input id="picture" type="file" accept="image/png,image/jpeg,image/webp" hidden>
         <span id="count"></span>
       </div>
+      <div id="pages">
       <textarea id="body" aria-label="Markdown 正文" placeholder="用 Markdown 写下正文…" maxlength="200000"></textarea>
       <article id="rendered" class="site-markdown" tabindex="0" aria-label="正文预览" hidden></article>
+      </div>
+      <small id="draft-status"></small>
       <div class="row actions">
         <button id="hide" hidden>下架</button>
         <button id="restore" hidden>恢复原文</button>

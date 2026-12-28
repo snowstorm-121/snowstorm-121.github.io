@@ -8,7 +8,7 @@ const html = await readFile(new URL("../studio/index.html", import.meta.url), "u
 const legacy = { url: "/learning/中文/", title: "旧文", updated: "2025-01-01" };
 const article = { url: "/posts/?id=abc", section: "research", title: "<img>", body: "正文", updated: "2026-02-02", version: 7 };
 
-async function page(responses, token = "owner", search = "") {
+async function page(responses, token = "owner", search = "", storage = new Map()) {
   function node() {
     return {
       children: [], dataset: {}, value: "", focus() {}, scrollIntoView() {},
@@ -27,7 +27,8 @@ async function page(responses, token = "owner", search = "") {
   ui.window.renderMarkdown = (target, body, full) => { ui.previewArgs = [target, body, full]; };
   await vm.runInNewContext(source, {
     window: ui.window, document: { getElementById: id => ui[id], createElement: node },
-    URLSearchParams, AbortSignal, sessionStorage: { getItem: key => key === "github.session" && token },
+    URLSearchParams, AbortSignal, localStorage: {getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)},
+    sessionStorage: { getItem: key => key === "github.session" && token },
     confirm: message => { ui.question = message; return !ui.cancel; },
     async fetch(url, options) {
       if (url === "/assets/archive-index.json") return { ok: true, json: () => [legacy] };
@@ -141,4 +142,33 @@ test("confirmed hide survives a failed list refresh and reopens the latest revis
   await item.onclick();
   assert.equal(p.restore.hidden, false);
   assert.equal(p.calls.length, 4);
+});
+
+test("local drafts recover without publishing, then clear after successful save", async () => {
+  const storage = new Map();
+  const first = await page([{posts:[]}],"owner","",storage);
+  first.title.value="草稿";
+  first.body.value="不公开";
+  first.body.oninput();
+  assert.equal(storage.size,1);
+  const p = await page([{posts:[]},{post:article}],"owner","",storage);
+  assert.equal(p.draft.hidden,false);
+  p.recover.onclick();
+  assert.equal(p.title.value,"草稿");
+  assert.equal(p.body.value,"不公开");
+  assert.equal(p.calls.length,1);
+  await p.save.onclick();
+  assert.equal(storage.size,0);
+});
+test("history restores a draft without a write and keeps the latest version guard", async () => {
+  const old={...article,version:6,body:"先前版本"};
+  const p=await page([{posts:[article]},{post:article},{versions:[old]},{post:old},409],"owner","?url="+encodeURIComponent(article.url));
+  await p.history.onclick();
+  await p.versions.children[0].onclick();
+  assert.equal(p.body.value,article.body);
+  p["use-version"].onclick();
+  assert.equal(p.body.value,old.body);
+  assert.equal(p.calls.length,4);
+  await p.save.onclick();
+  assert.equal(JSON.parse(p.calls[4].body).version,7);
 });

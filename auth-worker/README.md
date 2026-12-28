@@ -40,3 +40,11 @@ Apply `0004_posts.sql` before deploying the worker. The homepage account menu li
 Online Markdown and publication state live in D1, outside Git. Back up the database separately. Deleting a new article permanently deletes its conversation and article likes. Static URLs retain their original Git files. Hiding a static article only removes it from the enhanced website and disables discussion. The original HTML and static search assets remain publicly accessible, including when scripts or the API are unavailable. Restoring discards any online override and shows the original again.
 
 The site serves local browser builds from npm in assets/vendor (markdown-it 15.2.2, turndown 7.2.5 and turndown-plugin-gfm 1.0.2). Never enable raw HTML for posts, previews or public comments.
+
+## Reading and writing
+
+Apply 0005_space.sql and 0006_writer.sql before deploying. The authenticated /space API uses only the session GitHub ID. Reading percentages, chapter bookmarks, favorites and message receipts are private to each account. Notifications start at migration time for top-level comments to the site owner, replies and comment likes. Hidden comments are visible only to the owner in discussions.
+
+The editor saves one unpublished draft per article plus one new draft on the current browser, in localStorage. This storage is not encrypted. Avoid writing on shared computers. /history requires the owner and retains the preceding 20 saved Markdown revisions per article in D1. Restoring the static original or deleting a new article clears its online history. Loading a revision into the editor does not publish it.
+
+Only the owner can upload a WebP image via /media. The browser resizes and re-encodes PNG, JPEG and WebP sources. Image URLs are public, immutable and independent of drafts or posts. Deleting an article does not remove uploaded images. Include media and revisions in D1 storage planning and backups.
