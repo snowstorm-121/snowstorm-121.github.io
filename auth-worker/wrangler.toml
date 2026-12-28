@@ -5,7 +5,7 @@ compatibility_date = "2026-07-31"
 [[d1_databases]]
 binding = "DB"
 database_name = "snowstorm-auth"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "b8976b63-75b5-49c7-bd61-7eb885ad72ac"
 migrations_dir = "migrations"
 
 [vars]
