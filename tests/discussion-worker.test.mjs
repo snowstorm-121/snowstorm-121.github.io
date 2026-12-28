@@ -14,7 +14,7 @@ const remove = { action: "delete", id: 1 };
 function setup(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts"]) {
+  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts", "0005_space"]) {
     db.exec(readFileSync(new URL("../auth-worker/migrations/" + file + ".sql", import.meta.url), "utf8"));
   }
   const DB = {
@@ -35,14 +35,14 @@ function setup(t) {
     return "Bearer " + token;
   }
   function request(auth, data, path = article, params = {}, options = {}) {
-    const url = "https://example.org/discussion?" + new URLSearchParams({ article: path, ...params });
+    const url = path === null ? "https://example.org/space" : "https://example.org/discussion?" + new URLSearchParams({ article: path, ...params });
     const headers = new Headers({ Origin: "https://snowstorm-121.github.io", "Content-Type": "application/json" });
     if (auth !== null) headers.set("Authorization", auth);
     return worker.fetch(new Request(url, {
       headers, method: data ? "POST" : "GET", body: JSON.stringify(data), ...options,
     }), { DB, GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" });
   }
-  return { db, request, session, alice: session(1, "alice"), bob: session(2, "snowstorm-121") };
+  return { db, request, space: (auth, data) => request(auth, data, null), session, alice: session(1, "alice"), bob: session(2, "snowstorm-121") };
 }
 
 test("discussion checks public paths, auth, preflight and input before writing", async t => {
@@ -85,7 +85,7 @@ test("delete uses GitHub id and article, posting cooldown survives deletion", as
   const state = await (await request(alice)).json();
   assert.deepEqual(state.user, { id: 1, login: "alice" });
   assert.deepEqual(state.comments, [{ id: 1, githubId: 1, login: "alice", createdAt: Date.now(),
-    body: "<b>hello</b>", canDelete: true, replyTo: null, likes: 0, liked: false }]);
+    body: "<b>hello</b>", canDelete: true, pinned: false, featured: false, hidden: false, replyTo: null, likes: 0, liked: false }]);
   assert.equal((await (await request(bob)).json()).comments[0].canDelete, false);
   assert.equal((await request(bob, remove)).status, 403);
   assert.equal((await request(alice, remove, other)).status, 403);
@@ -180,4 +180,83 @@ test("comment and reply likes are private, per numeric ID and idempotent", async
   }
   assert.equal((await request(alice, remove)).status, 204);
   assert.deepEqual(db.prepare("SELECT comment_id FROM comment_likes").all().map(row => row.comment_id), [2]);
+});
+
+test("space authenticates and merges independent reading updates per account", async t => {
+  const { space, alice, bob, request, db } = setup(t);
+  const url = article;
+  for (const data of [undefined, { url, favorite: true }]) assert.equal((await space(null, data)).status, 401);
+  for (const data of [{ url, progress: -1 }, { url, progress: 101 }, { url, progress: 0.5 },
+    { url, favorite: 1 }, { url, progress: 1, favorite: true }, { read: 0 }, { url, chapter: "A" },
+    { url, favorite: true, github_id: 2 }]) assert.equal((await space(alice, data)).status, 400);
+  assert.equal((await space(alice, { url: "/living/", progress: 1 })).status, 404);
+  for (const patch of [{ progress: 45 }, { favorite: true }, { chapter: "A", anchor: "a" }]) {
+    assert.equal((await space(alice, { url, ...patch })).status, 204);
+  }
+  await request(alice, like);
+  await request(alice, comment);
+  const state = await (await space(alice)).json();
+  const title = archive[0].title;
+  assert.deepEqual(state.likes, [{ url, title }]);
+  assert.equal(state.comments[0].body, "<b>hello</b>");
+  assert.ok(state.reading[0].updated > 0);
+  assert.deepEqual(state.reading, [{ url, title, progress: 45, favorite: true,
+    chapter: "A", anchor: "a", updated: state.reading[0].updated }]);
+  const empty = { reading: [], comments: [], likes: [], notifications: [] };
+  assert.deepEqual(await (await space(bob)).json(), empty);
+  await space(alice, { url, chapter: null, anchor: null });
+  assert.equal((await (await space(alice)).json()).reading[0].chapter, null);
+  db.prepare("INSERT INTO posts VALUES (?, 'hidden', 'learning', NULL, 1, 1, '', 1)").run(url);
+  assert.deepEqual(await (await space(alice)).json(), empty);
+  assert.equal((await space(alice, { url, favorite: false })).status, 404);
+});
+
+test("notifications follow live replies and likes, and read state belongs to the recipient", async t => {
+  const { space, request, session, alice, bob } = setup(t);
+  const owner = session(131848509, "renamed");
+  const inbox = async auth => (await (await space(auth)).json()).notifications;
+  await request(alice, comment);
+  await request(bob, reply);
+  await request(bob, heart);
+  await request(bob, heart);
+  assert.deepEqual((await inbox(owner)).map(n => n.kind), ["comment"]);
+  const items = await inbox(alice);
+  assert.deepEqual(items.map(n => [n.kind, n.commentId, n.login, n.read]),
+    [["like", 1, "snowstorm-121", false], ["reply", 2, "snowstorm-121", false]]);
+  assert.equal((await space(alice, { read: items[1].id })).status, 204);
+  assert.deepEqual((await inbox(alice)).map(n => n.read), [false, true]);
+  assert.equal((await inbox(owner))[0].read, false);
+  await request(bob, { ...heart, liked: false });
+  assert.deepEqual((await inbox(alice)).map(n => n.kind), ["reply"]);
+  await request(alice, remove);
+  assert.deepEqual(await inbox(alice), []);
+  assert.deepEqual(await inbox(owner), []);
+});
+
+test("only owner moderates, hidden comments cannot be quoted, liked or retrieved by author", async t => {
+  const { space, request, session, alice, bob } = setup(t);
+  const owner = session(131848509, "renamed");
+  await request(alice, comment);
+  await request(bob, reply);
+  for (const action of ["feature", "pin", "hide"]) {
+    const data = { action, id: 1, value: true };
+    assert.equal((await request(bob, data)).status, 403);
+    assert.equal((await request(owner, data, other)).status, 404);
+    assert.equal((await request(owner, data)).status, 204);
+  }
+  const guest = await (await request(null)).json();
+  assert.equal(guest.total, 1);
+  assert.equal(guest.comments[0].replyTo.excerpt, null);
+  assert.deepEqual((await (await space(alice)).json()).comments, []);
+  assert.deepEqual((await (await space(alice)).json()).notifications, []);
+  for (const data of [heart, reply]) assert.equal((await request(bob, data)).status, 404);
+  const [pinned] = (await (await request(owner)).json()).comments;
+  assert.ok(pinned.hidden && pinned.featured && pinned.pinned);
+  await request(owner, { action: "hide", id: 1, value: false });
+  for (let i = 3; i <= 22; i++) await request(session(i, "user" + i), comment);
+  const first = await (await request(null)).json();
+  assert.equal(first.comments[0].id, 1);
+  assert.ok(first.more);
+  const last = await (await request(null, undefined, article, { before: first.comments.at(-1).id })).json();
+  assert.deepEqual(last.comments.map(c => c.id), [2]);
 });

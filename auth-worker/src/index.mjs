@@ -1,3 +1,4 @@
+import { space } from "./space.mjs";
 import { posts } from "./posts.mjs";
 import { discussion } from "./discussion.mjs";
 
@@ -52,6 +53,7 @@ export default {
     const methods = {
       "/config": ["GET"],
       "/session": ["GET", "POST", "DELETE"],
+      "/space": ["GET", "POST"],
       "/posts": ["GET", "POST"],
       "/discussion": ["GET", "POST"],
     }[path];
@@ -108,6 +110,7 @@ export default {
         .bind(hash, Date.now()).first();
       if (!row) return empty(401);
       const { expiresAt, ...user } = row;
+      if (path === "/space") return await space(request, DB, user, headers);
       if (path === "/posts") return await posts(request, DB, user, headers);
       if (path === "/discussion") return await discussion(request, DB, user, headers);
       return Response.json({ user, expiresAt }, { headers });

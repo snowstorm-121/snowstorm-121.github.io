@@ -12,7 +12,7 @@ const draft = { action: "save", title: "Title", section: legacy.split("/")[1], b
 function setup(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts"]) {
+  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts", "0005_space"]) {
     db.exec(readFileSync(new URL("../auth-worker/migrations/" + file + ".sql", import.meta.url), "utf8"));
   }
   const DB = {
@@ -100,13 +100,14 @@ test("new posts keep server URLs, reject stale edits and atomically remove discu
   assert.equal(updated.url, url);
   assert.equal(updated.body, edit.body);
   assert.equal((await request(owner, edit)).status, 409);
+  db.prepare("INSERT INTO reading (github_id, article, updated) VALUES (2, ?, ?)").run(url, Date.now());
   const params = { article: url };
   assert.equal((await request(visitor, { action: "like", liked: true }, params)).status, 204);
   assert.equal((await request(visitor, { action: "comment", body }, params)).status, 204);
   assert.equal((await request(owner, { action: "commentLike", id: 1, liked: true }, params)).status, 200);
   assert.equal((await request(owner, { action: "delete", url, version })).status, 409);
   assert.equal((await request(owner, { action: "delete", url, version: updated.version })).status, 204);
-  for (const table of ["posts", "likes", "comments", "comment_likes"]) {
+  for (const table of ["posts", "likes", "comments", "comment_likes", "notifications", "reading"]) {
     assert.equal(db.prepare("SELECT COUNT(*) AS n FROM " + table).get().n, 0);
   }
   assert.equal((await request(null, null, params)).status, 404);
