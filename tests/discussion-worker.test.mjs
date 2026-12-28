@@ -14,10 +14,11 @@ const remove = { action: "delete", id: 1 };
 function setup(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const file of ["0001_sessions", "0002_discussion"]) {
+  for (const file of ["0001_sessions", "0002_discussion", "0003_replies"]) {
     db.exec(readFileSync(new URL("../auth-worker/migrations/" + file + ".sql", import.meta.url), "utf8"));
   }
   const DB = {
+    batch: statements => statements.map(stmt => stmt.all()),
     prepare(sql) {
       const stmt = db.prepare(sql);
       return { bind: (...args) => ({
@@ -41,7 +42,7 @@ function setup(t) {
       headers, method: data ? "POST" : "GET", body: JSON.stringify(data), ...options,
     }), { DB, GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" });
   }
-  return { request, session, alice: session(1, "alice"), bob: session(2, "snowstorm-121") };
+  return { db, request, session, alice: session(1, "alice"), bob: session(2, "snowstorm-121") };
 }
 
 test("discussion checks public paths, auth, preflight and input before writing", async t => {
@@ -84,7 +85,7 @@ test("delete uses GitHub id and article, posting cooldown survives deletion", as
   const state = await (await request(alice)).json();
   assert.deepEqual(state.user, { id: 1, login: "alice" });
   assert.deepEqual(state.comments, [{ id: 1, githubId: 1, login: "alice", createdAt: Date.now(),
-    body: "<b>hello</b>", canDelete: true }]);
+    body: "<b>hello</b>", canDelete: true, replyTo: null, likes: 0, liked: false }]);
   assert.equal((await (await request(bob)).json()).comments[0].canDelete, false);
   assert.equal((await request(bob, remove)).status, 403);
   assert.equal((await request(alice, remove, other)).status, 403);
@@ -116,4 +117,67 @@ test("site owner can moderate by numeric id even after renaming", async t => {
   assert.equal((await request(alice, comment)).status, 204);
   assert.equal((await (await request(owner)).json()).comments[0].canDelete, true);
   assert.equal((await request(owner, remove)).status, 204);
+});
+
+const reply = { action: "reply", id: 1, body: " response " };
+const heart = { action: "commentLike", id: 1, liked: true };
+
+test("replies and comment likes require authentication and a valid same-article target", async t => {
+  const { request, alice, bob } = setup(t);
+  await request(alice, comment);
+  for (const action of [reply, heart, { ...heart, liked: false }]) {
+    assert.equal((await request(null, action)).status, 401);
+    for (const id of [0, -1, 1.5, "1", undefined, 2 ** 53]) {
+      assert.equal((await request(bob, { ...action, id })).status, 400);
+    }
+    assert.equal((await request(bob, action, other)).status, 404);
+    assert.equal((await request(bob, { ...action, id: 2 })).status, 404);
+  }
+  for (const action of [{ ...heart, liked: 1 }, { ...reply, body: " " }, { ...reply, body: "x".repeat(1001) }]) {
+    assert.equal((await request(bob, action)).status, 400);
+  }
+});
+
+test("flat replies share posting cooldown and quote only the immediate surviving parent", async t => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1700000000000 });
+  const { request, alice, bob } = setup(t);
+  const excerpt = "a".repeat(99) + "😀";
+  await request(alice, { ...comment, body: excerpt + "tail" });
+  assert.equal((await request(alice, reply)).status, 429);
+  assert.equal((await request(bob, reply)).status, 204);
+  assert.equal((await request(bob, comment)).status, 429);
+  t.mock.timers.tick(10000);
+  assert.equal((await request(alice, { ...reply, id: 2 })).status, 204);
+  const { comments } = await (await request(null)).json();
+  assert.deepEqual(comments.map(row => row.replyTo), [
+    { id: 2, login: "snowstorm-121", excerpt: "response" },
+    { id: 1, login: "alice", excerpt }, null,
+  ]);
+  await request(alice, remove);
+  const state = await (await request(null)).json();
+  assert.deepEqual(state.comments[1].replyTo, { id: 1, login: null, excerpt: null });
+  assert.equal((await request(bob, reply)).status, 404);
+});
+
+test("comment and reply likes are private, per numeric ID and idempotent", async t => {
+  const { db, request, session, alice, bob } = setup(t);
+  await request(alice, comment);
+  await request(bob, reply);
+  const sameLogin = session(3, "alice");
+  for (const liked of [true, false]) assert.equal((await request(alice, { ...heart, liked })).status, 403);
+  for (const [auth, id, liked, likes] of [
+    [bob, 1, true, 1], [bob, 1, true, 1], [sameLogin, 1, true, 2],
+    [bob, 1, false, 1], [bob, 1, false, 1], [alice, 2, true, 1],
+  ]) {
+    const response = await request(auth, { ...heart, id, liked });
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), { likes, liked });
+  }
+  for (const auth of [null, alice, sameLogin]) {
+    const state = await (await request(auth)).json();
+    assert.equal(state.likes, 0);
+    assert.deepEqual(state.comments.map(row => [row.likes, row.liked]), [[1, auth === alice], [1, auth === sameLogin]]);
+  }
+  assert.equal((await request(alice, remove)).status, 204);
+  assert.deepEqual(db.prepare("SELECT comment_id FROM comment_likes").all().map(row => row.comment_id), [2]);
 });
