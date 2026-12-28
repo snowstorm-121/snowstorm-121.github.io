@@ -128,7 +128,7 @@
       time.dateTime = date.toISOString();
       row.append(avatar, element("strong", comment.login), time);
       if (comment.canDelete) row.append(button("删除", () => {
-        if (confirm("确定删除这条评论？")) return update({ action: "delete", id: comment.id });
+        if (!busy && confirm("确定删除这条评论？")) return update({ action: "delete", id: comment.id });
       }));
       const quote = comment.replyTo;
       if (quote) {
@@ -137,7 +137,7 @@
         row.append(strip);
       }
       row.append(element("p", comment.body));
-      const reply = button("回复", () => compose(comment));
+      const reply = button("回复", () => !busy && compose(comment));
       reply.className = "discussion-reply";
       reply.disabled = !data.user;
       const count = element("span");
@@ -176,7 +176,7 @@
     if (busy) return;
     busy = true;
     controls();
-    list.inert = true;
+    list.inert = !showLikes;
     retry.hidden = true;
     status.textContent = action ? "正在提交…" : "正在加载评论…";
     try {

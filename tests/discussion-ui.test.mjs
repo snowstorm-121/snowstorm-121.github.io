@@ -129,6 +129,34 @@ test("guests see deleted parent fallback, counts and disabled actions", async ()
   assert.ok(p.find("2", p.find("discussion-like")));
 });
 
+test("reply context only uses flex layout when visible", async () => {
+  const css = await readFile(new URL("../assets/discussion.css", import.meta.url), "utf8");
+  assert.match(css, /\.discussion-target:not\(\[hidden\]\)\s*\{\s*display:\s*flex/);
+  const p = page([older], "abc");
+  await p.ready;
+  const target = p.find("discussion-target");
+  assert.equal(target.hidden, true);
+  p.find("回复").click();
+  assert.equal(target.hidden, false);
+  p.find("取消回复").click();
+  assert.equal(target.hidden, true);
+});
+
+test("pending votes keep the list focusable and block competing actions", async () => {
+  const p = page([older, { likes: 3, liked: true }], "abc", () => assert.fail("unexpected prompt"));
+  await p.ready;
+  const list = p.find("section").children.find(node => node.children.includes(p.find("comment-30")));
+  const vote = p.find("discussion-like");
+  const pending = vote.click();
+  assert.equal(list.inert, false);
+  vote.click();
+  p.find("回复").click();
+  p.find("删除").click();
+  assert.ok(p.find("discussion-target").hidden);
+  await pending;
+  assert.equal(p.calls.length, 2);
+});
+
 test("self likes stay disabled, other replies toggle in place even for moderators", async () => {
   const p = page([member, older, { likes: 3, liked: true }, { likes: 2, liked: false }], "abc");
   await p.ready;

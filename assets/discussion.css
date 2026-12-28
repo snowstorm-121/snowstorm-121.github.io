@@ -78,7 +78,7 @@
   white-space: normal;
 }
 #discussion .discussion-quote { flex: 1 1 100%; }
-#discussion .discussion-target { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+#discussion .discussion-target:not([hidden]) { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 #discussion .discussion-target > span { flex: 1; }
 #discussion .discussion-target button { flex-shrink: 0; padding: 0 10px; }
 #discussion .discussion-comment :is(.discussion-like, .discussion-reply) { margin: 0; min-width: 44px; }
