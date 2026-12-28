@@ -294,3 +294,11 @@ test("publish keeps its theme contrast even when hover sticks after a tap", asyn
   const css = await readFile(new URL("../assets/discussion.css", import.meta.url), "utf8");
   assert.match(css, /#discussion \.discussion-publish:enabled:hover\s*\{\s*background: var\(--reading-ink\);\s*color: var\(--reading-surface\);/);
 });
+
+test("owners can restore hidden comments but cannot like or reply to them", async () => {
+  const p = page([{ ...member, user: { id: 131848509 }, comments: [{ ...comment, hidden: true }] }], "owner");
+  await p.ready;
+  assert.equal(p.find("回复").disabled, true);
+  assert.equal(p.find("discussion-like").disabled, true);
+  assert.equal(typeof p.find("恢复显示").click, "function");
+});

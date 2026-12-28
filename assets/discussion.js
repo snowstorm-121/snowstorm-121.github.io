@@ -226,12 +226,12 @@
       row.append(body);
       const reply = button("回复", () => !busy && compose(comment));
       reply.className = "discussion-reply";
-      reply.disabled = !data.user;
+      reply.disabled = !data.user || !!comment.hidden;
       const count = element("span");
       let selected;
       const vote = button("", () => update({ action: "commentLike", id: comment.id, liked: !selected }, null, showLikes));
       vote.className = "discussion-like";
-      vote.disabled = !data.user || data.user.id === comment.githubId;
+      vote.disabled = reply.disabled || data.user.id === comment.githubId;
       vote.append(icon(), count);
       function showLikes({ likes, liked }) {
         selected = liked;

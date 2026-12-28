@@ -13,9 +13,10 @@
 
   const section = path.split("/")[1];
   let key = "archive-bookmark:" + section;
-  let cloudMark, syncMark;
+  let cloudMark, syncMark, signedIn = false;
+  try { signedIn = !!sessionStorage.getItem("github.session"); } catch { /* Guest storage only. */ }
   function bookmark() {
-    if (syncMark) return cloudMark;
+    if (signedIn || syncMark) return cloudMark;
     try {
       const mark = JSON.parse(localStorage.getItem(key));
       if (typeof mark?.id === "string" && mark.id && typeof mark.chapter === "string" && mark.chapter) return mark;
@@ -125,6 +126,7 @@
       const button = element("button");
       button.type = "button";
       button.className = "archive-ribbon";
+      button.disabled = signedIn;
       ribbons.set(button, { id, chapter });
       button.addEventListener("click", async () => {
         const mark = bookmark();
@@ -147,6 +149,7 @@
     space.onload = () => window.readerSpace.article(url, meta, (mark, sync) => {
       cloudMark = mark;
       syncMark = sync;
+      for (const ribbon of ribbons.keys()) ribbon.disabled = false;
       refresh();
     });
     document.body.append(space);

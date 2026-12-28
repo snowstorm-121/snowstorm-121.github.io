@@ -11,7 +11,7 @@ const index = [
 ];
 const texts = { "/learning/中文.html": "文".repeat(160) + "<pYtorch> [示例]" };
 
-function page(pathname, body = () => texts, storage = new Map()) {
+function page(pathname, body = () => texts, storage = new Map(), token) {
   const requests = [];
   function createElement(tag) {
     return {
@@ -34,6 +34,7 @@ function page(pathname, body = () => texts, storage = new Map()) {
   const window = createElement("window");
   const done = vm.runInNewContext(source, {
     window, setTimeout() {}, clearTimeout() {},
+    sessionStorage: { getItem: () => token },
     localStorage: {
       getItem: key => storage.get(key) ?? null,
       setItem: (key, value) => storage.set(key, value),
@@ -47,7 +48,7 @@ function page(pathname, body = () => texts, storage = new Map()) {
       return { ok: true, json: () => url.endsWith("index.json") ? index : body() };
     },
   });
-  return { find, requests, done, window, headings, async search(value) {
+  return { root, find, requests, done, window, headings, async search(value) {
     const input = find("input");
     input.value = value;
     await input.input({});
@@ -185,4 +186,42 @@ test("unlisted pages, stale or foreign bookmarks and blocked storage stay safe",
   button.click();
   assert.equal(button["aria-pressed"], "false");
   assert.match(note.find("output").textContent, /无法/);
+});
+
+test("signed-in bookmarks wait for cloud sync without touching guest storage", async () => {
+  const storage = new Map();
+  const p = page(index[0].url, undefined, storage, "token");
+  await p.done;
+  const ribbon = p.headings[0].children[0];
+  assert.equal(ribbon.disabled, true);
+  const { window, root } = p;
+  let saved, failed = false;
+  const createElement = tag => ({
+    tag, children: [], setAttribute() {}, remove() {},
+    append(...nodes) { this.children.push(...nodes); },
+  });
+  const meta = root.children.find(el => el.className === "archive-reading-meta");
+  meta.after = tools => { meta.tools = tools; };
+  meta.closest = () => root;
+  vm.runInNewContext(await readFile(new URL("../assets/space.js", import.meta.url), "utf8"), {
+    window, sessionStorage: { getItem: () => "token" }, location: { hash: "" }, AbortSignal,
+    document: { createElement, addEventListener() {} },
+    async fetch(url, { body }) {
+      if (!failed) { failed = true; return { ok: false, status: 503 }; }
+      if (body) saved = JSON.parse(body);
+      return { ok: true, json: () => ({ reading: [] }) };
+    },
+  });
+  const loading = root.children.find(el => el.src === "/assets/space.js").onload();
+  assert.equal(ribbon.disabled, true);
+  await loading;
+  assert.equal(ribbon.disabled, true);
+  const retry = meta.tools.children[0];
+  assert.equal(retry.textContent, "重新同步");
+  retry.onclick();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(ribbon.disabled, false);
+  await ribbon.click();
+  assert.equal(saved.anchor, "开篇");
+  assert.equal(storage.size, 0);
 });

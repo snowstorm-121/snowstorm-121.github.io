@@ -176,13 +176,20 @@
       if (document.readyState === "complete") jump();
       else window.addEventListener("load",jump,{once:true});
     }
+    let writing = false;
     async function flush() {
       clearTimeout(timer);
-      if (pending == null || last === pending || session() !== token) return;
-      const value = pending;
-      pending = null;
-      try { await request({url,progress:value},true); last = value; }
-      catch { status.textContent = "阅读进度未同步"; }
+      timer = null;
+      if (writing) return;
+      writing = true;
+      while (timer == null && pending != null && session() === token) {
+        const value = pending;
+        pending = null;
+        if (value === last) continue;
+        try { await request({url,progress:value},true); last = value; }
+        catch { last = null; status.textContent = "阅读进度未同步"; }
+      }
+      writing = false;
     }
     window.addEventListener("scroll", () => {
       const {top,height} = extent();
