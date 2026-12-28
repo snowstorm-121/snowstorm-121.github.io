@@ -18,3 +18,15 @@ curl -i -H 'Origin: https://snowstorm-121.github.io' https://snowstorm-auth.2971
 Enter the secret at the hidden prompt. Verify the config returns 200 and only the public client ID before publishing the login button. Test sign-in, refresh and sign-out from the homepage.
 
 The worker discards GitHub credentials after fetching the public identity. The tab keeps a site session token in sessionStorage. D1 stores its hash, GitHub ID, login and 12-hour expiry. Logout deletes the session. Expired sessions are rejected and cleaned up on the next successful sign-in. This identity grants no journal access.
+
+## Public article discussions
+
+The worker bundles `assets/archive-index.json` at deployment. After adding, moving or retiring public articles, regenerate the index and redeploy this worker before publishing the new pages. Keep private journal entries out of the index. Use the canonical decoded article path as the thread key. URL changes do not migrate discussions automatically.
+
+Anyone can read comments and aggregate like counts. A valid site session is required to write. Comments are public plain text with a GitHub ID, username and timestamp. The author and site owner can delete a comment. The site owner is identified by numeric GitHub ID in `src/discussion.mjs`. Likes retain the GitHub ID until removed. The last posting time per GitHub ID is retained for throttling even after deletion.
+
+Apply `0002_discussion.sql` with the migration command above before deploying. Test writes against local D1 only. A read-only production check is
+
+```sh
+curl -fsS -H 'Origin: https://snowstorm-121.github.io' 'https://snowstorm-auth.2971234387.workers.dev/discussion?article=/research/tooltune/'
+```
