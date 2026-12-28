@@ -67,6 +67,7 @@ test("owner previews Markdown, creates and deletes a published article", async (
   p.cancel = false;
   await p.delete.onclick();
   assert.deepEqual(JSON.parse(p.calls[2].body), { action: "delete", version: 7, url: article.url });
+  assert.ok(p.calls.every(c => c.redirect === "error"));
   assert.ok(p.calls.every(c => c.headers.Authorization === "Bearer owner"));
   assert.equal(p.articles.children.length, 1);
 });
@@ -126,4 +127,18 @@ test("authorized deep link imports a hidden original and requires confirmation t
   await p.save.onclick();
   assert.equal(JSON.parse(p.calls[2].body).version, 5);
   assert.equal(p.view.hidden, false);
+});
+
+test("confirmed hide survives a failed list refresh and reopens the latest revision", async () => {
+  const hidden = { ...legacy, section: "learning", hidden: true, version: 1, body: null };
+  const p = await page([{ posts: [article] }, 204, 503, { post: hidden }]);
+  await p.articles.children.find(b => b.dataset.url === legacy.url).onclick();
+  await p.hide.onclick();
+  assert.equal(p.articles.children.length, 2);
+  const item = p.articles.children.find(b => b.dataset.url === legacy.url);
+  assert.match(item.children[0].textContent, /已下架/);
+  assert.match(p.status.textContent, /已下架.*刷新页面/);
+  await item.onclick();
+  assert.equal(p.restore.hidden, false);
+  assert.equal(p.calls.length, 4);
 });

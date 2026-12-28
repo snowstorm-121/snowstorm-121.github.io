@@ -10,7 +10,7 @@
     const token = sessionStorage.getItem("github.session");
     if (!token) throw 401;
     const response = await fetch("https://snowstorm-auth.2971234387.workers.dev/posts" + query, {
-      cache: "no-store", signal: AbortSignal.timeout(20000),
+      cache: "no-store", redirect: "error", signal: AbortSignal.timeout(20000),
       method: payload ? "POST" : "GET",
       headers: { Authorization: "Bearer " + token, ...(payload && { "Content-Type": "application/json" }) },
       body: payload && JSON.stringify(payload),
@@ -36,8 +36,9 @@
 
   async function refresh() {
     const { posts: online } = await request("?manage=1");
-    posts = new Map(originals);
-    for (const post of online) posts.set(post.url, post);
+    const next = new Map(originals);
+    for (const post of online) next.set(post.url, post);
+    posts = next;
   }
 
   function list() {
@@ -98,7 +99,7 @@
     return run(async () => {
       status("正在读取…");
       if (item) {
-        const post = item.version ? (await request("?" + new URLSearchParams({ manage: 1, url: item.url }))).post : item;
+        const post = item.version || item.hidden ? (await request("?" + new URLSearchParams({ manage: 1, url: item.url }))).post : item;
         const content = post.body ?? await window.originalMarkdown(post.url);
         posts.set(post.url, post);
         display({ ...post, body: content });
@@ -135,11 +136,17 @@
         display(result.post);
         status("已发布，可查看文章。");
       } else {
-        posts.delete(url);
+        if (action === "hide") {
+          try {
+            await refresh();
+          } catch {
+            posts.set(url, { ...current, hidden: true });
+            display();
+            return status("已下架。列表更新失败，请刷新页面。");
+          }
+        } else if (action === "restore") posts.set(url, originals.get(url));
+        else posts.delete(url);
         display();
-        if (action === "hide") await refresh();
-        if (action === "restore") posts.set(url, originals.get(url));
-        list();
         status({ hide: "已下架。", restore: "已恢复原文。", delete: "已删除。" }[action]);
       }
     });
