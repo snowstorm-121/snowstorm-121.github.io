@@ -40,6 +40,14 @@
     const index = await load("index").catch(() => []);
     const entry = index.find(item => item.url === path);
     if (!entry) return;
+    const styles = element("link");
+    styles.rel = "stylesheet";
+    styles.href = "/assets/discussion.css";
+    const discussion = element("script");
+    discussion.src = "/assets/discussion.js";
+    discussion.setAttribute("data-article", entry.url);
+    document.body.append(styles, discussion);
+
     const date = entry.updated.slice(0, 16).replace("T", " ");
     const meta = element("div", `最后修改 ${date} · ${entry.words} 字 · 预计阅读 ${entry.minutes} 分钟`);
     meta.className = "archive-reading-meta";

@@ -1,0 +1,71 @@
+#discussion {
+  --rule: color-mix(in srgb, var(--reading-line) 74%, transparent);
+  margin: 52px 0 32px;
+  padding: clamp(16px, 4vw, 32px);
+  border: 1px solid var(--rule);
+  border-radius: 20px;
+  background: linear-gradient(130deg, #fff2, transparent 70%), color-mix(in srgb, var(--reading-surface) 65%, transparent);
+  box-shadow: inset 0 1px #fff2, 0 14px 42px #0718290a;
+  backdrop-filter: blur(16px);
+  color: var(--reading-ink);
+  font: 15px/1.65 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  scroll-margin-top: 80px;
+}
+#discussion [hidden] { display: none; }
+#discussion .discussion-row, #discussion .discussion-comment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+#discussion .discussion-row { justify-content: space-between; }
+#discussion h2 {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  font: 600 22px/1.4 Georgia, "Songti SC", serif;
+  color: inherit;
+}
+#discussion :is(small, time, output, .discussion-row > span) {
+  font-size: 13px;
+  color: var(--reading-muted);
+}
+#discussion small, #discussion output:not(:empty) { display: block; margin: 12px 0; }
+#discussion :is(button, a) {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--rule);
+  border-radius: 24px;
+  background: transparent;
+  color: inherit;
+  font: 500 14px/1.5 system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+#discussion :is(button:enabled, a):hover { border-color: var(--reading-accent); }
+#discussion :is(button, a, textarea):focus-visible { outline: 2px solid var(--reading-accent); outline-offset: 3px; }
+#discussion button:disabled { cursor: default; color: var(--reading-muted); }
+#discussion svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.7; }
+#discussion [aria-pressed="true"] svg { fill: #d85465; stroke: #d85465; }
+#discussion textarea {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  margin: 18px 0 10px;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--reading-line);
+  background: var(--reading-surface);
+  color: inherit;
+  font: 16px/1.6 system-ui, sans-serif;
+  resize: vertical;
+}
+#discussion textarea + div button:enabled { background: var(--reading-ink); color: var(--reading-surface); }
+#discussion .discussion-comment { border-top: 1px solid var(--rule); margin: 20px 0; padding-top: 18px; }
+#discussion img { width: 34px; height: 34px; margin: 0; border-radius: 50%; }
+#discussion .discussion-comment button { margin-left: auto; padding: 0 8px; border: none; color: var(--reading-muted); }
+#discussion p { flex: 0 0 100%; margin: 4px 0 0; white-space: pre-wrap; font: inherit; color: inherit; }
