@@ -98,7 +98,8 @@
 #discussion .site-markdown > :last-child { margin-bottom: 0; }
 #discussion .site-markdown:not(:has(> *)) { white-space: pre-wrap; }
 #discussion .discussion-count { margin-left: auto; font-variant-numeric: tabular-nums; }
-#discussion .discussion-publish:enabled { background: var(--reading-ink); color: var(--reading-surface); }
+#discussion .discussion-publish:enabled,
+#discussion .discussion-publish:enabled:hover { background: var(--reading-ink); color: var(--reading-surface); }
 #discussion .discussion-comment { border-top: 1px solid var(--rule); margin-top: 22px; padding-top: 22px; }
 #discussion .discussion-comment > img { width: 34px; height: 34px; margin: 0; border-radius: 50%; }
 #discussion .discussion-comment > strong { min-width: 0; color: inherit; }

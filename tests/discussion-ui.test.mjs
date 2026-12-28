@@ -289,3 +289,8 @@ test("plain preview fallback returns to editable source when replying or copying
   assert.ok(!field.hidden && field.readOnly);
   assert.equal(field.value, "**copy**");
 });
+
+test("publish keeps its theme contrast even when hover sticks after a tap", async () => {
+  const css = await readFile(new URL("../assets/discussion.css", import.meta.url), "utf8");
+  assert.match(css, /#discussion \.discussion-publish:enabled:hover\s*\{\s*background: var\(--reading-ink\);\s*color: var\(--reading-surface\);/);
+});
