@@ -27,7 +27,7 @@ async function page(responses, token = "owner", search = "", storage = new Map()
   ui.window.renderMarkdown = (target, body, full) => { ui.previewArgs = [target, body, full]; };
   await vm.runInNewContext(source, {
     window: ui.window, document: { getElementById: id => ui[id], createElement: node },
-    URLSearchParams, AbortSignal, localStorage: {getItem:key=>storage.get(key),setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)},
+    URLSearchParams, AbortSignal, localStorage: {getItem:key=>storage.get(key) ?? null,setItem:(key,v)=>storage.set(key,v),removeItem:key=>storage.delete(key)},
     sessionStorage: { getItem: key => key === "github.session" && token },
     confirm: message => { ui.question = message; return !ui.cancel; },
     async fetch(url, options) {
@@ -172,3 +172,43 @@ test("history restores a draft without a write and keeps the latest version guar
   await p.save.onclick();
   assert.equal(JSON.parse(p.calls[4].body).version,7);
 });
+
+for (const action of ["edit", "publish", "undo", "discard"]) {
+  test("stale tab preserves another tab's draft on " + action, async () => {
+    const storage = new Map();
+    const existing = action === "undo";
+    const key = "studio.draft:" + (existing ? article.url : "new");
+    const tab = () => existing
+      ? page([{ posts: [article] }, { post: article }], "owner", "?url=" + encodeURIComponent(article.url), storage)
+      : page([{ posts: [] }, { post: article }], "owner", "", storage);
+    const first = await tab();
+    if (action !== "edit") {
+      first.title.value = "旧草稿";
+      first.body.value = "未发布";
+      first.body.oninput();
+    }
+    const second = await tab();
+    if (action === "discard") {
+      first.body.value = "更新";
+      first.body.oninput();
+    } else {
+      if (!second.draft.hidden) second.recover.onclick();
+      second.body.value = "更新";
+      second.body.oninput();
+    }
+    const latest = storage.get(key);
+    assert.equal(JSON.parse(latest).body, "更新");
+    const stale = action === "discard" ? second : first;
+    if (action === "discard") stale.discard.onclick();
+    else if (action === "publish") {
+      await stale.save.onclick();
+      assert.match(stale.status.textContent, /已发布/);
+    } else {
+      stale.title.value = existing ? article.title : "另一份";
+      stale.body.value = existing ? article.body : "编辑";
+      stale.body.oninput();
+    }
+    assert.equal(storage.get(key), latest);
+    assert.match(stale["draft-status"].textContent, /标签页/);
+  });
+}

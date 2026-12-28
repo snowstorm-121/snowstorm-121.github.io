@@ -76,11 +76,11 @@
     get("count").textContent = (dirty ? "未发布 · " : "") + body.value.length.toLocaleString() + " 字符";
   }
 
-  function display(post = { title: "", section: "learning", body: "" }) {
+  function display(post = { title: "", section: "learning", body: "" }, draftWarning) {
     current = post;
     timeline.hidden = true;
     get("history").hidden = !post.version;
-    checkDraft();
+    checkDraft(draftWarning);
     const legacy = originals.has(post.url);
     title.value = post.title;
     body.value = post.body;
@@ -135,10 +135,10 @@
       status("正在提交…");
       const result = await request("", payload);
       search.value = "";
-      clearDraft();
+      const warning = writeDraft(null);
       if (action === "save") {
         posts.set(result.post.url, result.post);
-        display(result.post);
+        display(result.post, warning);
         status("已发布，可查看文章。");
       } else {
         if (action === "hide") {
@@ -146,12 +146,12 @@
             await refresh();
           } catch {
             posts.set(url, { ...current, hidden: true });
-            display();
+            display(undefined, warning);
             return status("已下架。列表更新失败，请刷新页面。");
           }
         } else if (action === "restore") posts.set(url, originals.get(url));
         else posts.delete(url);
-        display();
+        display(undefined, warning);
         status({ hide: "已下架。", restore: "已恢复原文。", delete: "已删除。" }[action]);
       }
     });
@@ -160,24 +160,24 @@
   const draftKey = () => "studio.draft:" + (current.url || "new");
   const draftStatus = text => { get("draft-status").textContent = text; };
   const snapshot = () => ({ title: title.value, body: body.value, section: section.value });
-  let stored, previous;
-  function clearDraft() {
-    try { localStorage.removeItem(draftKey()); }
-    catch { draftStatus("无法清除本机草稿"); }
+  let stored, previous, draftRaw;
+  function writeDraft(next) {
+    try {
+      const key = draftKey();
+      if (localStorage.getItem(key) !== draftRaw)
+        return "其他标签页已更改本机草稿。" + (next === null ? "本页未清除草稿。" : "本页修改未保存，请复制保留。");
+      if (next === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, next);
+      draftRaw = next;
+    } catch { return next === null ? "无法清除本机草稿" : "本机存储不可用，请复制保留修改"; }
   }
 
   function saveDraft() {
     update();
     if (get("pages").dataset.mode === "split") window.renderMarkdown(rendered, body.value, true);
-    if (!dirty) {
-      clearDraft();
-      draftStatus("草稿仅保存在此浏览器");
-      return;
-    }
-    try {
-      localStorage.setItem(draftKey(), JSON.stringify({ ...snapshot(), time: Date.now(), version: current.version }));
-      draftStatus("草稿已存于此浏览器 · " + new Date().toLocaleTimeString("zh-CN"));
-    } catch { draftStatus("本机存储不可用，请复制保留修改"); }
+    const next = dirty ? JSON.stringify({ ...snapshot(), time: Date.now(), version: current.version }) : null;
+    const warning = writeDraft(next);
+    draftStatus(warning || (dirty ? "草稿已存于此浏览器 · " + new Date().toLocaleTimeString("zh-CN") : "草稿仅保存在此浏览器"));
   }
 
   function lockDraft(locked) {
@@ -187,11 +187,14 @@
     for (const id of ["save","upload","history","delete","restore","hide"]) get(id).disabled = locked;
   }
 
-  function checkDraft() {
+  function checkDraft(warning) {
     stored = null;
-    draftStatus("草稿仅保存在此浏览器");
-    try { stored = JSON.parse(localStorage.getItem(draftKey()) || "null"); }
-    catch { draftStatus("无法读取本机草稿"); }
+    draftRaw = undefined;
+    draftStatus(warning || "草稿仅保存在此浏览器");
+    try {
+      draftRaw = localStorage.getItem(draftKey());
+      stored = JSON.parse(draftRaw);
+    } catch { draftStatus("无法读取本机草稿"); }
     lockDraft(!!stored);
     if (stored) get("draft-info").textContent =
       (stored.version !== current.version ? "线上版本已变更 · " : "") +
@@ -209,8 +212,7 @@
   get("recover").onclick = () => { lockDraft(false); loadDraft(stored); };
   get("discard").onclick = () => {
     if (!confirm("丢弃本机草稿？此操作不可撤销。")) return;
-    clearDraft();
-    checkDraft();
+    checkDraft(writeDraft(null));
   };
 
   const timeline = get("timeline");
