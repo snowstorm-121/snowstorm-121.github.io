@@ -44,6 +44,7 @@
 
     function resetProfile() {
       clearTimeout(expiryTimer);
+      window.readerSpace?.profile(null);
       menu.hidden = true;
       studio.hidden = true;
       avatar.hidden = true;
@@ -71,6 +72,7 @@
       document.getElementById("account-name").textContent = "@" + user.login;
       avatar.src = "https://avatars.githubusercontent.com/u/" + user.id + "?s=64";
       avatar.hidden = false;
+      window.readerSpace?.profile(user);
       showMenu(false);
     }
 

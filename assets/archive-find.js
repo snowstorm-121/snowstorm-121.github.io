@@ -13,7 +13,9 @@
 
   const section = path.split("/")[1];
   let key = "archive-bookmark:" + section;
+  let cloudMark, syncMark;
   function bookmark() {
+    if (syncMark) return cloudMark;
     try {
       const mark = JSON.parse(localStorage.getItem(key));
       if (typeof mark?.id === "string" && mark.id && typeof mark.chapter === "string" && mark.chapter) return mark;
@@ -124,14 +126,30 @@
       button.type = "button";
       button.className = "archive-ribbon";
       ribbons.set(button, { id, chapter });
-      button.addEventListener("click", () => {
+      button.addEventListener("click", async () => {
         const mark = bookmark();
         const active = mark?.url === url && mark.id === id;
-        if (save(active ? null : { url, id, chapter })) refresh();
+        const next = active ? null : { url, id, chapter };
+        if (syncMark) {
+          for (const ribbon of ribbons.keys()) ribbon.disabled = true;
+          try {
+            await syncMark(next);
+            cloudMark = next;
+            refresh();
+          } catch { notice.textContent = "书签同步失败，请重试"; }
+          finally { for (const ribbon of ribbons.keys()) ribbon.disabled = false; }
+        } else if (save(next)) refresh();
       });
       heading.append(button);
     }
     refresh();
+    const space = script("/assets/space.js");
+    space.onload = () => window.readerSpace.article(url, meta, (mark, sync) => {
+      cloudMark = mark;
+      syncMark = sync;
+      refresh();
+    });
+    document.body.append(space);
     window.addEventListener("pageshow", event => { if (event.persisted) refresh(); });
     return;
   }

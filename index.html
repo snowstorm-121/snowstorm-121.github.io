@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="referrer" content="strict-origin">
+  <script defer src="./assets/space.js"></script>
   <script src="./assets/homepage/account.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07101c">
@@ -59,9 +60,11 @@
         <button type="button" id="account-toggle" disabled aria-controls="account-menu">
           <img id="account-avatar" alt="" width="22" height="22" hidden>
           <span id="account-label">GitHub 登录</span>
+          <span id="space-badge" hidden></span>
         </button>
         <div id="account-menu" hidden>
-          <strong id="account-name"></strong>
+          <div class="space-head"><span>MY SPACE</span><strong id="account-name"></strong></div>
+          <section id="space" aria-label="个人中心"></section>
           <a href="/studio/" id="account-studio" hidden>文章管理</a>
           <button type="button" id="account-logout">退出登录</button>
         </div>

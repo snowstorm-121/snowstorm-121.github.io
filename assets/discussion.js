@@ -208,6 +208,9 @@
       const time = element("time", date.toLocaleString("zh-CN", { dateStyle: "medium", timeStyle: "short" }));
       time.dateTime = date.toISOString();
       row.append(avatar, element("strong", comment.login), time);
+      for (const [flag, label] of [["pinned","置顶"],["featured","精选"],["hidden","仅站主可见"]]) {
+        if (comment[flag]) row.append(element("em", label));
+      }
       if (comment.canDelete) row.append(button("删除", () => {
         if (!busy && confirm("确定删除这条评论？")) return update({ action: "delete", id: comment.id });
       }));
@@ -238,6 +241,16 @@
       }
       showLikes(comment);
       row.append(vote, reply);
+      if (data.user?.id === 131848509) {
+        const manage = element("div");
+        manage.className = "moderate";
+        for (const [action, value, label] of [
+          ["pin", comment.pinned, comment.pinned ? "取消置顶" : "置顶"],
+          ["feature", comment.featured, comment.featured ? "取消精选" : "精选"],
+          ["hide", comment.hidden, comment.hidden ? "恢复显示" : "隐藏"],
+        ]) manage.append(button(label, () => update({ action, id: comment.id, value: !value })));
+        row.append(manage);
+      }
       list.append(row);
     }
   }
@@ -308,5 +321,12 @@
 
   const ready = update();
   if (location.hash === "#discussion") panel.scrollIntoView();
+  if (/^#comment-\d+$/.test(location.hash)) ready.then(async () => {
+    const find = () => document.getElementById(location.hash.slice(1));
+    while (!find() && data?.more && retry.hidden && !busy) await update(null, cursor);
+    const row = find();
+    if (row) { row.classList.add("located"); row.scrollIntoView({ block: "center" }); }
+    else panel.scrollIntoView();
+  });
   return ready;
 })();

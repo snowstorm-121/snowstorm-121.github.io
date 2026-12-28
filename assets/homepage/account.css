@@ -49,3 +49,50 @@
 }
 #account-studio[hidden] { display: none; }
 #account-studio:not([hidden]) { display: block; margin-top: 10px; padding: 9px 16px; text-align: center; border-radius: 20px; background: #8fc5d624; color: inherit; }
+
+#account-avatar:not([hidden]) { box-shadow: 0 0 0 2px #a8d8fc4d, 0 0 13px #98dfff66; }
+#space-badge:not([hidden]) { position: absolute; top: -5px; right: -5px; padding: 0 5px; min-width: 17px; border-radius: 20px; background: #ffd599; color: #1e3049; font: 600 11px/17px system-ui; }
+#account-menu:not([hidden]) {
+  --glass: #0f223b;
+  --tint: #a4dafa;
+  width: min(384px, 90vw);
+  max-width: none;
+  padding: 18px;
+  max-height: calc(100dvh - 120px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 24px;
+  background: radial-gradient(ellipse at top right, #8cd7ff20, transparent 52%), color-mix(in srgb, var(--glass) 98%, transparent);
+  backdrop-filter: blur(28px) saturate(130%);
+  box-shadow: inset 0 1px #ffffff2b, 0 24px 64px #00132a42;
+  font: 14px/1.5 system-ui, sans-serif;
+}
+[data-reading-theme="light"] #account-menu:not([hidden]) {
+  --glass: #f4f8fa;
+  --ink: #172c40;
+  --tint: #216185;
+  --line: #183e6029;
+  color: var(--ink);
+  color-scheme: light;
+}
+.space-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 15px; }
+.space-head span { color: var(--tint); font: 11px ui-monospace, monospace; letter-spacing: .18em; white-space: nowrap; }
+.space-head strong { font: 19px Georgia, serif; }
+.space-tabs { display: grid; grid-template-columns: repeat(5,1fr); padding: 4px; background: #83b9dc14; border-radius: 17px; }
+#account .space-tabs button { font: 12px/1.6 system-ui; background: none; border: none; padding: 7px 0; border-radius: 14px; }
+#account .space-tabs button:is([aria-pressed=true],:hover) { background: #8ac2ef33; color: var(--tint); }
+.space-tabs b { display: block; font: 21px/1.35 Georgia, serif; }
+.space-list { max-height: min(32dvh,300px); overflow-y: auto; scrollbar-width: thin; margin: 10px 0; }
+.space-list > div { padding: 10px 5px; border-bottom: 1px solid var(--line); }
+#space a { display: block; justify-self: stretch; text-align: left; text-decoration: none; padding: 4px 0; font-size: 13px; color: var(--tint); }
+#space a strong { display: block; padding-block: 3px; color: var(--ink); font: 600 15px/1.55 system-ui; }
+#space a:hover strong { color: var(--tint); }
+#space small { font-size: 12px; }
+#space progress { float: right; width: 30%; height: 5px; margin-top: 8px; accent-color: var(--tint); }
+#space [role=status]:not(:empty) { padding: 22px 0; font-size: 13px; text-align: center; }
+#space :is(.space-list, [role=status]) button { padding: 7px 12px; }
+#account-studio:not([hidden]), #account-logout { padding: 10px; font: 14px/1.5 system-ui; }
+@media (prefers-reduced-motion:no-preference) {
+  #account-menu:not([hidden]) { transform-origin: top right; animation: space-open .24s ease-out; }
+  @keyframes space-open { from { opacity: 0; transform: translateY(-5px) scale(.965); } }
+}

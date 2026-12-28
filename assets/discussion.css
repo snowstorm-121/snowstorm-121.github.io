@@ -130,3 +130,7 @@
   #discussion .discussion-comment time { font-size: 12px; }
   #discussion .discussion-row > span:first-child { flex-basis: 100%; }
 }
+#discussion .discussion-comment.located { background: var(--wash); border-radius: 12px; }
+#discussion .discussion-comment > em { color: var(--reading-accent); font: 600 12px system-ui; }
+#discussion .moderate { margin-left: auto; display: flex; flex-wrap: wrap; }
+#discussion .moderate button { border: none; padding-inline: 9px; font-size: 13px; color: var(--reading-muted); }
