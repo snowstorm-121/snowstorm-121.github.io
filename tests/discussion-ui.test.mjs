@@ -9,7 +9,7 @@ const comment = { id: 42, githubId: 3, login: "reader", createdAt: 1000, body: "
 const guest = { user: null, likes: 2, liked: false, total: 0, comments: [], more: false };
 const member = { ...guest, user: { id: 3, login: "reader" }, total: 2, comments: [comment], more: true };
 
-function page(responses, token) {
+function page(responses, token, confirm = () => true) {
   function createElement(tag) {
     return {
       tag, children: [], value: "",
@@ -17,12 +17,13 @@ function page(responses, token) {
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
       addEventListener(k, fn) { this[k] = fn; },
+      focus() { this.focused = true; },
       scrollIntoView() { this.scrolled = true; },
     };
   }
   const article = createElement("article");
   const calls = [];
-  const find = (key, el = article) => el.tag === key || el.textContent === key ? el :
+  const find = (key, el = article) => el.id === key || el.className === key || el.tag === key || el.textContent === key ? el :
     el.children?.map(child => find(key, child)).find(Boolean);
   const session = new Map([["github.session", token]]);
   const window = createElement("window");
@@ -30,7 +31,7 @@ function page(responses, token) {
     window,
     document: { createElement, createElementNS: (_, tag) => createElement(tag),
       currentScript: { dataset: { article: path } }, querySelector: () => article },
-    location: { hash: "#discussion", reload() { window.reloaded = true; } }, URLSearchParams, AbortSignal, confirm: () => true,
+    location: { hash: "#discussion", reload() { window.reloaded = true; } }, URLSearchParams, AbortSignal, confirm,
     sessionStorage: { getItem: k => session.get(k), removeItem: k => session.delete(k) },
     async fetch(url, options) {
       calls.push({ params: new URL(url).searchParams, ...options });
@@ -113,4 +114,89 @@ test("retry appends the failed page and only reads after a failed write", async 
   await p.find("重试").click();
   assert.equal(p.calls[4].method, "GET");
   assert.equal(p.calls[4].params.has("before"), false);
+});
+
+const reply = { ...comment, id: 30, githubId: 9, login: "other", body: "older", likes: 2, liked: false,
+  replyTo: { id: 12, login: "author", excerpt: "<script>text</script>" } };
+const older = { ...member, comments: [reply], more: false };
+
+test("guests see deleted parent fallback, counts and disabled actions", async () => {
+  const p = page([{ ...guest, comments: [{ ...reply, replyTo: { id: 12, login: null, excerpt: null } }] }]);
+  await p.ready;
+  assert.match(p.find("discussion-quote").textContent, /已删除/);
+  assert.equal(p.find("discussion-reply").disabled, true);
+  assert.equal(p.find("discussion-like").disabled, true);
+  assert.ok(p.find("2", p.find("discussion-like")));
+});
+
+test("self likes stay disabled, other replies toggle in place even for moderators", async () => {
+  const p = page([member, older, { likes: 3, liked: true }, { likes: 2, liked: false }], "abc");
+  await p.ready;
+  assert.equal(p.find("discussion-like").disabled, true);
+  await p.find("加载更多").click();
+  assert.match(p.find("discussion-quote").textContent, /回复 @author.*<script>text<\/script>/);
+  const like = p.find("discussion-like", p.find("comment-30"));
+  assert.equal(like.disabled, false);
+  for (const liked of [true, false]) {
+    await like.click();
+    assert.deepEqual(JSON.parse(p.calls.at(-1).body), { action: "commentLike", id: 30, liked });
+    assert.equal(like["aria-pressed"], String(liked));
+    assert.ok(p.find(liked ? "3" : "2", like));
+    assert.ok(p.find("older") && p.find(comment.body));
+  }
+  assert.equal(p.calls.length, 4);
+});
+
+test("reply to a reply protects drafts and clears context on success", async () => {
+  const p = page([older, 503, 204, member], "abc", () => false);
+  await p.ready;
+  const field = p.find("textarea");
+  field.value = "draft";
+  p.find("回复").click();
+  assert.ok(p.find("发表评论"));
+  assert.equal(field.value, "draft");
+  field.value = "";
+  p.find("回复").click();
+  assert.ok(field.focused);
+  assert.match(p.find("discussion-target").children[0].textContent, /@other.*older/);
+  field.value = " hi ";
+  field.input();
+  p.find("取消回复").click();
+  await p.find("发表回复").click();
+  assert.equal(field.value, " hi ");
+  await p.find("发表回复").click();
+  assert.deepEqual(JSON.parse(p.calls[2].body), { action: "reply", id: 30, body: "hi" });
+  assert.equal(field.value, "");
+  assert.ok(p.find("发表评论"));
+  assert.ok(p.find("discussion-target").hidden);
+});
+
+test("missing reply target keeps text without silently posting a top-level comment", async () => {
+  const p = page([older, 404, member], "abc");
+  await p.ready;
+  p.find("回复").click();
+  const field = p.find("textarea");
+  field.value = "keep";
+  field.input();
+  await p.find("发表回复").click();
+  assert.equal(field.value, "keep");
+  assert.ok(p.find("发表回复").disabled);
+  assert.match(p.find("output").textContent, /已删除/);
+  p.find("取消回复").click();
+  assert.equal(field.value, "");
+  assert.ok(p.find("发表评论").disabled);
+});
+
+test("an expired reply stays available to copy, with posting blocked", async () => {
+  const p = page([older, 401, guest], "expired");
+  await p.ready;
+  p.find("回复").click();
+  const field = p.find("textarea");
+  field.value = "copy me";
+  field.input();
+  await p.find("发表回复").click();
+  assert.equal(field.value, "copy me");
+  assert.ok(field.readOnly && p.find("发表回复").disabled);
+  assert.match(p.find("output").textContent, /复制/);
+  assert.equal(p.calls.at(-1).method, "GET");
 });

@@ -69,3 +69,18 @@
 #discussion img { width: 34px; height: 34px; margin: 0; border-radius: 50%; }
 #discussion .discussion-comment button { margin-left: auto; padding: 0 8px; border: none; color: var(--reading-muted); }
 #discussion p { flex: 0 0 100%; margin: 4px 0 0; white-space: pre-wrap; font: inherit; color: inherit; }
+#discussion .discussion-quote, #discussion .discussion-target > span {
+  min-width: 0;
+  padding: 5px 12px;
+  border-left: 2px solid var(--reading-accent);
+  color: var(--reading-muted);
+  font-size: 13px;
+  white-space: normal;
+}
+#discussion .discussion-quote { flex: 1 1 100%; }
+#discussion .discussion-target { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
+#discussion .discussion-target > span { flex: 1; }
+#discussion .discussion-target button { flex-shrink: 0; padding: 0 10px; }
+#discussion .discussion-comment :is(.discussion-like, .discussion-reply) { margin: 0; min-width: 44px; }
+#discussion .discussion-like svg { width: 16px; height: 16px; }
+#discussion .discussion-comment button:enabled:hover { color: var(--reading-accent); }
