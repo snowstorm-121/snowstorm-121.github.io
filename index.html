@@ -340,7 +340,6 @@
                       <circle cx="6" cy="14" r="1"/><circle cx="64" cy="53" r=".7"/><circle cx="132" cy="32" r="1.5"/><circle cx="167" cy="69" r=".9"/>
                     </pattern>
                     <path id="rail-cloud" d="M0 0l55-5 10-6 20-2 21-12 24 1 21 13 54 6 53 1-105 3-31 5-70 1zM16 10h101l-36 3z"/>
-                    <path id="rail-birds" d="M0 6q6-2 10 4 1-6 9-8m10 17q4-1 7 3 2-5 7-6M57 0q6 0 9 5 4-7 12-7" stroke="currentColor" stroke-width="2" fill="none"/>
                     <g id="rail-pine">
                       <path d="M-2 0v-68l-23 12 17-20-11 3 13-16-7 3 13-31 12 31-7-3 12 17-10-4 17 19-20-10L3 0z"/>
                       <path d="M0-65l29 26-14-3 20 16-35-9-35 10 19-21-12 3z"/>
@@ -394,9 +393,13 @@
                       <path stroke="#ffc585" stroke-width="2" stroke-dasharray="2 5 3 8" d="M3 5H24M4 10H35M18 19H32"/>
                       <path stroke="#839bd6" stroke-width="2" stroke-dasharray="4 4" d="M6 15H32M29 5H35"/>
                     </pattern>
-                    <g id="rail-shimmer" fill="currentColor">
-                      <path d="M-21 0H22L-6 2ZM-10 4H15L19 6H-17ZM-25 9H6L10 11H-13ZM-5 14H22L4 16ZM-11 20H7L1 22H-15ZM-4 26H21L-1 28ZM-13 33H7L-6 35ZM-2 41H12L1 42Z"/>
+                    <g id="rail-ferry">
+                      <path fill="#152343" d="M2274 214L2378 211L2367 224H2284ZM2292 214V204H2352L2360 214ZM2306 204V198H2334V204ZM2312 198V190H2314V198Z"/>
+                      <path stroke="#ffde88" stroke-dasharray="5 3" stroke-width="4" d="M2296 209H2353M2309 201H2333"/>
+                      <path stroke="#f5804e" stroke-width="2" d="M2282 220H2369"/>
                     </g>
+                    <path id="rail-ripple" d="M-21 0H22L-6 2ZM-25 9H6L10 11H-13ZM-11 20H7L1 22H-15ZM-13 33H7L-6 35Z"/>
+                    <path id="rail-spark" d="M-10 4H15L19 6H-17ZM-5 14H22L4 16ZM-4 26H21L-1 28ZM-2 41H12L1 42Z"/>
                     <pattern id="rail-truss" width="64" height="34" patternUnits="userSpaceOnUse" y="157">
                       <path fill="none" stroke="#222e51" stroke-width="3" d="M0 0v26L16 0l16 26L48 0l16 26V0H0v26h64M32 0v26"/>
                       <path fill="#ffd686" d="M0 2h64v2H0z"/>
@@ -423,8 +426,20 @@
                       <use href="#rail-cloud" transform="translate(851 55) scale(-1.2 .7)"/>
                       <use href="#rail-cloud" x="922" y="86"/><use href="#rail-cloud" x="1255" y="74"/>
                     </g>
-                    <use href="#rail-birds" x="190" y="45" color="#8f4c54"/>
-                    <use href="#rail-birds" x="955" y="43" color="#ffe5b6"/>
+                    <g transform="translate(200 45)" stroke="#8f4c54" stroke-width="2" fill="none">
+                      <g class="rail-flock">
+                        <path class="rail-bird" d="M0 6q6-2 10 4 1-6 9-8"/>
+                        <path class="rail-bird" d="M29 19q4-1 7 3 2-5 7-6"/>
+                        <path class="rail-bird" d="M57 0q6 0 9 5 4-7 12-7"/>
+                      </g>
+                    </g>
+                    <g transform="translate(1160 39)" stroke="#ffe5b6" stroke-width="2" fill="none">
+                      <g class="rail-flock">
+                        <path class="rail-bird" d="M0 6q6-2 10 4 1-6 9-8"/>
+                        <path class="rail-bird" d="M29 19q4-1 7 3 2-5 7-6"/>
+                        <path class="rail-bird" d="M57 0q6 0 9 5 4-7 12-7"/>
+                      </g>
+                    </g>
                   </g>
                   <g data-travel="1280">
                     <path fill="#95566a" opacity=".42" d="M0 113l95-31 19 7 55-22 104 56 63-20 93 33 75-7 91-31 28 4 92-47 65 51 46 8 123-59 59 27 43-7 76 49 165-54 22 6 48-27 138 82 82-17 155 33 135-50 116 19 77-42 117 44V260H0z"/>
@@ -493,16 +508,37 @@
                     <path stroke="#ffdc91" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 31" d="M1900 153h900"/>
                     <use href="#rail-pier" x="1984"/><use href="#rail-pier" x="2112"/><use href="#rail-pier" x="2240"/><use href="#rail-pier" x="2368"/><use href="#rail-pier" x="2496"/><use href="#rail-pier" x="2624"/><use href="#rail-pier" x="2752"/>
                     <path stroke="#f8b9a4" opacity=".66" stroke-width="1.5" stroke-dasharray="45 15 8 25 18 12" d="M1990 192H2800M2010 201h718m-670 14h712m-571 16h601"/>
-                    <g color="#ffb060">
-                      <use href="#rail-shimmer" x="2090" y="191"/><use href="#rail-shimmer" x="2220" y="195"/>
-                      <use href="#rail-shimmer" transform="translate(2344 192) scale(1.7 1.2)"/>
-                      <use href="#rail-shimmer" x="2449" y="193"/><use href="#rail-shimmer" x="2483" y="197"/>
-                      <use href="#rail-shimmer" x="2629" y="195"/><use href="#rail-shimmer" x="2740" y="193"/>
+                    <g fill="#ffb060">
+                      <g transform="translate(2090 191)" style="--phase: -1s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
+                      <g transform="translate(2220 195)" style="--phase: -2.5s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
+                      <g transform="translate(2344 192) scale(1.7 1.2)" style="--phase: -0.4s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
+                      <g transform="translate(2449 193)" style="--phase: -1.8s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
+                      <g transform="translate(2483 197)" style="--phase: -3s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
+                      <g transform="translate(2629 195)" style="--phase: -1.3s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
+                      <g transform="translate(2740 193)" style="--phase: -0.7s">
+                        <use class="rail-glint" href="#rail-ripple"/><use class="rail-glint" href="#rail-spark"/>
+                      </g>
                     </g>
-                    <path fill="#ffeabd" d="M2240 229L2386 223L2373 227ZM2297 233L2354 230L2342 234Z"/>
-                    <path fill="#152343" d="M2274 214L2378 211L2367 224H2284ZM2292 214V204H2352L2360 214ZM2306 204V198H2334V204ZM2312 198V190H2314V198Z"/>
-                    <path stroke="#ffde88" stroke-dasharray="5 3" stroke-width="4" d="M2296 209H2353M2309 201H2333"/>
-                    <path stroke="#f5804e" stroke-width="2" d="M2282 220H2369"/>
+                    <g class="rail-ship">
+                      <path class="rail-wake" fill="#ffeabd" d="M2240 229L2386 223L2373 227ZM2297 233L2354 230L2342 234Z"/>
+                      <use href="#rail-ferry"/>
+                    </g>
+                    <g class="rail-ship">
+                      <path class="rail-wake" fill="#ffeabd" d="M2240 229L2386 223L2373 227ZM2297 233L2354 230L2342 234Z"/>
+                      <use href="#rail-ferry"/>
+                    </g>
                   </g>
                   <g data-travel="3500" fill="#14243c">
                     <path d="M0 226q130-32 260 2t300-8l120 6 204-21 397 35 413-6 63-12 330 16 196-4 285-14 574 18 536-28 235 35 170-9 315 8 205-41v72H0z"/>
@@ -523,6 +559,7 @@
                 <input id="rail-progress" type="range" min="0" max="100" step="0.1" value="0" aria-label="Journey from Beijing to Wuhan">
                 Wuhan
                 <button id="rail-play" type="button">Play</button>
+                <button id="rail-ambient" type="button">Pause scenery</button>
               </figcaption>
             </figure>
           </div>

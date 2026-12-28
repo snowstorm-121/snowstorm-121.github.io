@@ -689,6 +689,47 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
 }
 .rail-window svg { display: block; width: 100%; height: auto; aspect-ratio: 800 / 260; min-height: 156px; }
 .rail-dusk { opacity: var(--dusk, 0); }
+@media (prefers-reduced-motion: no-preference) {
+  .rail-flock { animation: rail-flight 8s ease-in-out infinite alternate; }
+  .rail-window g:last-child > .rail-flock { animation-duration: 9s; animation-delay: -5s; }
+  .rail-bird {
+    transform-box: fill-box;
+    transform-origin: center bottom;
+    vector-effect: non-scaling-stroke;
+    animation: rail-wings 2.8s ease-in-out infinite;
+  }
+  .rail-bird:nth-child(2) { animation-duration: 3.3s; animation-delay: -1.4s; }
+  .rail-bird:nth-child(3) { animation-duration: 2.5s; animation-delay: -.6s; }
+  .rail-ship { animation: rail-sail 64s linear -24s infinite; }
+  .rail-ship + .rail-ship { animation-delay: -56s; }
+  .rail-ship use { animation: rail-bob 2.2s ease-in-out infinite alternate; }
+  .rail-wake { animation: rail-wave 1.7s ease-in-out infinite alternate; }
+  .rail-glint { animation: rail-wave 2.3s ease-in-out var(--phase) infinite alternate; }
+  .rail-glint + .rail-glint { animation-direction: alternate-reverse; animation-duration: 1.6s; }
+  .rail-window :is(.rail-flock, .rail-bird, .rail-ship, .rail-ship use, .rail-wake, .rail-glint) {
+    animation-play-state: var(--rail-motion, paused);
+  }
+}
+@keyframes rail-flight {
+  from { transform: translate(-28px, 8px); }
+  to { transform: translate(36px, -12px); }
+}
+@keyframes rail-wings {
+  12%, 36% { transform: translateY(2px) scaleY(-.55); }
+  24%, 48% { transform: translateY(-2px) scaleY(1.2); }
+  72% { transform: translate(-4px, -4px) scaleY(.65); }
+}
+/* Stagger crossings so the next ferry arrives before the first leaves the phone crop. */
+@keyframes rail-sail {
+  from { transform: translateX(-180px); opacity: 0; }
+  14%, 86% { opacity: 1; }
+  to { transform: translateX(340px); opacity: 0; }
+}
+@keyframes rail-bob { to { transform: translateY(1.6px); } }
+@keyframes rail-wave {
+  from { transform: translate(3px, -1px); opacity: .95; }
+  to { transform: translate(-7px, 2px); opacity: .42; }
+}
 .rail-journey figcaption {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -698,16 +739,22 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
   font: 15px Georgia, serif;
   color: var(--muted);
 }
-#rail-play {
-  width: 68px;
-  min-height: 38px;
+#rail-ambient {
+  grid-column: 1 / -1;
+  justify-self: end;
+  margin-top: -6px;
+  padding: 5px 10px;
+  font: 14px Georgia, serif;
+}
+#rail-play { width: 68px; min-height: 38px; }
+.rail-journey button {
   border: 1px solid var(--line);
   border-radius: 24px;
   color: var(--accent);
   background: transparent;
   cursor: pointer;
 }
-#rail-play:hover { border-color: currentColor; }
+.rail-journey button:hover { border-color: currentColor; }
 #rail-progress {
   width: 100%;
   min-width: 0;
@@ -1130,7 +1177,7 @@ a:active, button:active { transform: translateY(1px); }
   #music-panel, #music-track-list, .music-cover-orbit, #music-cover, .music-panel-mood, .music-lyrics, .music-lyrics button { animation: none !important; transition: none !important; }
   #music-panel.is-track-transitioning :is(.music-track-title, .music-track-artist), .music-lyrics.is-lyric-transitioning button { animation: none !important; transform: none !important; }
   .archive-summary, .archive-preview { transition: none !important; transform: none !important; }
-  #postcard-motion { display: none; }
+  #postcard-motion, #rail-ambient, .rail-ship + .rail-ship { display: none; }
   .caret { display: none; }
   .pointer-glass, .archive-card, .education-entry, .social-links a, .social-links button, .story-section, .story-section > .section-inner, .page-backdrop::before, .page-backdrop::after, .spectrum-bar { transform: none !important; }
 }

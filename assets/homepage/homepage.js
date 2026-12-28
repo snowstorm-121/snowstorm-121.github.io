@@ -1767,7 +1767,22 @@ function setupRailJourney() {
   const play = journey.querySelector("#rail-play");
   const slider = journey.querySelector("#rail-progress");
   const layers = journey.querySelectorAll("[data-travel]");
+  const ambient = journey.querySelector("#rail-ambient");
   let frame, start;
+  let visible = typeof IntersectionObserver !== "function";
+  let sceneryPaused = false;
+
+  function syncScenery() {
+    const running = visible && !document.hidden && !sceneryPaused;
+    journey.style.setProperty("--rail-motion", running ? "running" : "paused");
+  }
+
+  ambient.onclick = () => {
+    sceneryPaused = !sceneryPaused;
+    ambient.textContent = sceneryPaused ? "Resume scenery" : "Pause scenery";
+    syncScenery();
+  };
+  syncScenery();
 
   function paint(percent) {
     const position = percent / 100;
@@ -1805,11 +1820,14 @@ function setupRailJourney() {
   };
   if (typeof IntersectionObserver === "function") {
     new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) pause();
+      visible = entry.isIntersecting;
+      if (!visible) pause();
+      syncScenery();
     }).observe(journey);
   }
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) pause();
+    syncScenery();
   });
   paint(slider.value);
 }

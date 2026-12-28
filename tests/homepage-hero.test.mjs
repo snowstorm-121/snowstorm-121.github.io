@@ -2617,3 +2617,47 @@ test("the illustrated rail journey can scrub, pause offscreen and replay", () =>
   button.onclick();
   assert.equal(tick, null);
 });
+
+test("scenery runs independently and remembers a manual pause across visibility changes", () => {
+  assert.match(html, /id="rail-ambient" type="button">Pause scenery/);
+  assert.equal(html.split('class="rail-flock"').length - 1, 2);
+  assert.equal(html.split('class="rail-bird"').length - 1, 6);
+  for (const name of ["rail-flock", "rail-bird", "rail-ship", "rail-wake", "rail-glint"]) {
+    assert.ok(html.includes('class="' + name + '"'));
+    assert.ok(styles.includes("." + name));
+  }
+  let observe, visibility;
+  const ambient = {}, properties = {};
+  const journey = {
+    querySelector: s => s === "#rail-ambient" ? ambient : { value: 100 },
+    querySelectorAll: () => [],
+    style: { setProperty(k, v) { properties[k] = v; } },
+  };
+  const document = {
+    querySelectorAll: () => [journey],
+    addEventListener(name, callback) { if (name === "visibilitychange") visibility = callback; },
+  };
+  vm.runInNewContext(script.slice(script.indexOf("function setupRailJourney()")), {
+    document, cancelAnimationFrame() {},
+    IntersectionObserver: class { constructor(callback) { observe = callback; } observe() {} },
+  });
+  const state = () => properties["--rail-motion"];
+  observe([{ isIntersecting: true }]);
+  assert.equal(state(), "running");
+  ambient.onclick();
+  assert.equal(ambient.textContent, "Resume scenery");
+  observe([{ isIntersecting: false }]);
+  observe([{ isIntersecting: true }]);
+  assert.equal(state(), "paused");
+  ambient.onclick();
+  assert.equal(state(), "running");
+  document.hidden = true;
+  visibility();
+  assert.equal(state(), "paused");
+  observe([{ isIntersecting: false }]);
+  document.hidden = false;
+  visibility();
+  assert.equal(state(), "paused");
+  observe([{ isIntersecting: true }]);
+  assert.equal(state(), "running");
+});
