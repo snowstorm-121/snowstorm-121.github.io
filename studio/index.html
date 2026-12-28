@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#f4f0e9">
+  <title>写作室 · Snowstorm</title>
+  <script src="/assets/reading-theme.js"></script>
+  <link rel="stylesheet" href="/assets/reading-theme.css">
+  <link rel="stylesheet" href="/assets/markdown.css">
+  <link rel="stylesheet" href="/assets/studio.css">
+  <script defer src="/assets/vendor/markdown-it.js"></script>
+  <script defer src="/assets/markdown.js"></script>
+  <script defer src="/assets/vendor/turndown.js"></script>
+  <script defer src="/assets/vendor/turndown-plugin-gfm.js"></script>
+  <script defer src="/assets/original.js"></script>
+  <script defer src="/assets/studio.js"></script>
+</head>
+<body>
+  <header>
+    <a href="/" lang="en">Snowstorm</a>
+    <h1>写作室</h1>
+    <button data-reading-theme-toggle aria-label="切换阅读模式">昼<span class="reading-theme-tide" aria-hidden="true"></span>夜</button>
+  </header>
+  <p id="status" role="status">正在核验作者身份…</p>
+  <a href="/" id="home">返回首页登录</a>
+  <main id="studio" hidden>
+    <aside>
+      <div class="row">
+        <h2>文章 <span id="total"></span></h2>
+        <button id="new">＋ 新建</button>
+      </div>
+      <input id="search" type="search" aria-label="搜索文章" placeholder="搜索标题或路径">
+      <nav id="articles" aria-label="文章目录"></nav>
+    </aside>
+    <section aria-label="编辑文章" id="editor">
+      <div class="row">
+        <select id="section" aria-label="所属分区">
+          <option value="learning">学习 · 星野问津</option>
+          <option value="research">研究 · 烛微观澜</option>
+        </select>
+        <a id="view" target="_blank" rel="noopener" hidden>查看文章 ↗</a>
+      </div>
+      <input id="title" aria-label="文章标题" maxlength="120" placeholder="文章标题">
+      <p id="warning" hidden>原文件会保留。转为 Markdown 后复杂排版和交互可能丢失，请预览核对。下架只影响展示，原文件仍可访问。</p>
+      <div class="row modes">
+        <button id="edit" aria-pressed="true">编辑</button>
+        <button id="preview" aria-pressed="false">预览</button>
+        <span id="count"></span>
+      </div>
+      <textarea id="body" aria-label="Markdown 正文" placeholder="用 Markdown 写下正文…" maxlength="200000"></textarea>
+      <article id="rendered" class="site-markdown" tabindex="0" aria-label="正文预览" hidden></article>
+      <div class="row actions">
+        <button id="hide" hidden>下架</button>
+        <button id="restore" hidden>恢复原文</button>
+        <button id="delete" hidden>删除文章</button>
+        <button id="save">发布文章</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
