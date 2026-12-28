@@ -7,7 +7,7 @@
   let callback;
   if (params.has("state") && (params.has("code") || params.has("error"))) {
     callback = { state: params.get("state"), code: params.get("code"), error: params.get("error") };
-    for (const key of ["code", "state", "error", "error_description", "error_uri"]) params.delete(key);
+    for (const key of ["code", "state", "error", "error_description", "error_uri", "iss"]) params.delete(key);
     history.replaceState(history.state, "", url);
   }
 

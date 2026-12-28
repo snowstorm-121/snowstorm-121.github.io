@@ -42,10 +42,10 @@ function page(query = "", items = {}, responses = []) {
 }
 
 test("login requests config only on click and sends an independent S256 challenge without scopes", async () => {
-  const p = page("?code=unrelated", {}, [Response.json({ clientId: "app" })]);
+  const p = page("?code=unrelated&iss=keep", {}, [Response.json({ clientId: "app" })]);
   await p.document.DOMContentLoaded();
   assert.equal(p.requests.length, 0);
-  assert.equal(p.location.href, home + "?code=unrelated");
+  assert.equal(p.location.href, home + "?code=unrelated&iss=keep");
   await p.elements["account-toggle"].click();
   assert.equal(p.requests[0].url, api + "/config");
   const pending = JSON.parse(p.storage.get("github.pending"));
@@ -65,7 +65,7 @@ function pending(age = 0) {
 }
 
 test("callback is cleaned before DOM ready, exchanged once, and logout requires confirmation", async () => {
-  const p = page("?code=abc&state=" + state + "&keep=1#archive", pending(), [
+  const p = page("?code=abc&state=" + state + "&iss=https%3A%2F%2Fgithub.com&keep=1#archive", pending(), [
     Response.json({ user, expiresAt: Date.now() + 5000, token: "session" }), Response.error(), new Response(null, { status: 204 }),
   ]);
   assert.equal(p.location.href, home + "?keep=1#archive");
