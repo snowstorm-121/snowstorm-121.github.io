@@ -2564,6 +2564,21 @@ test("submarine follows the curved route and changes habitats before arrival", (
   assert.equal(runtime.animationFrameCount(), 0);
 });
 
+test("the rail window keeps distinct three- and five-tier landmarks in the phone crop", () => {
+  const scene = html.split('<g data-travel="2000">')[1].split('<g data-travel="3500"')[0];
+  for (const [id, center, tier, count] of [
+    ["rail-temple", 400, "rail-cobalt-roof", 3],
+    ["rail-yellow-crane", 2400, "rail-golden-story", 5],
+  ]) {
+    const building = scene.split(`id="${id}"`)[1]?.split("</g>")[0];
+    assert.ok(building, id);
+    const x = Number(building.match(/translate\((\d+)/)[1]);
+    assert.ok(Math.abs(x - center) <= 70, id);
+    assert.equal(building.split(`href="#${tier}"`).length - 1, count);
+  }
+  assert.equal(scene.split('href="#rail-bridgehead"').length - 1, 2);
+});
+
 test("the illustrated rail journey can scrub, pause offscreen and replay", () => {
   assert.match(html, /School of Artificial Intelligence and Automation[\s\S]*?class="rail-journey"[\s\S]*?id="rail-progress" type="range"/);
   let tick, observe;

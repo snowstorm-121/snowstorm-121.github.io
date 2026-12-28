@@ -322,16 +322,16 @@
             </div>
             <figure class="rail-journey" aria-label="An illustrated academic journey">
               <div class="rail-window">
-                <svg viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A train window looking out over Beijing’s temple roofs, mountain fields and Wuhan’s Yangtze River Bridge at twilight">
+                <svg viewBox="0 0 800 260" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A train window looking out over Beijing’s Temple of Heaven, mountain fields and Wuhan’s Yellow Crane Tower and Yangtze River Bridge at twilight">
                   <defs>
                     <linearGradient id="rail-dawn" x2="0" y2="1">
-                      <stop stop-color="#df7875"/><stop offset=".35" stop-color="#ffb47d"/><stop offset=".62" stop-color="#ffe8ab"/>
+                      <stop stop-color="#d97576"/><stop offset=".35" stop-color="#ffb47d"/><stop offset=".62" stop-color="#ffe8ab"/>
                     </linearGradient>
                     <linearGradient id="rail-night" x2="0" y2="1">
-                      <stop stop-color="#192552"/><stop offset=".32" stop-color="#736397"/><stop offset=".55" stop-color="#f4978c"/><stop offset=".75" stop-color="#ffcc91"/>
+                      <stop stop-color="#192552"/><stop offset=".32" stop-color="#575296"/><stop offset=".55" stop-color="#f4978c"/><stop offset=".75" stop-color="#ffcc91"/>
                     </linearGradient>
                     <linearGradient id="rail-river" x2="0" y2="1">
-                      <stop stop-color="#e69a90"/><stop offset=".42" stop-color="#716994"/><stop offset="1" stop-color="#243f69"/>
+                      <stop stop-color="#ae7292"/><stop offset=".42" stop-color="#474a83"/><stop offset="1" stop-color="#243f69"/>
                     </linearGradient>
                     <radialGradient id="rail-halo">
                       <stop stop-color="#fff9b8"/><stop offset="1" stop-color="#ffb453" stop-opacity="0"/>
@@ -348,50 +348,82 @@
                     <g id="rail-grove">
                       <use href="#rail-pine" transform="translate(-31 0) scale(.58)"/><use href="#rail-pine"/><use href="#rail-pine" transform="translate(26 0) scale(.74)"/>
                     </g>
-                    <g id="rail-eave">
-                      <path fill="#ae4d40" d="M-63 0H63V32H-63z"/>
-                      <path stroke="#542f40" stroke-width="12" stroke-dasharray="9 3" d="M-57 18H57"/>
-                      <path stroke="#ffcf75" stroke-width="5" stroke-dasharray="6 6" d="M-56 14H56"/>
-                      <path fill="#2d3850" stroke="#ffca78" stroke-width="2" d="M-89-10Q-57-3 0-34 57-3 89-10L78 2Q0 14-78 2z"/>
-                      <path fill="none" stroke="#966067" stroke-width="3" d="M-78-4Q0 6 78-4"/>
+                    <linearGradient id="rail-glaze">
+                      <stop stop-color="#152344"/><stop offset=".42" stop-color="#144883"/><stop offset=".82" stop-color="#3084b3"/><stop offset="1" stop-color="#f7bd82"/>
+                    </linearGradient>
+                    <g id="rail-cobalt-roof">
+                      <path fill="#153452" d="M-91 0Q0 9 91 0L69 13Q0 24-69 13Z"/>
+                      <path fill="none" stroke="#38a59f" stroke-width="7" d="M-74 7Q0 19 74 7"/>
+                      <path fill="none" stroke="#ffe193" stroke-width="4" stroke-dasharray="3 4 6 4" d="M-74 7Q0 19 74 7"/>
+                      <path fill="url(#rail-glaze)" stroke="#ffcd79" stroke-width="1.5" d="M-92 0Q-30-9 0-36Q30-9 92 0C78 10-78 10-92 0Z"/>
+                      <path fill="none" stroke="#b8eafa" opacity=".37" d="M-79 1Q-30-7 0-36Q28-9 79 1M-61 3Q-26-6 0-36Q23-7 61 3M-40 5Q-13-7 0-36Q14-6 40 5M-19 6L0-36 19 6M0-36V6"/>
+                      <path stroke="#152445" stroke-dasharray="2 3" stroke-width="3" fill="none" d="M-85 3Q0 15 85 3"/>
                     </g>
-                    <g id="rail-temple">
-                      <path fill="#fff0ad" d="M-106 0h212v-9h-13v-10H80v-12H-80v12h-13v10h-13z"/>
-                      <use href="#rail-eave" y="-60"/><use href="#rail-eave" transform="translate(0 -83) scale(.81)"/>
-                      <use href="#rail-eave" transform="translate(0 -101) scale(.65)"/>
-                      <path fill="#24344b" stroke="#ffd582" stroke-width="1.6" d="M-59-106Q-12-117 0-146 12-117 59-106Q0-99-59-106z"/>
-                      <path stroke="#ffcf71" stroke-width="4" d="M0-144v-16"/><circle cy="-149" r="5" fill="#ffe494"/>
+                    <g id="rail-marble">
+                      <path fill="#d8adb0" d="M-110 0Q0 9 110 0V11Q0 23-110 11Z"/>
+                      <path fill="none" stroke="#fff4d6" stroke-width="3" d="M-110-5Q0 5 110-5M-110 1Q0 11 110 1"/>
+                      <path fill="none" stroke="#fffae7" stroke-width="11" stroke-dasharray="3 7" d="M-110-2Q0 8 110-2"/>
                     </g>
-                    <pattern id="rail-roofs" width="142" height="52" patternUnits="userSpaceOnUse">
-                      <path d="M0 32h142v20H0z" fill="#893e44"/><path fill="#412f47" stroke="#eb9b6d" d="M-6 35Q12 32 22 11h78q8 15 42 24zM65 53l14-13h48l18 13"/>
+                    <pattern id="rail-roofs" width="134" height="54" patternUnits="userSpaceOnUse">
+                      <path fill="#97444b" d="M0 0h134v54H0z"/>
+                      <path stroke="#ffd691" stroke-width="9" stroke-dasharray="3 2 3 11" d="M0 30h134"/>
+                      <path fill="#363750" stroke="#ebb18b" stroke-width="2" d="M0 21Q20 19 29 5H108Q113 18 134 21ZM-16 51L4 36H69L90 51Z"/>
+                      <path stroke="#727180" stroke-width="8" stroke-dasharray="2 3" d="M29 13h79M6 44h62"/>
                     </pattern>
-                    <pattern id="rail-truss" width="64" height="34" patternUnits="userSpaceOnUse" y="149">
+                    <linearGradient id="rail-tile" x2="0" y2="1">
+                      <stop stop-color="#ffda71"/><stop offset=".65" stop-color="#dc6727"/><stop offset="1" stop-color="#76313a"/>
+                    </linearGradient>
+                    <g id="rail-golden-story">
+                      <path fill="#66223c" d="M-44-4H44V21H-44Z"/>
+                      <path stroke="#e44627" stroke-width="16" stroke-dasharray="5 9" d="M-44 11H44"/>
+                      <path stroke="#ffdc7c" stroke-width="8" stroke-dasharray="7 7" d="M-38 10H40"/>
+                      <path fill="#351f40" stroke="#ffab49" stroke-width="1.5" d="M-52 14H52L47 19H-47Z"/>
+                      <path fill="#36213b" d="M-78-13L-48 6H48L78-13Z"/>
+                      <path fill="url(#rail-tile)" stroke="#ffe08a" stroke-width="1.8" d="M-78-14Q-61 1-34-7L-22-13H22L34-7Q61 1 78-14Q69 1 48 2H-48Q-69 1-78-14Z"/>
+                      <path fill="none" stroke="#ffbb4b" stroke-width="2" d="M-55-6Q-47 1-21-12M55-6Q47 1 21-12M-48 4H48" />
+                      <path stroke="#ffcc6b" stroke-dasharray="2 5" stroke-width="4" d="M-48 13H48"/>
+                    </g>
+                    <g id="rail-bridgehead">
+                      <path fill="#372e50" stroke="#ffaf68" d="M-10 160V119L-14 113H14L10 119V160Z"/>
+                      <path fill="#ffba6d" d="M-9 118H9V121H-9ZM-11 146H11V149H-11ZM-16 113L-9 109H9L16 113Z"/>
+                      <path stroke="#ffdf9b" stroke-width="18" stroke-dasharray="3 3" d="M-7.5 133H8"/>
+                      <path stroke="#ffe0a7" stroke-width="4" stroke-dasharray="2 3" d="M-6 154H7"/>
+                    </g>
+                    <pattern id="rail-lights" width="37" height="23" patternUnits="userSpaceOnUse">
+                      <path fill="#353967" d="M0 0H37V23H0Z"/>
+                      <path stroke="#ffc585" stroke-width="2" stroke-dasharray="2 5 3 8" d="M3 5H24M4 10H35M18 19H32"/>
+                      <path stroke="#839bd6" stroke-width="2" stroke-dasharray="4 4" d="M6 15H32M29 5H35"/>
+                    </pattern>
+                    <g id="rail-shimmer" fill="currentColor">
+                      <path d="M-21 0H22L-6 2ZM-10 4H15L19 6H-17ZM-25 9H6L10 11H-13ZM-5 14H22L4 16ZM-11 20H7L1 22H-15ZM-4 26H21L-1 28ZM-13 33H7L-6 35ZM-2 41H12L1 42Z"/>
+                    </g>
+                    <pattern id="rail-truss" width="64" height="34" patternUnits="userSpaceOnUse" y="157">
                       <path fill="none" stroke="#222e51" stroke-width="3" d="M0 0v26L16 0l16 26L48 0l16 26V0H0v26h64M32 0v26"/>
                       <path fill="#ffd686" d="M0 2h64v2H0z"/>
                     </pattern>
                     <g id="rail-pier" fill="#252f50">
-                      <path d="M-12 174h24l-4 9v16h4v5h-24v-5h4v-16z"/>
-                      <path fill="#ffbd94" opacity=".6" d="M-8 182h3v17h-3z"/>
+                      <path d="M-12 182h24l-4 9v16h4v5h-24v-5h4v-16z"/>
+                      <path fill="#ffbd94" opacity=".6" d="M-8 190h3v17h-3z"/>
                     </g>
                     <g id="rail-pole" fill="#121d35">
-                      <path d="M0 270V-5h8v275zM-39 38h87v6h-87zM0 92l-36-48h5L0 83zM-34 38V26h6v12zm68 0V26h6v12z"/>
+                      <path d="M0 270V-5h8v275zM-39 15h87v6h-87zM0 69l-36-48h5L0 60zM-34 15V4h6v11zm68 0V4h6v11z"/>
                     </g>
                   </defs>
                   <path fill="url(#rail-dawn)" d="M0 0h800v260H0z"/>
                   <g class="rail-dusk">
                     <path fill="url(#rail-night)" d="M0 0h800v260H0z"/>
                     <path fill="url(#rail-stars)" d="M0 0h800v100H0z"/>
-                    <path fill="#fff3c4" d="M487 30a20 20 0 1 0 27 25q-29 5-27-25"/>
+                    <path fill="#fff3c4" d="M444 32a17 17 0 1 0 23 21q-24 4-23-21"/>
                   </g>
                   <g data-travel="660">
-                    <circle fill="url(#rail-halo)" cx="474" cy="101" r="169"/>
-                    <circle fill="#fff9c9" cx="474" cy="101" r="47"/>
+                    <circle fill="url(#rail-halo)" cx="490" cy="92" r="169"/>
+                    <circle fill="#fff9c9" cx="490" cy="92" r="47"/>
                     <g fill="#fff2cb" opacity=".46">
                       <use href="#rail-cloud" x="-18" y="58"/><use href="#rail-cloud" x="414" y="93"/>
                       <use href="#rail-cloud" transform="translate(851 55) scale(-1.2 .7)"/>
                       <use href="#rail-cloud" x="922" y="86"/><use href="#rail-cloud" x="1255" y="74"/>
                     </g>
-                    <use href="#rail-birds" x="220" y="63" color="#8f4c54"/>
+                    <use href="#rail-birds" x="190" y="45" color="#8f4c54"/>
                     <use href="#rail-birds" x="955" y="43" color="#ffe5b6"/>
                   </g>
                   <g data-travel="1280">
@@ -400,44 +432,77 @@
                     <path fill="#fde8cb" opacity=".32" d="M559 119l325 8-118 9zm447 18 492-14-132 13-65 11z"/>
                   </g>
                   <g data-travel="2000">
-                    <path fill="#40415c" d="M0 136h49v-28h8v-9h22v37h37V85h11V66h4v19h11v51h42v-21h18v31h36v-21h35v31h206v-20h31v-31h23v33h19q8-47 0-76l11-5 14 5q-8 28 0 71h24V81h18v72h27v-32h27v41h72v98H0z"/>
-                    <path fill="#ffcc87" opacity=".68" d="M557 69l5 4v54h-5zm-434 25h4v36h-4zm481-7h3v55h-3z"/>
-                    <use href="#rail-temple" x="345" y="202"/>
-                    <path fill="url(#rail-roofs)" d="M0 158h238v33h225v-26h262v95H0z"/>
+                    <path fill="#976477" d="M0 160V128H44V86H63V128H117V109H139V149H199V118H215V139H284V101H296V150H458V132H499V119H513V141H592V96H608V139H637V119H678V164Z"/>
+                    <path fill="#5d4962" fill-rule="evenodd" d="M212 159L224 77L270 89L279 159H263L254 105L240 101L229 159ZM532 159Q546 99 535 52L550 47L567 52Q556 99 571 159Z"/>
+                    <path fill="#ffc188" d="M550 49L564 53Q555 98 565 142H550ZM227 80L268 90L269 95ZM238 99L226 150H222L233 95Z"/>
+                    <path fill="#ffbc83" opacity=".42" d="M0 136Q143 126 311 142T713 132V169H0ZM394 120L628 112L551 119Z"/>
+                    <path fill="url(#rail-roofs)" d="M0 162H727V221H0Z"/>
+                    <path fill="url(#rail-roofs)" transform="translate(44 26)" d="M0 162H664V216H0Z"/>
                     <path fill="#28344a" d="M0 211l80-23 48 11 85-12 149 32 199-37 88-10 92-31 103-16 46 16 92-29 36 13 81 31 74-11 154-56 37 14 48 39 36-2 49-22 109 12 117-49 133 51 129 21 74 107H0z"/>
                     <g fill="#27334a">
                       <use href="#rail-grove" x="77" y="216"/><use href="#rail-grove" transform="translate(226 218) scale(.55)"/>
                       <use href="#rail-grove" transform="translate(491 218) scale(.56)"/><use href="#rail-grove" x="667" y="209"/>
                       <use href="#rail-grove" transform="translate(862 150) scale(.43)"/><use href="#rail-grove" transform="translate(1617 145) scale(.55)"/>
                     </g>
+                    <g id="rail-temple" transform="translate(364 0)">
+                      <use href="#rail-marble" y="201"/>
+                      <use href="#rail-marble" transform="translate(0 187) scale(.88 1)"/>
+                      <use href="#rail-marble" transform="translate(0 173) scale(.76 1)"/>
+                      <path fill="#aa7c7e" stroke="#fff5cc" stroke-width="4" d="M-18 176L-35 217H35L18 176Z"/>
+                      <path stroke="#ffe9cd" stroke-width="2" stroke-dasharray="2 3" d="M0 177V217" transform="scale(21 1)"/>
+                      <path fill="#711e32" d="M-63 125H63V169Q0 179-63 169Z"/>
+                      <path stroke="#df4226" stroke-width="41" stroke-dasharray="7 10" d="M-63 151H63"/>
+                      <path stroke="#ffb956" stroke-width="21" stroke-dasharray="2 2 2 2 2 7" d="M-55 153H55"/>
+                      <path fill="#143d58" d="M-46 93H46V116H-46ZM-35 70H35V92H-35Z"/>
+                      <use href="#rail-cobalt-roof" y="117"/>
+                      <use href="#rail-cobalt-roof" transform="translate(0 92) scale(.81 .96)"/>
+                      <use href="#rail-cobalt-roof" transform="translate(0 68) scale(.63 .9)"/>
+                      <path fill="#13355c" stroke="#ffd56e" d="M-6 80H6V98H-6Z"/>
+                      <path stroke="#ffd56e" stroke-width="3" stroke-dasharray="2 2" d="M0 84V95"/>
+                      <path fill="#f9ac32" stroke="#fff1a4" d="M-8 39L-4 35Q-7 30-2 29L0 22L2 29Q7 30 4 35L8 39Z"/>
+                    </g>
+                    <path fill="#ffedca" opacity=".42" d="M742 127Q908 142 1102 123L958 144ZM1198 124L1537 130L1382 138ZM1453 115L1667 113L1562 120Z"/>
                     <path fill="#638080" d="M662 192q159-56 393-30t393-6q151-36 418-4l176 108H548z"/>
                     <path fill="#e6b76b" d="M590 221q218-97 567-33t823-6l52 78H590z"/>
                     <path fill="#c57552" d="M1181 260q-124-72-454-67 247-18 499 67zm91 0q-66-48-301-84 244 28 347 84z"/>
+                    <path fill="none" stroke="#ffdf93" stroke-width="3" opacity=".68" d="M703 183Q939 144 1200 234M670 193Q925 153 1141 240M624 208Q866 162 1090 239M1213 219Q1420 231 1663 197M1246 228Q1420 241 1680 202"/>
                     <path fill="#fbe39d" d="M1175 163q378 0 197 29t140 68h99q-356-29-196-65t-240-32z"/>
                     <path fill="#34565c" d="M1435 217q179-41 336-41l248-28v112h-79q-109-78-505-43z"/>
                     <g fill="#ffdcaa" stroke="#43374c" stroke-width="3">
                       <path d="M1080 164v-15l22-10 22 10v15m-44-14h44M1118 169v-15l29-14 29 14v15m-58-15h58M1660 173v-17l28-16 28 16v17m-56-17h56"/>
                     </g>
-                    <path fill="#293157" d="M1840 260v-95h62v-20h34v-40h14v46h35v-23h19v35h63v-44h31v-29l23 8v64h24v-30h17v30h35v-24h21v20h27v-46h18v47h24v-26h14v39h36v-39h18v23h143v-40h36V90l13-17 16 28v56h31v-47h17v35h39v-24h23v30h32v-47h32v51h52v105z"/>
-                    <path fill="#ffbf8b" opacity=".7" d="M2103 99h4v52h-4zm-27 28h2v21h-2zm175-9h2v28h-2zm278-16h4v44h-4zm116 28h3v21h-3z"/>
-                    <path fill="url(#rail-river)" d="M1863 187h937v73h-937z"/>
-                    <path fill="#202b4c" d="M2335 188q75-112 155-64t128 64z"/>
-                    <g transform="translate(2440 138)">
-                      <use href="#rail-eave" transform="translate(0 -18) scale(.61)"/>
-                      <use href="#rail-eave" transform="translate(0 -34) scale(.56)"/>
-                      <use href="#rail-eave" transform="translate(0 -50) scale(.5)"/>
-                      <use href="#rail-eave" transform="translate(0 -65) scale(.43)"/>
-                      <use href="#rail-eave" transform="translate(0 -77) scale(.36)"/>
-                      <path fill="#232643" stroke="#ffc97b" d="M-30-80Q0-92 0-110 0-92 30-80z"/>
+                    <path fill="url(#rail-lights)" d="M1840 187V165H1902V145H1936V105H1950V151H1985V128H2004V163H2067V119H2098V90L2121 98V162H2145V132H2162V154H2197V134H2218V155H2245V93H2263V159H2287V126H2301V150H2424V140H2503V102L2521 87V149H2558V106H2576V148H2607Q2620 115 2617 61Q2646 85 2643 141H2670V121H2693V151H2725V104H2757V155H2800V197Z"/>
+                    <path fill="#ffb87c" d="M2103 99h4v52h-4zm-27 28h2v21h-2zM2245 94H2263V98H2245ZM2518 93V142H2514ZM2620 70Q2643 101 2638 143H2633Q2639 103 2620 70Z"/>
+                    <path fill="#202b4c" d="M2201 188Q2255 154 2280 148Q2346 110 2411 141L2520 188Z"/>
+                    <g id="rail-yellow-crane" transform="translate(2348 0)">
+                      <use href="#rail-golden-story" y="130"/>
+                      <use href="#rail-golden-story" transform="translate(0 110) scale(.87 1)"/>
+                      <use href="#rail-golden-story" transform="translate(0 90) scale(.8 1)"/>
+                      <use href="#rail-golden-story" transform="translate(0 70) scale(.72 1)"/>
+                      <path fill="url(#rail-tile)" stroke="#ffcd61" stroke-width="2" d="M-28 45Q-11 38 0 27Q11 38 28 45Z"/>
+                      <use href="#rail-golden-story" transform="translate(0 50) scale(.68 .8)"/>
+                      <path stroke="#ffeaa6" stroke-width="2" d="M0 22V31M-6 30H6"/>
                     </g>
-                    <path fill="url(#rail-truss)" d="M1900 149h900v27h-900z"/>
-                    <path stroke="#252f50" stroke-width="4" d="M1900 149h900m-900 26h900"/>
-                    <path stroke="#ffdc91" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 31" d="M1900 146h900"/>
+                    <path fill="url(#rail-river)" d="M1800 260Q2017 241 1863 187H2800V260Z"/>
+                    <path fill="#233152" d="M1550 260Q1830 194 1851 157L1959 185L1994 197L1934 201L1990 210L1807 260Z"/>
+                    <use href="#rail-grove" fill="#233152" transform="translate(1863 194) scale(.5)"/>
+                    <use href="#rail-bridgehead" x="2449"/><use href="#rail-bridgehead" x="2483"/>
+                    <path fill="url(#rail-truss)" d="M1900 157h900v27h-900z"/>
+                    <path stroke="#161f45" stroke-width="5" d="M1900 157h900m-900 26h900"/>
+                    <path stroke="#ffab6b" stroke-width="2" d="M1900 182h900M1900 156h900"/>
+                    <path stroke="#ffdc91" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 31" d="M1900 153h900"/>
                     <use href="#rail-pier" x="1984"/><use href="#rail-pier" x="2112"/><use href="#rail-pier" x="2240"/><use href="#rail-pier" x="2368"/><use href="#rail-pier" x="2496"/><use href="#rail-pier" x="2624"/><use href="#rail-pier" x="2752"/>
-                    <path stroke="#ffc997" opacity=".74" stroke-width="3" stroke-dasharray="45 15 8 25 18 12" d="M2010 201h718m-670 14h712m-571 16h601"/>
-                    <path fill="#ffe2a0" d="M2411 194h75l-32 5 16 4-58 2 29-6zm-14 18h70l-39 4zm34 10h46l-40 4zm-23 17h53l-39 3z"/>
-                    <path fill="#172845" d="M2261 214h100l-9 8h-81zm26 0v-8h41v8zm8-8v-12h3v12z"/>
-                    <path stroke="#ffde88" stroke-dasharray="5 3" stroke-width="3" d="M2290 210h37"/>
+                    <path stroke="#f8b9a4" opacity=".66" stroke-width="1.5" stroke-dasharray="45 15 8 25 18 12" d="M1990 192H2800M2010 201h718m-670 14h712m-571 16h601"/>
+                    <g color="#ffb060">
+                      <use href="#rail-shimmer" x="2090" y="191"/><use href="#rail-shimmer" x="2220" y="195"/>
+                      <use href="#rail-shimmer" transform="translate(2344 192) scale(1.7 1.2)"/>
+                      <use href="#rail-shimmer" x="2449" y="193"/><use href="#rail-shimmer" x="2483" y="197"/>
+                      <use href="#rail-shimmer" x="2629" y="195"/><use href="#rail-shimmer" x="2740" y="193"/>
+                    </g>
+                    <path fill="#ffeabd" d="M2240 229L2386 223L2373 227ZM2297 233L2354 230L2342 234Z"/>
+                    <path fill="#152343" d="M2274 214L2378 211L2367 224H2284ZM2292 214V204H2352L2360 214ZM2306 204V198H2334V204ZM2312 198V190H2314V198Z"/>
+                    <path stroke="#ffde88" stroke-dasharray="5 3" stroke-width="4" d="M2296 209H2353M2309 201H2333"/>
+                    <path stroke="#f5804e" stroke-width="2" d="M2282 220H2369"/>
                   </g>
                   <g data-travel="3500" fill="#14243c">
                     <path d="M0 226q130-32 260 2t300-8l120 6 204-21 397 35 413-6 63-12 330 16 196-4 285-14 574 18 536-28 235 35 170-9 315 8 205-41v72H0z"/>
@@ -447,7 +512,7 @@
                     <use href="#rail-grove" x="2936" y="265"/><use href="#rail-grove" x="3600" y="260"/><use href="#rail-grove" x="4253" y="231"/>
                   </g>
                   <g data-travel="4800">
-                    <path stroke="#171d37" fill="none" stroke-width="1.5" d="M42 26q550 76 1100 0q550 76 1100 0q540 87 1080 0 567 68 1134 0 529 76 1058 0"/>
+                    <path stroke="#171d37" fill="none" stroke-width="1.5" d="M42 4q550 29 1100 0 550 29 1100 0q540 29 1080 0 567 29 1134 0 529 29 1058 0"/>
                     <use href="#rail-pole" x="71"/><use href="#rail-pole" x="1171"/><use href="#rail-pole" x="2271"/>
                     <use href="#rail-pole" x="3351"/><use href="#rail-pole" x="4485"/><use href="#rail-pole" x="5543"/>
                   </g>
