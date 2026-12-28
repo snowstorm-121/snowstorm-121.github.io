@@ -25,10 +25,12 @@ function page(responses, token) {
   const find = (key, el = article) => el.tag === key || el.textContent === key ? el :
     el.children?.map(child => find(key, child)).find(Boolean);
   const session = new Map([["github.session", token]]);
+  const window = createElement("window");
   const ready = vm.runInNewContext(source, {
+    window,
     document: { createElement, createElementNS: (_, tag) => createElement(tag),
       currentScript: { dataset: { article: path } }, querySelector: () => article },
-    location: { hash: "#discussion" }, URLSearchParams, AbortSignal, confirm: () => true,
+    location: { hash: "#discussion", reload() { window.reloaded = true; } }, URLSearchParams, AbortSignal, confirm: () => true,
     sessionStorage: { getItem: k => session.get(k), removeItem: k => session.delete(k) },
     async fetch(url, options) {
       calls.push({ params: new URL(url).searchParams, ...options });
@@ -37,7 +39,7 @@ function page(responses, token) {
       return { ok: true, json: () => data };
     },
   });
-  return { ready, calls, find, session };
+  return { ready, calls, find, session, window };
 }
 
 test("guests see public comments, and return to this article after login", async () => {
@@ -82,4 +84,33 @@ test("expired sessions fall back to guests, and errors can retry without replayi
   assert.ok(p.find("a"));
   assert.equal(p.calls[3].headers.Authorization, undefined);
   assert.equal(p.calls.filter(c => c.method === "POST").length, 1);
+});
+
+test("restoring a cached article clears drafts and reloads only when the session changes", async () => {
+  for (const next of [null, "another"]) {
+    const p = page([member], "abc");
+    await p.ready;
+    const field = p.find("textarea");
+    field.value = "private draft";
+    p.window.pageshow({ persisted: true });
+    assert.equal(p.window.reloaded, undefined);
+    assert.equal(field.value, "private draft");
+    p.session.set("github.session", next);
+    p.window.pageshow({ persisted: true });
+    assert.equal(field.value, "");
+    assert.equal(p.window.reloaded, true);
+  }
+});
+
+test("retry appends the failed page and only reads after a failed write", async () => {
+  const p = page([member, 503, { ...member, comments: [{ ...comment, body: "older" }] }, 503, member], "abc");
+  await p.ready;
+  await p.find("加载更多").click();
+  await p.find("重试").click();
+  assert.equal(p.calls[2].params.get("before"), "42");
+  assert.ok(p.find("older") && p.find(comment.body));
+  await p.find("button").click();
+  await p.find("重试").click();
+  assert.equal(p.calls[4].method, "GET");
+  assert.equal(p.calls[4].params.has("before"), false);
 });

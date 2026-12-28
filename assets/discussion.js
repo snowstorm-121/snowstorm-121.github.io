@@ -48,15 +48,24 @@
   editor.append(field, actions);
   const status = element("output");
   status.setAttribute("role", "status");
-  const retry = button("重试", () => update());
+  const retry = button("重试", () => update(null, retryBefore));
   const list = element("div");
   const more = button("加载更多", () => update(null, cursor));
   panel.append(top, element("small", "评论会公开显示你的 GitHub 用户名和头像。"), login, editor, status, retry, list, more);
   article.append(panel);
 
   const key = "github.session";
-  let token, data, busy, cursor;
-  try { token = sessionStorage.getItem(key); } catch { /* Allow reading without storage. */ }
+  function sessionToken() {
+    try { return sessionStorage.getItem(key); } catch { return null; }
+  }
+  let token = sessionToken(), data, busy, cursor, retryBefore;
+  window.addEventListener("pageshow", event => {
+    if (!event.persisted || sessionToken() === token) return;
+    panel.hidden = true;
+    field.value = "";
+    location.reload();
+  });
+
   function controls() {
     panel.setAttribute("aria-busy", String(busy));
     like.disabled = busy || !data?.user;
@@ -137,6 +146,7 @@
         return;
       }
       status.textContent = code === 429 ? "评论太频繁，请稍后再发。" : "请求失败，请刷新评论后再试。";
+      retryBefore = before;
       retry.hidden = false;
     } finally {
       busy = false;
