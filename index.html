@@ -2,6 +2,8 @@
 <html lang="zh-CN" data-reading-home data-visitor-counter-endpoint="https://snowstorm-homepage-visitors.2971234387.workers.dev/v1/visit">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="strict-origin">
+  <script src="./assets/homepage/account.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#07101c">
   <title>SNOWSTORM的个人主页 ✦</title>
@@ -9,6 +11,7 @@
   <script src="./assets/reading-theme.js"></script>
   <link rel="stylesheet" href="./assets/homepage/homepage.css">
   <link rel="stylesheet" href="./assets/reading-theme.css">
+  <link rel="stylesheet" href="./assets/homepage/account.css">
   <script src="./assets/homepage/homepage.js" defer></script>
 </head>
 <body>
@@ -52,6 +55,17 @@
         <span class="reading-theme-label">阅读模式</span>
         <span aria-hidden="true">昼</span><span class="reading-theme-tide" aria-hidden="true"></span><span aria-hidden="true">夜</span>
       </button>
+      <div id="account">
+        <button type="button" id="account-toggle" disabled aria-controls="account-menu">
+          <img id="account-avatar" alt="" width="22" height="22" hidden>
+          <span id="account-label">GitHub 登录</span>
+        </button>
+        <div id="account-menu" hidden>
+          <strong id="account-name"></strong>
+          <button type="button" id="account-logout">退出登录</button>
+        </div>
+        <div id="account-status" role="status"></div>
+      </div>
     </nav>
   </header>
 

@@ -1,0 +1,159 @@
+(() => {
+  const api = "https://snowstorm-auth.2971234387.workers.dev";
+  const sessionKey = "github.session";
+  const pendingKey = "github.pending";
+  const url = new URL(location.href);
+  const params = url.searchParams;
+  let callback;
+  if (params.has("state") && (params.has("code") || params.has("error"))) {
+    callback = { state: params.get("state"), code: params.get("code"), error: params.get("error") };
+    for (const key of ["code", "state", "error", "error_description", "error_uri"]) params.delete(key);
+    history.replaceState(history.state, "", url);
+  }
+
+  function encode(bytes) {
+    return btoa(String.fromCharCode(...bytes)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+  }
+
+  function request(path, options) {
+    return fetch(api + path, { ...options, redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000) });
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const account = document.getElementById("account");
+    const toggle = document.getElementById("account-toggle");
+    const avatar = document.getElementById("account-avatar");
+    const label = document.getElementById("account-label");
+    const menu = document.getElementById("account-menu");
+    const logout = document.getElementById("account-logout");
+    const status = document.getElementById("account-status");
+    let token;
+
+    function showMenu(open) {
+      menu.hidden = !open;
+      toggle.setAttribute("aria-expanded", String(open));
+    }
+
+    function signedIn(user) {
+      if (!Number.isSafeInteger(user?.id) || !user.login) throw new Error();
+      label.textContent = user.login;
+      document.getElementById("account-name").textContent = "@" + user.login;
+      avatar.src = "https://avatars.githubusercontent.com/u/" + user.id + "?s=64";
+      avatar.hidden = false;
+      showMenu(false);
+    }
+
+    async function run(action, failure) {
+      status.textContent = "";
+      toggle.disabled = logout.disabled = true;
+      try {
+        await action();
+      } catch {
+        status.textContent = failure;
+      } finally {
+        toggle.disabled = logout.disabled = false;
+      }
+    }
+
+    async function login() {
+      const response = await request("/config");
+      if (response.status === 503) {
+        status.textContent = "GitHub 登录暂未配置。";
+        return;
+      }
+      if (!response.ok) throw new Error();
+      const { clientId } = await response.json();
+      if (!clientId) throw new Error();
+      const verifier = encode(crypto.getRandomValues(new Uint8Array(32)));
+      const state = encode(crypto.getRandomValues(new Uint8Array(32)));
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+      const authorize = new URL("https://github.com/login/oauth/authorize");
+      authorize.searchParams.set("client_id", clientId);
+      authorize.searchParams.set("redirect_uri", "https://snowstorm-121.github.io/");
+      authorize.searchParams.set("state", state);
+      authorize.searchParams.set("code_challenge", encode(new Uint8Array(digest)));
+      authorize.searchParams.set("code_challenge_method", "S256");
+      sessionStorage.setItem(pendingKey, JSON.stringify({ verifier, state, createdAt: Date.now() }));
+      location.assign(authorize);
+    }
+
+    async function exchange() {
+      const stored = sessionStorage.getItem(pendingKey);
+      sessionStorage.removeItem(pendingKey);
+      if (sessionStorage.getItem(sessionKey)) {
+        status.textContent = "已保留当前登录，请先退出再切换账号。";
+        return session("GET");
+      }
+      const pending = JSON.parse(stored);
+      const age = Date.now() - pending?.createdAt;
+      if (!pending || !callback.state || pending.state !== callback.state || !(age >= 0 && age < 600000)) {
+        status.textContent = "登录请求已失效，请重新登录。";
+        return;
+      }
+      if (callback.error === "access_denied") {
+        status.textContent = "已取消 GitHub 登录。";
+        return;
+      }
+      if (callback.error || !callback.code) throw new Error();
+      const response = await request("/session", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: callback.code, verifier: pending.verifier }),
+      });
+      if (!response.ok) throw new Error();
+      const data = await response.json();
+      if (!data.token) throw new Error();
+      sessionStorage.setItem(sessionKey, data.token);
+      token = data.token;
+      signedIn(data.user);
+    }
+
+    async function session(method) {
+      token = sessionStorage.getItem(sessionKey);
+      if (!token) return;
+      const response = await request("/session", { method, headers: { Authorization: "Bearer " + token } });
+      if (response.status === 401 || (method === "DELETE" && response.status === 204)) {
+        sessionStorage.removeItem(sessionKey);
+        token = null;
+        avatar.hidden = true;
+        document.getElementById("account-name").textContent = "";
+        avatar.removeAttribute("src");
+        label.textContent = "GitHub 登录";
+        toggle.removeAttribute("aria-expanded");
+        if (method === "GET") status.textContent = "登录已过期，请重新登录。";
+        return;
+      }
+      if (!response.ok || method === "DELETE") throw new Error();
+      signedIn((await response.json()).user);
+    }
+
+    toggle.addEventListener("click", () => {
+      status.textContent = "";
+      if (!token) return run(login, "暂时无法登录，请稍后重试。");
+      if (avatar.hidden) return run(() => session("GET"), "无法确认登录状态，点击重试。");
+      showMenu(menu.hidden);
+    });
+    logout.addEventListener("click", async () => {
+      showMenu(false);
+      await run(() => session("DELETE"), "退出失败，请重试。");
+      toggle.focus();
+    });
+    function close() {
+      status.textContent = "";
+      if (!menu.hidden) showMenu(false);
+    }
+    account.addEventListener("focusout", event => {
+      if (event.relatedTarget && !account.contains(event.relatedTarget)) close();
+    });
+    document.addEventListener("click", event => {
+      if (!account.contains(event.target)) close();
+    });
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape" && (!menu.hidden || status.textContent)) {
+        close();
+        toggle.focus();
+      }
+    });
+    return callback ? run(exchange, "登录失败，请重新登录。")
+      : run(() => session("GET"), "无法确认登录状态，点击重试。");
+  });
+})();
