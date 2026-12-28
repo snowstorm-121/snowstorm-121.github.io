@@ -1,3 +1,5 @@
+import { discussion } from "./discussion.mjs";
+
 const ORIGIN = "https://snowstorm-121.github.io";
 const SESSION_MS = 12 * 60 * 60 * 1000;
 
@@ -46,8 +48,12 @@ export default {
     headers["Access-Control-Allow-Origin"] = ORIGIN;
 
     const path = new URL(request.url).pathname;
-    if (path !== "/session" && path !== "/config") return empty(404);
-    const methods = path === "/config" ? ["GET"] : ["GET", "POST", "DELETE"];
+    const methods = {
+      "/config": ["GET"],
+      "/session": ["GET", "POST", "DELETE"],
+      "/discussion": ["GET", "POST"],
+    }[path];
+    if (!methods) return empty(404);
     if (request.method === "OPTIONS") {
       headers["Access-Control-Allow-Methods"] = methods.join(", ");
       headers["Access-Control-Allow-Headers"] = "Authorization, Content-Type";
@@ -62,6 +68,8 @@ export default {
       if (request.method === "POST") {
         const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
         if (type !== "application/json") return empty(415);
+      }
+      if (path === "/session" && request.method === "POST") {
         const { code, verifier } = await request.json().catch(() => null) ?? {};
         if (typeof code !== "string" || !/^[a-z0-9_-]{1,256}$/i.test(code) ||
             typeof verifier !== "string" || !/^[a-z0-9._~-]{43,128}$/i.test(verifier)) {
@@ -80,6 +88,9 @@ export default {
         return Response.json({ token, user, expiresAt }, { headers });
       }
 
+      if (path === "/discussion" && !request.headers.has("Authorization")) {
+        return await discussion(request, DB, null, headers);
+      }
       const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get("Authorization"))?.[1];
       if (!token) return empty(401);
       const hash = await hashToken(token);
@@ -92,6 +103,7 @@ export default {
         .bind(hash, Date.now()).first();
       if (!row) return empty(401);
       const { expiresAt, ...user } = row;
+      if (path === "/discussion") return await discussion(request, DB, user, headers);
       return Response.json({ user, expiresAt }, { headers });
     } catch {
       return empty(503);
