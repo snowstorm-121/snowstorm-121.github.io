@@ -28,14 +28,36 @@
     const logout = document.getElementById("account-logout");
     const status = document.getElementById("account-status");
     let token;
+    let expiryTimer;
 
     function showMenu(open) {
       menu.hidden = !open;
       toggle.setAttribute("aria-expanded", String(open));
     }
 
-    function signedIn(user) {
-      if (!Number.isSafeInteger(user?.id) || !user.login) throw new Error();
+    function resetProfile() {
+      clearTimeout(expiryTimer);
+      menu.hidden = true;
+      avatar.hidden = true;
+      document.getElementById("account-name").textContent = "";
+      avatar.removeAttribute("src");
+      label.textContent = "GitHub 登录";
+      toggle.removeAttribute("aria-expanded");
+    }
+
+    function signedOut(expired) {
+      resetProfile();
+      if (sessionStorage.getItem(sessionKey) === token) sessionStorage.removeItem(sessionKey);
+      token = null;
+      if (expired) status.textContent = "登录已过期，请重新登录。";
+    }
+
+    function signedIn({ user, expiresAt }) {
+      if (!Number.isSafeInteger(user?.id) || !user.login || !Number.isSafeInteger(expiresAt)) throw new Error();
+      const remaining = expiresAt - Date.now();
+      if (remaining <= 0) return signedOut(true);
+      clearTimeout(expiryTimer);
+      expiryTimer = setTimeout(() => signedOut(true), remaining);
       label.textContent = user.login;
       document.getElementById("account-name").textContent = "@" + user.login;
       avatar.src = "https://avatars.githubusercontent.com/u/" + user.id + "?s=64";
@@ -104,7 +126,7 @@
       if (!data.token) throw new Error();
       sessionStorage.setItem(sessionKey, data.token);
       token = data.token;
-      signedIn(data.user);
+      signedIn(data);
     }
 
     async function session(method) {
@@ -112,18 +134,11 @@
       if (!token) return;
       const response = await request("/session", { method, headers: { Authorization: "Bearer " + token } });
       if (response.status === 401 || (method === "DELETE" && response.status === 204)) {
-        sessionStorage.removeItem(sessionKey);
-        token = null;
-        avatar.hidden = true;
-        document.getElementById("account-name").textContent = "";
-        avatar.removeAttribute("src");
-        label.textContent = "GitHub 登录";
-        toggle.removeAttribute("aria-expanded");
-        if (method === "GET") status.textContent = "登录已过期，请重新登录。";
+        signedOut(method === "GET");
         return;
       }
       if (!response.ok || method === "DELETE") throw new Error();
-      signedIn((await response.json()).user);
+      signedIn(await response.json());
     }
 
     toggle.addEventListener("click", () => {
@@ -153,7 +168,13 @@
         toggle.focus();
       }
     });
-    return callback ? run(exchange, "登录失败，请重新登录。")
-      : run(() => session("GET"), "无法确认登录状态，点击重试。");
+    function restore() {
+      resetProfile();
+      return run(() => session("GET"), "无法确认登录状态，点击重试。");
+    }
+    window.addEventListener("pageshow", event => {
+      if (event.persisted) return restore();
+    });
+    return callback ? run(exchange, "登录失败，请重新登录。") : restore();
   });
 })();

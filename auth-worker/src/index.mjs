@@ -73,10 +73,11 @@ export default {
         const token = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
           .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
         const now = Date.now();
+        const expiresAt = now + SESSION_MS;
         await DB.prepare("DELETE FROM sessions WHERE expires_at <= ?").bind(now).run();
         await DB.prepare("INSERT INTO sessions (token_hash, github_id, login, expires_at) VALUES (?, ?, ?, ?)")
-          .bind(await hashToken(token), user.id, user.login, now + SESSION_MS).run();
-        return Response.json({ token, user }, { headers });
+          .bind(await hashToken(token), user.id, user.login, expiresAt).run();
+        return Response.json({ token, user, expiresAt }, { headers });
       }
 
       const token = /^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get("Authorization"))?.[1];
@@ -87,9 +88,11 @@ export default {
           .bind(hash, Date.now()).run();
         return empty(result.meta.changes ? 204 : 401);
       }
-      const user = await DB.prepare("SELECT github_id AS id, login FROM sessions WHERE token_hash = ? AND expires_at > ?")
+      const row = await DB.prepare("SELECT github_id AS id, login, expires_at AS expiresAt FROM sessions WHERE token_hash = ? AND expires_at > ?")
         .bind(hash, Date.now()).first();
-      return user ? Response.json({ user }, { headers }) : empty(401);
+      if (!row) return empty(401);
+      const { expiresAt, ...user } = row;
+      return Response.json({ user, expiresAt }, { headers });
     } catch {
       return empty(503);
     }

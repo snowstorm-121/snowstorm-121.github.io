@@ -71,7 +71,6 @@ test("PKCE exchange, minimal profile, hashed session, restore and logout", async
   const data = await response.json();
   const { token } = data;
   assert.match(token, /^[A-Za-z0-9_-]{43}$/);
-  assert.deepEqual(data, { token, user });
   assert.equal(calls[0].url, "https://github.com/login/oauth/access_token");
   assert.equal(calls[0].method, "POST");
   assert.deepEqual(Object.fromEntries(new URLSearchParams(calls[0].body)), {
@@ -85,9 +84,10 @@ test("PKCE exchange, minimal profile, hashed session, restore and logout", async
     token_hash: createHash("sha256").update(token).digest("hex"),
     github_id: user.id, login: user.login, expires_at: row.expires_at,
   });
+  assert.deepEqual(data, { token, user, expiresAt: row.expires_at });
   assert.ok(row.expires_at >= start + 43200000 && row.expires_at <= Date.now() + 43200000);
   const auth = { Authorization: "Bearer " + token };
-  assert.deepEqual(await (await request("GET", "/session", auth)).json(), { user });
+  assert.deepEqual(await (await request("GET", "/session", auth)).json(), { user, expiresAt: row.expires_at });
   assert.equal((await request("DELETE", "/session", auth)).status, 204);
   assert.equal((await request("GET", "/session", auth)).status, 401);
   assert.equal((await request("DELETE", "/session", auth)).status, 401);

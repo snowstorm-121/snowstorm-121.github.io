@@ -22,10 +22,11 @@ function page(query = "", items = {}, responses = []) {
       focus() {},
     };
   }
+  const window = element();
   const document = { ...element(), getElementById(id) { return elements[id] ??= element(); } };
   const location = { href: home + query, assign(url) { this.href = String(url); } };
   vm.runInNewContext(readFileSync(new URL("../assets/homepage/account.js", import.meta.url), "utf8"), {
-    URL, crypto, TextEncoder, btoa, document, location, AbortSignal,
+    window, Date, setTimeout: (fn, ms) => setTimeout(fn, ms).unref(), clearTimeout, URL, crypto, TextEncoder, btoa, document, location, AbortSignal,
     history: { replaceState(_, __, url) { location.href = new URL(url, home).href; } },
     sessionStorage: {
       getItem: key => storage.get(key) ?? null,
@@ -37,7 +38,7 @@ function page(query = "", items = {}, responses = []) {
       return responses.shift();
     },
   });
-  return { document, location, storage, requests, elements };
+  return { window, document, location, storage, requests, elements };
 }
 
 test("login requests config only on click and sends an independent S256 challenge without scopes", async () => {
@@ -65,7 +66,7 @@ function pending(age = 0) {
 
 test("callback is cleaned before DOM ready, exchanged once, and logout requires confirmation", async () => {
   const p = page("?code=abc&state=" + state + "&keep=1#archive", pending(), [
-    Response.json({ user, token: "session" }), Response.error(), new Response(null, { status: 204 }),
+    Response.json({ user, expiresAt: Date.now() + 5000, token: "session" }), Response.error(), new Response(null, { status: 204 }),
   ]);
   assert.equal(p.location.href, home + "?keep=1#archive");
   await p.document.DOMContentLoaded();
@@ -98,7 +99,7 @@ test("mismatched, expired, replayed and cancelled callbacks never exchange", asy
 
 test("restore clears only rejected sessions and shows network errors", async () => {
   for (const status of [401, 500, 200]) {
-    const p = page("", { "github.session": "saved" }, [Response.json({ user }, { status })]);
+    const p = page("", { "github.session": "saved" }, [Response.json({ user, expiresAt: Date.now() + 5000 }, { status })]);
     await p.document.DOMContentLoaded();
     assert.equal(p.requests[0].headers.Authorization, "Bearer saved");
     assert.equal(p.storage.has("github.session"), status !== 401);
@@ -108,7 +109,7 @@ test("restore clears only rejected sessions and shows network errors", async () 
 });
 
 test("an invalid callback cannot hide an existing session", async () => {
-  const p = page("?code=abc&state=wrong", { "github.session": "saved" }, [Response.json({ user })]);
+  const p = page("?code=abc&state=wrong", { "github.session": "saved" }, [Response.json({ user, expiresAt: Date.now() + 5000 })]);
   await p.document.DOMContentLoaded();
   assert.equal(p.requests.length, 1);
   assert.equal(p.requests[0].method, "GET");
@@ -123,4 +124,37 @@ test("unconfigured login stays on the page with feedback", async () => {
   assert.equal(p.location.href, home);
   assert.match(p.elements["account-status"].textContent, /未配置/);
   assert.equal(p.storage.size, 0);
+});
+
+test("open page clears the account and menu at the original session deadline", async t => {
+  t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
+  const p = page("", { "github.session": "saved" }, [Response.json({ user, expiresAt: Date.now() + 5000 })]);
+  await p.document.DOMContentLoaded();
+  await p.elements["account-toggle"].click();
+  t.mock.timers.tick(4999);
+  assert.equal(p.elements["account-label"].textContent, user.login);
+  t.mock.timers.tick(1);
+  assert.equal(p.elements["account-label"].textContent, "GitHub 登录");
+  assert.equal(p.elements["account-menu"].hidden, true);
+  assert.equal(p.storage.has("github.session"), false);
+});
+
+test("BFCache restore rechecks the current session without replaying a callback", async () => {
+  const p = page("?code=abc&state=" + state, pending(), [
+    Response.json({ user, token: "session", expiresAt: Date.now() + 5000 }), new Response(null, { status: 401 }),
+  ]);
+  await p.document.DOMContentLoaded();
+  await p.window.pageshow?.({ persisted: false });
+  assert.equal(p.requests.length, 1);
+  await p.window.pageshow?.({ persisted: true });
+  assert.deepEqual(p.requests.map(r => r.method), ["POST", "GET"]);
+  assert.equal(p.elements["account-avatar"].hidden, true);
+});
+
+test("BFCache restore removes the old profile after logout elsewhere", async () => {
+  const p = page("", { "github.session": "saved" }, [Response.json({ user, expiresAt: Date.now() + 5000 })]);
+  await p.document.DOMContentLoaded();
+  p.storage.clear();
+  await p.window.pageshow?.({ persisted: true });
+  assert.equal(p.elements["account-label"].textContent, "GitHub 登录");
 });
