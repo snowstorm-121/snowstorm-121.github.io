@@ -21,36 +21,110 @@
   top.className = "discussion-row";
   const title = element("h2", "评论");
   const like = button("", () => update({ action: "like", liked: !data.liked }));
-  function heartIcon() {
+  function icon(d = "M12 21 3.6 12.6C-2 6.4 6.2-1 12 5.6 17.8-1 26 6.4 20.4 12.6Z") {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     svg.setAttribute("viewBox", "0 0 24 24");
     svg.setAttribute("aria-hidden", "true");
-    const heart = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    heart.setAttribute("d", "M12 21 3.6 12.6C-2 6.4 6.2-1 12 5.6 17.8-1 26 6.4 20.4 12.6Z");
-    svg.append(heart);
+    const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    shape.setAttribute("d", d);
+    svg.append(shape);
     return svg;
   }
   const likes = element("span", "点赞");
-  like.append(heartIcon(), likes);
+  like.append(icon(), likes);
   top.append(title, like);
 
   const login = element("a", "用 GitHub 登录后点赞或评论 →");
   login.href = "/?" + new URLSearchParams({ discuss: path });
   const editor = element("div");
+  editor.className = "discussion-editor";
+  const toolbar = element("div");
+  toolbar.className = "discussion-row";
+  const format = element("div");
+  format.className = "discussion-format";
+  format.setAttribute("role", "group");
+  format.setAttribute("aria-label", "Markdown 格式");
+  const preview = element("div");
+  preview.className = "discussion-preview-body site-markdown";
+  preview.id = "discussion-preview-body";
+  const toggle = button("预览", () => {
+    showPreview(preview.hidden);
+    if (preview.hidden) field.focus();
+  });
+  toggle.className = "discussion-preview";
+  toggle.setAttribute("aria-controls", preview.id);
+  toolbar.append(format, toggle);
   const field = element("textarea");
   field.maxLength = 1000;
   field.rows = 3;
-  field.placeholder = "写下你的想法…";
+  field.placeholder = "写下你的想法，支持 Markdown…";
   field.setAttribute("aria-label", "公开评论，最多 1000 字");
-  field.addEventListener("input", controls);
+  field.addEventListener("input", () => {
+    if (status.textContent === lengthError) status.textContent = "";
+    controls();
+  });
+  const lengthError = "添加格式后会超过 1000 字，请先精简内容。";
+  field.addEventListener("keydown", event => {
+    if (event.key === "Enter" && (event.metaKey || event.ctrlKey) && !event.isComposing && !publish.disabled) {
+      event.preventDefault();
+      return publish.click();
+    }
+  });
+  function markdown(node, source) {
+    if (window.renderMarkdown) window.renderMarkdown(node, source);
+    else node.textContent = source;
+  }
+  function showPreview(show) {
+    field.hidden = format.hidden = show;
+    preview.hidden = !show;
+    toggle.textContent = show ? "编辑" : "预览";
+    toggle.setAttribute("aria-expanded", String(show));
+    if (show) markdown(preview, field.value.trim());
+    else preview.replaceChildren();
+  }
+  showPreview(false);
+  for (const [name, shape, left, right] of [
+    ["加粗", "M6 4h7a4 4 0 0 1 0 8H6zm0 8h8a4 4 0 0 1 0 8H6z", "**", "**"],
+    ["斜体", "M10 4h9M5 20h9M15 4 9 20", "*", "*"],
+    ["行内代码", "m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16", "`", "`"],
+    ["链接", "M10 14l4-4m-5 1 5-6a4 4 0 1 1 6 6l-4 4m-1-2-5 6a4 4 0 1 1-6-6l4-4", "[", "](https://)"],
+    ["引用", "M4 5v14M9 7h11M9 12h11M9 17h7", "> ", ""],
+  ]) {
+    const tool = button("", () => {
+      const { selectionStart: start, selectionEnd: end, value } = field;
+      let text = value.slice(start, end) || name;
+      let prefix = left;
+      if (name === "引用") {
+        if (start && value[start - 1] !== "\n") prefix = "\n> ";
+        text = text.replaceAll("\n", "\n> ");
+      }
+      const next = value.slice(0, start) + prefix + text + right + value.slice(end);
+      field.focus();
+      if (next.length > field.maxLength) {
+        status.textContent = lengthError;
+        return;
+      }
+      field.value = next;
+      const offset = start + prefix.length;
+      field.setSelectionRange(offset, offset + text.length);
+      controls();
+    });
+    tool.title = name;
+    tool.setAttribute("aria-label", name);
+    tool.append(icon(shape));
+    format.append(tool);
+  }
   const actions = element("div");
   actions.className = "discussion-row";
   const identity = element("span");
+  const counter = element("span");
+  counter.className = "discussion-count";
+  counter.id = "discussion-count";
   const target = element("div");
   target.className = "discussion-target";
   const context = element("span");
   context.id = "discussion-context";
-  field.setAttribute("aria-describedby", context.id);
+  field.setAttribute("aria-describedby", context.id + " " + counter.id);
   const cancel = button("取消回复", () => compose(null));
   target.append(context, cancel);
   let parent, missing;
@@ -64,14 +138,18 @@
       publish.textContent = parent ? "发表回复" : "发表评论";
       controls();
     }
+    showPreview(false);
     if (!busy) field.focus();
   }
   const publish = button("发表评论", () => {
     const body = field.value.trim();
     return update(parent ? { action: "reply", id: parent.id, body } : { action: "comment", body });
   });
-  actions.append(identity, publish);
-  editor.append(target, field, actions);
+  publish.className = "discussion-publish";
+  publish.title = "Ctrl / ⌘ + Enter";
+  publish.setAttribute("aria-keyshortcuts", "Control+Enter Meta+Enter");
+  actions.append(identity, counter, publish);
+  editor.append(target, toolbar, field, preview, actions);
   const status = element("output");
   status.setAttribute("role", "status");
   const retry = button("重试", () => update(null, retryBefore));
@@ -102,6 +180,9 @@
     if (missing) context.textContent = "原评论已删除，请复制草稿后取消回复。";
     cancel.disabled = busy;
     field.disabled = busy;
+    counter.textContent = field.value.length + " / " + field.maxLength;
+    format.inert = busy || field.readOnly;
+    toggle.disabled = busy || !field.value.trim() || field.readOnly;
     publish.disabled = busy || !data?.user || missing || !field.value.trim();
     more.hidden = !data?.more;
     more.disabled = busy;
@@ -136,7 +217,10 @@
         strip.className = "discussion-quote";
         row.append(strip);
       }
-      row.append(element("p", comment.body));
+      const body = element("div");
+      body.className = "site-markdown";
+      markdown(body, comment.body);
+      row.append(body);
       const reply = button("回复", () => !busy && compose(comment));
       reply.className = "discussion-reply";
       reply.disabled = !data.user;
@@ -145,7 +229,7 @@
       const vote = button("", () => update({ action: "commentLike", id: comment.id, liked: !selected }, null, showLikes));
       vote.className = "discussion-like";
       vote.disabled = !data.user || data.user.id === comment.githubId;
-      vote.append(heartIcon(), count);
+      vote.append(icon(), count);
       function showLikes({ likes, liked }) {
         selected = liked;
         count.textContent = String(likes ?? 0);
@@ -202,6 +286,7 @@
           if (sessionStorage.getItem(key) === token) sessionStorage.removeItem(key);
         } catch { /* Storage may be blocked. */ }
         token = data = null;
+        showPreview(false);
         list.replaceChildren();
         busy = false;
         await update();

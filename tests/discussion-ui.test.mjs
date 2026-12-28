@@ -17,13 +17,14 @@ function page(responses, token, confirm = () => true) {
       append(...nodes) { this.children.push(...nodes); },
       replaceChildren(...nodes) { this.children = nodes; },
       addEventListener(k, fn) { this[k] = fn; },
+      setSelectionRange(start, end) { this.selectionStart = start; this.selectionEnd = end; },
       focus() { this.focused = true; },
       scrollIntoView() { this.scrolled = true; },
     };
   }
   const article = createElement("article");
   const calls = [];
-  const find = (key, el = article) => el.id === key || el.className === key || el.tag === key || el.textContent === key ? el :
+  const find = (key, el = article) => el.id === key || el.className?.split(" ").includes(key) || el.tag === key || el.textContent === key ? el :
     el.children?.map(child => find(key, child)).find(Boolean);
   const session = new Map([["github.session", token]]);
   const window = createElement("window");
@@ -227,4 +228,64 @@ test("an expired reply stays available to copy, with posting blocked", async () 
   assert.ok(field.readOnly && p.find("发表回复").disabled);
   assert.match(p.find("output").textContent, /复制/);
   assert.equal(p.calls.at(-1).method, "GET");
+});
+
+test("comments and previews share Markdown rendering, quotes stay plain and publishing sends source", async () => {
+  const p = page([older, 204, guest], "abc");
+  const rendered = [];
+  p.window.renderMarkdown = (node, text) => rendered.push([node, text]);
+  await p.ready;
+  assert.deepEqual(rendered, [[p.find("site-markdown", p.find("comment-30")), "older"]]);
+  assert.match(p.find("discussion-quote").textContent, /<script>/);
+  const field = p.find("textarea");
+  field.value = "hi world";
+  field.setSelectionRange(3, 8);
+  p.find("discussion-format").children.find(b => b["aria-label"] === "加粗").click();
+  assert.equal(field.value, "hi **world**");
+  assert.equal(p.find("discussion-count").textContent, "12 / 1000");
+  p.find("预览").click();
+  assert.ok(field.hidden && p.find("discussion-format").hidden);
+  assert.deepEqual(rendered.at(-1), [p.find("discussion-preview-body"), field.value]);
+  p.find("编辑").click();
+  assert.ok(!field.hidden && field.focused);
+  p.find("预览").click();
+  await p.find("发表评论").click();
+  assert.deepEqual(JSON.parse(p.calls[1].body), { action: "comment", body: "hi **world**" });
+  assert.ok(!field.hidden && p.find("discussion-preview-body").hidden);
+});
+
+test("formatting respects length and keyboard submission ignores composition and empty drafts", async () => {
+  const p = page([member, 204, member], "abc");
+  await p.ready;
+  const field = p.find("textarea");
+  const send = { key: "Enter", metaKey: true, preventDefault() {} };
+  field.keydown(send);
+  field.value = "x".repeat(999);
+  field.setSelectionRange(0, 1);
+  field.input();
+  p.find("discussion-format").children[0].click();
+  assert.equal(field.value.length, 999);
+  field.keydown({ ...send, isComposing: true });
+  field.keydown({ ...send, metaKey: false });
+  assert.equal(p.calls.length, 1);
+  await field.keydown(send);
+  assert.equal(p.calls.length, 3);
+});
+
+test("plain preview fallback returns to editable source when replying or copying an expired draft", async () => {
+  const p = page([older, 401, guest], "expired");
+  await p.ready;
+  const field = p.find("textarea");
+  field.value = comment.body;
+  field.input();
+  p.find("预览").click();
+  assert.equal(p.find("discussion-preview-body").textContent, comment.body);
+  p.find("回复").click();
+  assert.ok(!field.hidden && !field.value);
+  field.value = "**copy**";
+  field.input();
+  p.find("预览").click();
+  await p.find("发表回复").click();
+  assert.ok(!field.hidden && field.readOnly);
+  assert.equal(field.value, "**copy**");
 });
