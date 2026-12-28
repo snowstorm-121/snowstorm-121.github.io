@@ -126,7 +126,7 @@
     } else {
       const prompt = {
         hide: "下架后原文件仍可访问，在线版本会保留。确定下架吗？",
-        restore: "将清除所有在线修改、版本记录并公开原文。确定恢复吗？",
+        restore: "将丢弃所有在线修改、版本记录并公开原文。确定恢复吗？",
         delete: "将永久删除文章、版本记录、评论和点赞，无法撤销。确定删除吗？",
       };
       if (!confirm("《" + current.title + "》\n" + (dirty ? "未保存的修改会丢失。\n" : "") + prompt[action])) return;
