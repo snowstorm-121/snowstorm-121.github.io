@@ -12,7 +12,7 @@ const draft = { action: "save", title: "Title", section: legacy.split("/")[1], b
 function setup(t) {
   const db = new DatabaseSync(":memory:");
   t.after(() => db.close());
-  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts", "0005_space"]) {
+  for (const file of ["0001_sessions", "0002_discussion", "0003_replies", "0004_posts", "0005_space", "0006_writer"]) {
     db.exec(readFileSync(new URL("../auth-worker/migrations/" + file + ".sql", import.meta.url), "utf8"));
   }
   const DB = {
@@ -32,15 +32,23 @@ function setup(t) {
       .run(createHash("sha256").update(token).digest("hex"), id, "snowstorm-121", Date.now() + 60000);
     return "Bearer " + token;
   }
+  const env = { DB, GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" };
+  function writer(path, auth, body, type = "image/webp") {
+    const headers = { Origin: "https://snowstorm-121.github.io", "Content-Type": type };
+    if (auth) headers.Authorization = auth;
+    return worker.fetch(new Request("https://example.org/" + path, {
+      headers, method: body ? "POST" : "GET", body,
+    }), env);
+  }
   function request(auth, data, params = {}) {
     const url = "https://example.org/" + (params.article ? "discussion" : "posts") + "?" + new URLSearchParams(params);
     const headers = new Headers({ Origin: "https://snowstorm-121.github.io", "Content-Type": "application/json" });
     if (auth) headers.set("Authorization", auth);
     return worker.fetch(new Request(url, {
       headers, method: data ? "POST" : "GET", body: data ? JSON.stringify(data) : undefined,
-    }), { DB, GITHUB_CLIENT_ID: "client", GITHUB_CLIENT_SECRET: "secret" });
+    }), env);
   }
-  return { db, request, owner: session(131848509), visitor: session(2) };
+  return { db, request, writer, env, owner: session(131848509), visitor: session(2) };
 }
 
 test("only the numeric owner may manage or write, and malformed writes cannot create posts", async t => {
@@ -148,4 +156,65 @@ test("restoring and replacing a static override invalidates old editors even wit
   await request(owner, { action: "restore", url: legacy, version: post.version });
   assert.equal((await request(owner, save)).status, 200);
   assert.equal((await request(owner, { ...save, version: post.version })).status, 409);
+});
+
+const webp = Buffer.from("UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA", "base64");
+
+test("history and image uploads require the numeric owner", async t => {
+  const { writer, visitor } = setup(t);
+  for (const [auth, status] of [[null, 401], [visitor, 403]]) {
+    assert.equal((await writer("history?url=" + encodeURIComponent(legacy), auth)).status, status);
+    assert.equal((await writer("media", auth, webp)).status, status);
+  }
+});
+
+test("history retains the latest 20 previous saves per article and is purged on delete or restore", async t => {
+  const { request, writer, owner } = setup(t);
+  for (const original of [true, false]) {
+    let { post } = await (await request(owner, original ? { ...draft, url: legacy, version: 0 } : draft)).json();
+    const { url } = post;
+    const path = "history?url=" + encodeURIComponent(url);
+    const list = async () => (await writer(path, owner)).json();
+    assert.deepEqual(await list(), { versions: [] });
+    const versions = [];
+    let previous;
+    for (let i = 1; i <= 21; i++) {
+      const { version, title, updated, section, body } = post;
+      versions.unshift({ version, title, updated });
+      previous = { version, title, updated, section, body };
+      const edit = { ...draft, url, version, title: "edit " + i, body: "#" + i };
+      post = (await (await request(owner, edit)).json()).post;
+      assert.equal((await request(owner, edit)).status, 409);
+    }
+    if (original) {
+      assert.equal((await request(owner, { action: "hide", url, version: post.version })).status, 204);
+      post.version++;
+    }
+    assert.deepEqual(await list(), { versions: versions.slice(0, 20) });
+    const detail = version => writer(path + "&version=" + version, owner);
+    assert.deepEqual(await (await detail(previous.version)).json(), { post: previous });
+    assert.equal((await detail(versions.at(-1).version)).status, 404);
+    assert.equal((await detail("1e2")).status, 400);
+    assert.equal((await request(owner, { action: original ? "restore" : "delete", url, version: post.version })).status, 204);
+    assert.deepEqual(await list(), { versions: [] });
+  }
+});
+
+test("uploads validate WebP bytes and size, then serve images without an Origin", async t => {
+  const { writer, owner, env } = setup(t);
+  assert.equal((await writer("media", owner, webp, "image/svg+xml")).status, 415);
+  assert.equal((await writer("media", owner, Buffer.alloc(900001))).status, 413);
+  for (const bad of ["<svg/>", webp.subarray(0, -1), Buffer.concat([webp.subarray(0, 12), Buffer.alloc(30)])]) {
+    assert.equal((await writer("media", owner, bad)).status, 415);
+  }
+  const result = await writer("media", owner, webp);
+  assert.equal(result.status, 200);
+  const { url } = await result.json();
+  assert.match(url, /^https:\/\/snowstorm-auth\.2971234387\.workers\.dev\/media\/[a-f0-9-]{36}$/);
+  const image = await worker.fetch(new Request(url), env);
+  assert.equal(image.status, 200);
+  assert.equal(image.headers.get("Content-Type"), "image/webp");
+  assert.equal(image.headers.get("X-Content-Type-Options"), "nosniff");
+  assert.deepEqual(Buffer.from(await image.arrayBuffer()), webp);
+  assert.equal((await worker.fetch(new Request(url, { method: "POST" }), env)).status, 403);
 });

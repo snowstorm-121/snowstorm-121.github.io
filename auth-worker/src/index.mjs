@@ -1,5 +1,6 @@
 import { space } from "./space.mjs";
-import { posts } from "./posts.mjs";
+import { history, upload, image } from "./writer.mjs";
+import { OWNER_ID, posts } from "./posts.mjs";
 import { discussion } from "./discussion.mjs";
 
 const ORIGIN = "https://snowstorm-121.github.io";
@@ -46,11 +47,16 @@ export default {
   async fetch(request, env) {
     const headers = { "Cache-Control": "no-store", Vary: "Origin" };
     const empty = status => new Response(null, { status, headers });
+    const path = new URL(request.url).pathname;
+    if (request.method === "GET" && /^\/media\/[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(path)) {
+      return image(path.slice(7), env.DB).catch(() => empty(503));
+    }
     if (request.headers.get("Origin") !== ORIGIN) return empty(403);
     headers["Access-Control-Allow-Origin"] = ORIGIN;
 
-    const path = new URL(request.url).pathname;
     const methods = {
+      "/history": ["GET"],
+      "/media": ["POST"],
       "/config": ["GET"],
       "/session": ["GET", "POST", "DELETE"],
       "/space": ["GET", "POST"],
@@ -71,7 +77,7 @@ export default {
     try {
       if (request.method === "POST") {
         const type = request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase();
-        if (type !== "application/json") return empty(415);
+        if (type !== (path === "/media" ? "image/webp" : "application/json")) return empty(415);
       }
       if (path === "/session" && request.method === "POST") {
         const { code, verifier } = await request.json().catch(() => null) ?? {};
@@ -110,6 +116,10 @@ export default {
         .bind(hash, Date.now()).first();
       if (!row) return empty(401);
       const { expiresAt, ...user } = row;
+      if (path === "/history" || path === "/media") {
+        if (user.id !== OWNER_ID) return empty(403);
+        return path === "/history" ? await history(request, DB, headers) : await upload(request, DB, headers);
+      }
       if (path === "/space") return await space(request, DB, user, headers);
       if (path === "/posts") return await posts(request, DB, user, headers);
       if (path === "/discussion") return await discussion(request, DB, user, headers);
