@@ -33,7 +33,7 @@ test("article progress resumes from the same relative position across screen hei
 
 test("pagehide queues the latest position even when it matches the last acknowledged progress", async () => {
   const first = Promise.withResolvers(), writes = [];
-  let top = -600;
+  let top = -600, requested;
   const window = { addEventListener(name, fn) { this[name] = fn; } };
   const meta = { after() {}, closest: () => ({ getBoundingClientRect: () => ({ top, height: 1500 }) }) };
   vm.runInNewContext(readFileSync("assets/space.js", "utf8"), {
@@ -42,12 +42,14 @@ test("pagehide queues the latest position even when it matches the last acknowle
       getElementById() {}, addEventListener() {} },
     AbortSignal, setTimeout() {}, clearTimeout() {},
     async fetch(url, { body }) {
+      if (!body) requested = url;
       if (!body) return { ok: true, json: () => ({ reading: [{ url: "/post", progress: 20 }] }) };
       writes.push(JSON.parse(body).progress);
       return writes.length === 1 ? first.promise : { ok: true };
     },
   });
   await window.readerSpace.article("/post", meta, () => {});
+  assert.equal(new URL(requested).searchParams.get("url"), "/post");
   window.scroll();
   const flushing = window.pagehide();
   top = -400;
@@ -60,4 +62,28 @@ test("pagehide queues the latest position even when it matches the last acknowle
   first.resolve({ ok: true });
   await flushing;
   assert.deepEqual(writes, [60, 20]);
+});
+
+test("在读 includes progress or a bookmark and excludes untouched and cancelled favorites", async () => {
+  const window = {}, reading = [
+    { url: "/cancel", progress: 0, favorite: false }, { url: "/favorite", progress: 0, favorite: true },
+    { url: "/read", progress: 1 }, { url: "/mark", progress: 0, anchor: "a" },
+  ];
+  const createElement = () => ({
+    children: [], setAttribute() {}, replaceChildren() { this.children = []; },
+    append(...nodes) { this.children.push(...nodes); }, prepend(node) { this.children.unshift(node); },
+    get firstChild() { return this.children[0]; }, click() { this.onclick(); },
+  });
+  const root = createElement();
+  vm.runInNewContext(readFileSync("assets/space.js", "utf8"), {
+    window, sessionStorage: { getItem: () => "reader" }, AbortSignal,
+    document: { createElement, getElementById: id => id === "space" ? root : {} },
+    fetch: async () => Response.json({ reading, likes: [], comments: [], notifications: [] }),
+  });
+  window.readerSpace.profile({});
+  await new Promise(resolve => setImmediate(resolve));
+  const [tabs, list] = root.children;
+  assert.deepEqual(list.children.map(row => row.firstChild.href), ["/read", "/mark"]);
+  tabs.children[1].click();
+  assert.deepEqual(list.children.map(row => row.firstChild.href), ["/favorite"]);
 });

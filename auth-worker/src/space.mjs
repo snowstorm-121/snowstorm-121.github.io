@@ -8,6 +8,18 @@ function bookmark(value) {
 export async function space(request, db, user, headers) {
   const empty = status => new Response(null, { status, headers });
   if (request.method === "GET") {
+    const url = new URL(request.url).searchParams.get("url");
+    if (url !== null) {
+      const legacy = originals.has(url);
+      if (!legacy && !newPostUrl.test(url)) return empty(404);
+      const row = await db.prepare(`SELECT article AS url, title, progress, favorite, chapter, anchor, r.updated
+        FROM (SELECT ? AS path) LEFT JOIN posts ON posts.url = path
+        LEFT JOIN reading r ON article = path AND github_id = ?
+        WHERE coalesce(posts.hidden = 0, ?)`).bind(url, user.id, Number(legacy)).first();
+      if (!row) return empty(404);
+      const reading = row.url ? [{ ...row, title: row.title ?? originals.get(url).title, favorite: Boolean(row.favorite) }] : [];
+      return Response.json({ reading }, { headers });
+    }
     const query = sql => db.prepare(sql).bind(user.id);
     const [reading, comments, likes, notifications] = await db.batch([
       query(`SELECT article AS url, title, progress, favorite, chapter, anchor, r.updated

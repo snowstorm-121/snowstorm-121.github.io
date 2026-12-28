@@ -2,10 +2,11 @@
   function session() {
     try { return sessionStorage.getItem("github.session"); } catch { return null; }
   }
-  async function request(payload, keepalive = false) {
+  async function request(payload, keepalive = false, articleUrl) {
     const token = session();
     if (!token) throw 401;
-    const response = await fetch("https://snowstorm-auth.2971234387.workers.dev/space", {
+    const query = articleUrl !== undefined ? "?url=" + encodeURIComponent(articleUrl) : "";
+    const response = await fetch("https://snowstorm-auth.2971234387.workers.dev/space" + query, {
       method: payload ? "POST" : "GET", redirect: "error", cache: "no-store", keepalive,
       headers: { Authorization: "Bearer " + token, ...(payload && { "Content-Type": "application/json" }) },
       body: payload && JSON.stringify(payload), signal: AbortSignal.timeout(15000),
@@ -44,7 +45,7 @@
       badge.hidden = !unread;
       badge.textContent = unread;
       const groups = [
-        ["在读", reading.filter(item => item.progress != null || item.anchor)],
+        ["在读", reading.filter(item => item.progress > 0 || item.anchor)],
         ["收藏", reading.filter(item => item.favorite)],
         ["点赞", likes], ["评论", comments], ["消息", notifications],
       ];
@@ -126,7 +127,7 @@
     button.disabled = true;
     let saved;
     try {
-      const {reading} = await request();
+      const {reading} = await request(undefined, false, url);
       saved = reading.find(item => item.url === url);
     } catch {
       button.textContent = "重新同步";

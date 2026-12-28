@@ -35,7 +35,7 @@ function setup(t) {
     return "Bearer " + token;
   }
   function request(auth, data, path = article, params = {}, options = {}) {
-    const url = path === null ? "https://example.org/space" : "https://example.org/discussion?" + new URLSearchParams({ article: path, ...params });
+    const url = path === null ? "https://example.org/space?" + new URLSearchParams(params) : "https://example.org/discussion?" + new URLSearchParams({ article: path, ...params });
     const headers = new Headers({ Origin: "https://snowstorm-121.github.io", "Content-Type": "application/json" });
     if (auth !== null) headers.set("Authorization", auth);
     return worker.fetch(new Request(url, {
@@ -180,6 +180,25 @@ test("comment and reply likes are private, per numeric ID and idempotent", async
   }
   assert.equal((await request(alice, remove)).status, 204);
   assert.deepEqual(db.prepare("SELECT comment_id FROM comment_likes").all().map(row => row.comment_id), [2]);
+});
+
+test("article sync returns only the signed-in reader's record for a visible URL", async t => {
+  const { space, request, alice, bob, db } = setup(t);
+  const get = (auth, url) => request(auth, undefined, null, { url });
+  assert.equal((await get(null, article)).status, 401);
+  assert.equal((await get(alice, "/living/")).status, 404);
+  const url = "/posts/?id=12345678-1234-4123-8123-123456789abc";
+  assert.equal((await get(alice, url)).status, 404);
+  db.prepare("INSERT INTO posts VALUES (?, 'New', 'learning', 'text', 1, 1, '', 0)").run(url);
+  assert.deepEqual(await (await get(alice, url)).json(), { reading: [] });
+  await space(alice, { url, favorite: true });
+  await space(alice, { url: article, progress: 23 });
+  await space(bob, { url, progress: 44 });
+  const { reading } = await (await space(alice)).json();
+  assert.equal(reading.length, 2);
+  for (const row of reading) assert.deepEqual(await (await get(alice, row.url)).json(), { reading: [row] });
+  db.prepare("UPDATE posts SET hidden = 1 WHERE url = ?").run(url);
+  assert.equal((await get(alice, url)).status, 404);
 });
 
 test("space authenticates and merges independent reading updates per account", async t => {
