@@ -4,6 +4,12 @@
   const pendingKey = "github.pending";
   const url = new URL(location.href);
   const params = url.searchParams;
+  const home = url.pathname === "/" || url.pathname === "/index.html";
+  const discuss = home && params.get("discuss");
+  if (home && params.has("discuss")) {
+    params.delete("discuss");
+    history.replaceState(history.state, "", url);
+  }
   let callback;
   if (params.has("state") && (params.has("code") || params.has("error"))) {
     callback = { state: params.get("state"), code: params.get("code"), error: params.get("error") };
@@ -77,7 +83,7 @@
       }
     }
 
-    async function login() {
+    async function login(discuss) {
       const response = await request("/config");
       if (response.status === 503) {
         status.textContent = "GitHub 登录暂未配置。";
@@ -95,8 +101,23 @@
       authorize.searchParams.set("state", state);
       authorize.searchParams.set("code_challenge", encode(new Uint8Array(digest)));
       authorize.searchParams.set("code_challenge_method", "S256");
-      sessionStorage.setItem(pendingKey, JSON.stringify({ verifier, state, createdAt: Date.now() }));
+      sessionStorage.setItem(pendingKey, JSON.stringify({ verifier, state, discuss, createdAt: Date.now() }));
       location.assign(authorize);
+    }
+
+    async function openDiscussion(path) {
+      if (!home || typeof path !== "string" || !/^\/(learning|research)\//.test(path)) return;
+      const target = new URL(path, url);
+      if (target.origin !== url.origin || decodeURIComponent(target.pathname) !== path) return;
+      const response = await fetch("/assets/archive-index.json", { signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error();
+      if (!(await response.json()).some(article => article.url === path)) return;
+      if (!token) {
+        if (!callback) await login(path);
+        return;
+      }
+      target.hash = "discussion";
+      location.assign(target);
     }
 
     async function exchange() {
@@ -127,6 +148,7 @@
       sessionStorage.setItem(sessionKey, data.token);
       token = data.token;
       signedIn(data);
+      if (token && pending.discuss) await run(() => openDiscussion(pending.discuss), "无法返回评论区，请重新打开文章。");
     }
 
     async function session(method) {
@@ -175,6 +197,11 @@
     window.addEventListener("pageshow", event => {
       if (event.persisted) return restore();
     });
-    return callback ? run(exchange, "登录失败，请重新登录。") : restore();
+    if (callback) return run(exchange, "登录失败，请重新登录。");
+    if (discuss) return run(async () => {
+      await session("GET");
+      await openDiscussion(discuss);
+    }, "无法打开评论区，请稍后重试。");
+    return restore();
   });
 })();

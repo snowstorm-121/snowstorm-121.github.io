@@ -158,3 +158,67 @@ test("BFCache restore removes the old profile after logout elsewhere", async () 
   await p.window.pageshow?.({ persisted: true });
   assert.equal(p.elements["account-label"].textContent, "GitHub 登录");
 });
+
+const article = "/learning/中文/";
+const discuss = "?" + new URLSearchParams({ discuss: article });
+const destination = new URL(article + "#discussion", home).href;
+const archive = () => Response.json([{ url: article }]);
+const profile = () => Response.json({ user, token: "session", expiresAt: Date.now() + 5000 });
+
+test("discussion login keeps the article across PKCE and rechecks it on return", async () => {
+  const p = page(discuss + "&keep=1", {}, [archive(), Response.json({ clientId: "app" })]);
+  assert.equal(p.location.href, home + "?keep=1");
+  await p.document.DOMContentLoaded();
+  const auth = new URL(p.location.href);
+  assert.equal(auth.origin, "https://github.com");
+  const query = "?code=abc&state=" + auth.searchParams.get("state");
+  const back = page(query, Object.fromEntries(p.storage), [profile(), archive()]);
+  await back.document.DOMContentLoaded();
+  assert.equal(back.location.href, destination);
+  assert.equal(back.storage.get("github.session"), "session");
+  assert.equal(back.requests[1].url, "/assets/archive-index.json");
+
+  const cancelled = page(query.replace("code=abc", "error=access_denied"), Object.fromEntries(p.storage));
+  await cancelled.document.DOMContentLoaded();
+  assert.equal(cancelled.location.href, home);
+  assert.equal(cancelled.storage.size, 0);
+  assert.equal(cancelled.requests.length, 0);
+});
+
+test("discussion reuses a valid session and starts login for an expired one", async () => {
+  for (const valid of [true, false]) {
+    const p = page(discuss, { "github.session": "saved" }, [
+      valid ? profile() : new Response(null, { status: 401 }), archive(), Response.json({ clientId: "app" }),
+    ]);
+    await p.document.DOMContentLoaded();
+    assert.equal(p.requests[0].headers.Authorization, "Bearer saved");
+    if (valid) assert.equal(p.location.href, destination);
+    else assert.equal(new URL(p.location.href).origin, "https://github.com");
+  }
+});
+
+test("discussion ignores unknown and unsafe destinations at entry and callback", async () => {
+  for (const path of ["https://example.org/", "//example.org/", "/\\example.org/", "/missing/"]) {
+    const index = () => Response.json([{ url: path === "/missing/" ? article : path }]);
+    const p = page("?" + new URLSearchParams({ discuss: path }), {}, [index(), Response.json({ clientId: "app" })]);
+    await p.document.DOMContentLoaded();
+    assert.equal(p.location.href, home);
+    assert.equal(p.storage.size, 0);
+    const stored = JSON.stringify({ state, verifier, createdAt: Date.now(), discuss: path });
+    const back = page("?code=abc&state=" + state, { "github.pending": stored }, [profile(), index()]);
+    await back.document.DOMContentLoaded();
+    assert.equal(back.location.href, home);
+    assert.equal(back.storage.get("github.session"), "session");
+  }
+});
+
+test("an expired discussion callback never restarts login", async () => {
+  const stored = JSON.stringify({ state, verifier, createdAt: Date.now(), discuss: article });
+  const p = page("?code=abc&state=" + state, { "github.pending": stored }, [
+    Response.json({ user, token: "session", expiresAt: Date.now() - 1 }), archive(), Response.json({ clientId: "app" }),
+  ]);
+  await p.document.DOMContentLoaded();
+  assert.equal(p.location.href, home);
+  assert.equal(p.storage.size, 0);
+  assert.match(p.elements["account-status"].textContent, /过期/);
+});
