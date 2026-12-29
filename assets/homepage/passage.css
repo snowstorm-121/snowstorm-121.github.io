@@ -80,6 +80,12 @@
   border-radius: 50%;
   font: 26px/1 system-ui;
 }
+[data-reading-theme="dark"] #passage #passage-close {
+  top: 8px;
+  right: 8px;
+  color: #fff2cc;
+  background: #071b36bf;
+}
 #passage :focus-visible { outline: 3px solid #1575aa; outline-offset: 2px; }
 #passage #passage-close:focus-visible { outline-offset: -5px; outline-color: currentColor; }
 .passage-body {

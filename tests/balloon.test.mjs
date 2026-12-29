@@ -20,3 +20,8 @@ test('balloon leaves the active ridge clear and opts into motion', () => {
   assert.match(css, /min-width: 44px/);
   assert.match(css, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*animation:/);
 });
+
+test('browsers without :has() hide only the balloon opener', () => {
+  const css = asset('css');
+  assert.match(css, /@supports not selector\(:has\(\*\)\)\s*\{\s*#balloon-open\s*\{\s*display:\s*none;\s*\}\s*\}/);
+});

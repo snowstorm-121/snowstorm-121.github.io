@@ -18,3 +18,12 @@ test('ticket controls expose focus and selection, with motion opt-in only', () =
   assert.match(css, /overflow-wrap:\s*anywhere/);
   assert.match(css, /prefers-reduced-motion:\s*no-preference\)\s*\{\s*\.passage-print\s*\{\s*animation:/);
 });
+
+test('the close control pairs a light glyph and focus ring with a dark chip on the night panorama', () => {
+  const css = asset('passage.css');
+  const darkClose = css.match(/\[data-reading-theme="dark"\]\s+#passage #passage-close\s*\{([^}]+)\}/);
+  assert.ok(darkClose, 'the close button has its own night treatment');
+  assert.match(darkClose[1], /\bcolor:\s*#fff2cc\b/);
+  assert.match(darkClose[1], /\bbackground:\s*#071b36bf\b/);
+  assert.match(css, /#passage #passage-close:focus-visible\s*\{[^}]*outline-offset:\s*-\d+px;[^}]*outline-color:\s*currentColor/);
+});

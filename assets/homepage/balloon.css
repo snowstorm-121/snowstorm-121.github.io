@@ -17,6 +17,9 @@
   left: var(--inset);
   right: auto;
 }
+@supports not selector(:has(*)) {
+  #balloon-open { display: none; }
+}
 #balloon-open img {
   display: block;
   width: 100%;
