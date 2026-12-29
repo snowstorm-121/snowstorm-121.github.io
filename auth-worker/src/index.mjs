@@ -1,3 +1,4 @@
+import { margins, bottles } from "./readers.mjs";
 import { space } from "./space.mjs";
 import { history, upload, image } from "./writer.mjs";
 import { OWNER_ID, posts } from "./posts.mjs";
@@ -59,6 +60,8 @@ export default {
       "/media": ["POST"],
       "/config": ["GET"],
       "/session": ["GET", "POST", "DELETE"],
+      "/margins": ["GET", "POST"],
+      "/bottles": ["GET", "POST"],
       "/space": ["GET", "POST"],
       "/posts": ["GET", "POST"],
       "/discussion": ["GET", "POST"],
@@ -120,6 +123,8 @@ export default {
         if (user.id !== OWNER_ID) return empty(403);
         return path === "/history" ? await history(request, DB, headers) : await upload(request, DB, headers);
       }
+      if (path === "/margins") return await margins(request, DB, user, headers);
+      if (path === "/bottles") return await bottles(request, DB, user, headers);
       if (path === "/space") return await space(request, DB, user, headers);
       if (path === "/posts") return await posts(request, DB, user, headers);
       if (path === "/discussion") return await discussion(request, DB, user, headers);
