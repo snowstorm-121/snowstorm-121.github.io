@@ -76,7 +76,7 @@
           button("提交退款",()=>{
             if(!confirmed){out.textContent="写入被拦截。请先确认当前提案。";return;}
             area.replaceChildren(node("p","模拟回执 · #W2417020　已取消"),node("strong","$62.00　→　$2736.40"),button("重新模拟",()=>{confirmed=false;render();out.textContent="";}));
-            out.textContent="此处模拟单次提交。项目通过 SQLite 回执恢复结果。单例成功不代表整体表现，冻结 Test 三组均为 0/4。";
+            out.textContent="此处模拟单次提交。项目通过 SQLite 回执恢复结果。单例成功不代表整体表现，历史冻结 Test 中 B0、B1、B2 各为 0/4，V5 未重跑 Test。";
           }));
       }
       render();
