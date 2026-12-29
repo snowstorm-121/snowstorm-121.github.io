@@ -1,0 +1,154 @@
+#passage {
+  --paper: #fff7e5;
+  --red: #a83622;
+  --sky: linear-gradient(#f8cb9d, #fff1c9 45%, #ed9370);
+  --gutter: clamp(16px, 6vw, 32px);
+  color-scheme: light;
+  color: #122f45;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: auto;
+  width: min(540px, 94vw);
+  max-width: none;
+  max-height: 94vh;
+  max-height: 94dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 15px;
+  filter: drop-shadow(0 18px 32px #03102b55);
+}
+#passage::backdrop { background: #04162abc; backdrop-filter: blur(6px); }
+[data-reading-theme="dark"] #passage {
+  --paper: #eee4ce;
+  --sky: linear-gradient(#11254c, #425e88 43%, #cb9090);
+}
+.passage-ticket { container-type: inline-size; }
+.passage-sky {
+  aspect-ratio: 540 / 204;
+  position: relative;
+  padding: 4.6% 6%;
+  background: radial-gradient(circle at 55% 34%, #fffbe5 5%, transparent 5.3%), var(--sky);
+}
+.passage-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("./passage-landscape.svg") center bottom / 100% auto no-repeat;
+}
+[data-reading-theme="dark"] .passage-sky {
+  color: #fff2cc;
+  background: radial-gradient(circle at 55% 34%, #fff6d6 3%, #ffd67b33 3.2%, transparent 10%),
+    radial-gradient(circle, #fff9 0.7px, transparent 1px) 0 0 / 57px 39px,
+    radial-gradient(circle, #fff8 0.5px, transparent 1px) 0 0 / 33px 49px, var(--sky);
+}
+[data-reading-theme="dark"] .passage-sky::before { filter: brightness(.84) saturate(.83); }
+.passage-brand {
+  position: relative;
+  font: italic bold 8.2cqw/1 Georgia, serif;
+  letter-spacing: -.055em;
+}
+#passage-title {
+  position: relative;
+  margin: 1.3cqw 0 0;
+  font-size: max(13px, 3.3cqw);
+  letter-spacing: .3em;
+}
+.passage-sky img {
+  position: absolute;
+  top: 4%;
+  left: 66%;
+  width: 21%;
+  height: 76%;
+  object-fit: contain;
+}
+#passage button {
+  color: inherit;
+  border: 1px solid #bbae92;
+  border-radius: 7px;
+  background: transparent;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: clamp(13px, 3cqw, 15px);
+}
+#passage #passage-close {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: 44px;
+  border: none;
+  border-radius: 50%;
+  font: 26px/1 system-ui;
+}
+#passage :focus-visible { outline: 3px solid #1575aa; outline-offset: 2px; }
+#passage #passage-close:focus-visible { outline-offset: -5px; outline-color: currentColor; }
+.passage-body {
+  position: relative;
+  padding: 4.5% var(--gutter) 5%;
+  background: repeating-linear-gradient(83deg, #85541905 0 1px, transparent 1px 3px), var(--paper);
+  border-top: 3px solid #ce914a;
+  mask: radial-gradient(circle at left calc(47px + 9cqw), transparent 8px, black 9px),
+    radial-gradient(circle at right calc(47px + 9cqw), transparent 8px, black 9px);
+  mask-composite: intersect;
+}
+.passage-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2%; }
+#passage button[aria-pressed="true"] {
+  color: #fff7e5;
+  background: #173c54;
+  border-color: #173c54;
+  font-weight: 650;
+}
+#passage-result {
+  margin: 5% 0;
+  padding-top: 5%;
+  border-top: 1px dashed #af9062;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.passage-body:has(.passage-print) #passage-result { margin-bottom: 0; }
+.passage-meta {
+  margin: 0;
+  font-size: clamp(13px, 3cqw, 15px);
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--red);
+}
+.passage-meta::before { content: "✦"; margin-right: .55em; color: #a46b22; }
+.passage-name {
+  margin: .36em 0 5cqw;
+  font: bold clamp(20px, 5cqw, 27px)/1.4 Georgia, "Songti SC", serif;
+  text-wrap: pretty;
+}
+.passage-read, #passage #passage-next {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 46px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.passage-read {
+  width: 58%;
+  margin-left: auto;
+  background: var(--red);
+  color: white;
+  gap: .5em;
+}
+.passage-body:has(.passage-print) #passage-next {
+  position: absolute;
+  left: var(--gutter);
+  bottom: 5cqw;
+  max-width: calc((100% - 2 * var(--gutter)) * .39);
+}
+#passage button:disabled { opacity: .6; cursor: default; }
+@media (hover: hover) {
+  #passage button:enabled:hover { box-shadow: inset 0 0 0 2px #cd954c; }
+  .passage-read:hover { background: #862819; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .passage-print { animation: passage-feed .27s ease-out; }
+}
+@keyframes passage-feed {
+  from { opacity: .45; transform: translateY(-6px); }
+}
