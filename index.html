@@ -17,8 +17,11 @@
   <link rel="stylesheet" href="./assets/homepage/airmail.css">
   <link rel="stylesheet" href="./assets/reading-theme.css">
   <link rel="stylesheet" href="./assets/homepage/account.css">
+  <link rel="stylesheet" href="./assets/homepage/balloon.css">
+  <link rel="stylesheet" href="./assets/homepage/passage.css">
   <script src="./assets/homepage/homepage.js" defer></script>
   <script src="./assets/homepage/cable.js" defer></script>
+  <script src="./assets/homepage/passage.js" defer></script>
 </head>
 <body>
   <div class="page-backdrop" aria-hidden="true">
@@ -164,6 +167,10 @@
               <button type="button" data-ridge-stop="2" aria-pressed="false" aria-controls="descent-plot" aria-label="C ToolTune"><span>C</span></button>
               <button type="button" data-ridge-stop="3" aria-pressed="false" aria-controls="descent-plot" aria-label="D PyTorch notes"><span>D</span></button>
             </div>
+            <button type="button" id="balloon-open" class="passage-open" lang="zh-CN" aria-label="抽一张阅读票" aria-haspopup="dialog" aria-controls="passage" hidden>
+              <img src="./assets/homepage/balloon.svg" alt="">
+              <span>阅读票</span>
+            </button>
           </div>
         </div>
         <div class="dispatches" lang="en">
@@ -610,8 +617,17 @@
 
       <section class="story-section archive" id="archive" aria-labelledby="archive-title">
         <div class="section-inner">
-          <p class="eyebrow" lang="en">02 / ARCHIVES</p>
-          <h2 id="archive-title" lang="en">Archives</h2>
+          <div class="archive-heading">
+            <p class="eyebrow" lang="en">02 / ARCHIVES</p>
+            <h2 id="archive-title" lang="en">Archives</h2>
+            <button type="button" id="archive-pass" class="passage-open" aria-haspopup="dialog" aria-controls="passage" hidden>
+              <svg width="28" height="22" viewBox="0 0 30 22" fill="none" aria-hidden="true" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 5q0-2 2-2h22q2 0 2 2v3a3 3 0 0 0 0 6v3q0 2-2 2H4q-2 0-2-2v-3a3 3 0 0 0 0-6Z"/>
+                <path d="M21 3v2m0 3v2m0 3v1m0 3v2M7 14l4-7 3 5 1.5-2 2.5 4ZM10 10l1 .6 1-.6"/>
+              </svg>
+              抽一张阅读票
+            </button>
+          </div>
           <div class="archive-grid">
             <article class="archive-card" id="learning" data-preview>
               <figure class="archive-media">
@@ -940,6 +956,33 @@
       <span class="sr-only">展开音乐面板</span>
     </button>
   </aside>
+  <dialog id="passage" aria-labelledby="passage-title">
+    <div class="passage-ticket">
+      <div class="passage-sky">
+        <div class="passage-brand" lang="en">Snowstorm</div>
+        <h2 id="passage-title">阅读飞行票</h2>
+        <img src="./assets/homepage/balloon.svg" alt="">
+      </div>
+      <button type="button" id="passage-close" aria-label="关闭阅读票">×</button>
+      <div class="passage-body">
+        <div class="passage-options" role="group" aria-label="可用阅读时间">
+          <button type="button" data-limit="5" aria-pressed="false">5 分钟内</button>
+          <button type="button" data-limit="10" aria-pressed="true">10 分钟内</button>
+          <button type="button" data-limit="0" aria-pressed="false">不限时长</button>
+        </div>
+        <div id="passage-result" aria-live="polite" aria-atomic="true"></div>
+        <button type="button" id="passage-next">换一张</button>
+      </div>
+    </div>
+  </dialog>
+  <template id="passage-template">
+    <div class="passage-print">
+      <p class="passage-meta"></p>
+      <h3 class="passage-name"></h3>
+      <a class="passage-read">开始阅读 <span aria-hidden="true">↗</span></a>
+    </div>
+  </template>
+
   <dialog id="dive-dialog" aria-labelledby="dive-heading">
     <div class="dive-scene">
       <svg class="dive-water" viewBox="0 0 720 440" preserveAspectRatio="none" aria-hidden="true">

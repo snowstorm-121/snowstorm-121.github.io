@@ -812,6 +812,32 @@ html[data-pointer-glass="true"] :is(.pointer-glass, .archive-card):hover::after 
 #rail-progress::-webkit-slider-thumb { appearance: none; width: 15px; height: 15px; background: var(--accent); border-radius: 50%; }
 #rail-progress::-moz-range-thumb { background: var(--accent); border: 0; }
 
+/* The ticket sits at the end of the archive heading's rule. */
+.archive-heading { display: grid; grid-template-columns: 1fr auto; column-gap: 14px; align-items: center; }
+.archive-heading .eyebrow { grid-column: 1 / -1; }
+#archive-pass:not([hidden]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  border: 0;
+  padding: 0 2px;
+  color: var(--accent);
+  background: transparent;
+  font-size: 14px;
+  cursor: pointer;
+}
+#archive-pass svg { transform: rotate(-12deg); }
+#archive-pass:is(:hover, :focus-visible) { color: var(--ink); }
+#archive-pass:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  #archive-pass svg { transition: transform .25s ease; }
+  #archive-pass:is(:hover, :focus-visible) svg { transform: rotate(5deg) translateY(-3px); }
+}
+@media (max-width: 380px) {
+  #archive-title { font-size: 28px; gap: 0; }
+  #archive-pass:not([hidden]) { gap: 5px; font-size: 13px; }
+}
 .archive-grid { display: grid; margin-top: 20px; }
 .archive-card { display: grid; grid-template-columns: 34% 1fr; column-gap: 24px; border-top: 1px solid var(--line); padding-block: 22px; }
 .archive-media { grid-row: 1 / 5; margin: 0; align-self: start; aspect-ratio: 4 / 3; overflow: hidden; border-radius: 12px; }
