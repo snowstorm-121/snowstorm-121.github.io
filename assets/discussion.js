@@ -298,6 +298,7 @@
         try {
           if (sessionStorage.getItem(key) === token) sessionStorage.removeItem(key);
         } catch { /* Storage may be blocked. */ }
+        window.tide?.expireMargins?.(token);
         token = data = null;
         showPreview(false);
         list.replaceChildren();

@@ -23,6 +23,7 @@
       headers:{Authorization:"Bearer " + token, ...(data && {"Content-Type":"application/json"})},
       body:data && JSON.stringify(data)
     });
+    if (r.status === 401) window.tide.expireMargins?.(token);
     if (session() !== token || r.status === 401) throw Error("请返回首页重新登录");
     if (!r.ok) throw Error(r.status === 429 ? "稍等片刻再投递" : "未能同步，请刷新重试");
     if (!data) return r.json();
@@ -190,7 +191,8 @@
     return first===text.lastIndexOf(quote) ? first : -1;
   }
   async function margins(url,meta) {
-    if (!session()) return;
+    const token = session();
+    if (!token) return;
     const article = meta.closest("article");
     const path = "margins?url="+encodeURIComponent(url);
     const menu = button("页边批注",()=>open());
@@ -202,6 +204,37 @@
     document.body.append(tool);
     let selection, notes=[], error;
     const ranges = new Map();
+    let editor, expired=false, generation=0;
+    function clear() {
+      generation++;
+      editor?.close();
+      editor?.remove();
+      editor=selection=null;
+      notes=[];
+      ranges.clear();
+      tool.hidden=true;
+      menu.textContent="页边批注";
+      for (const color of ["gold","rose","blue"]) CSS.highlights?.delete(color);
+    }
+    window.tide.expireMargins = previous => {
+      if (previous!==token || expired) return;
+      expired=true;
+      clear();
+      menu.remove();
+      tool.remove();
+      document.removeEventListener("selectionchange",capture);
+    };
+    function active() {
+      if (session()!==token) window.tide.expireMargins(token);
+      return !expired;
+    }
+    window.addEventListener("pagehide",clear);
+    window.addEventListener("pageshow",event=>{
+      if (event.persisted && active()) {
+        clear();
+        refresh();
+      }
+    });
     function textNodes() {
       const walk = document.createTreeWalker(article,NodeFilter.SHOW_TEXT);
       const nodes = [];
@@ -212,8 +245,12 @@
       return nodes;
     }
     async function refresh() {
+      if (!active()) return;
+      const version=generation;
       try {
-        notes = (await api(path)).notes;
+        const result=await api(path);
+        if (!active() || version!==generation) return;
+        notes=result.notes;
         error = null;
         menu.textContent = "页边批注 · "+notes.length;
         const nodes = textNodes();
@@ -234,7 +271,11 @@
         }
         if (CSS.highlights) for (const color of ["gold","rose","blue"])
           CSS.highlights.set(color,new Highlight(...notes.filter(n=>n.color===color && ranges.has(n.id)).map(n=>ranges.get(n.id))));
-      } catch(e) { error=e.message;menu.textContent="批注同步失败"; }
+      } catch(e) {
+        if (!active() || version!==generation) return;
+        error=e.message;
+        menu.textContent="批注同步失败";
+      }
     }
     function capture() {
       const s = getSelection();
@@ -258,14 +299,18 @@
     document.addEventListener("selectionchange",capture);
     window.addEventListener("scroll",()=>{tool.hidden=true;},{passive:true});
     function open(note) {
+      if (!active()) return;
       tool.hidden=true;
       const d=dialog("页边批注","03   /   MARGINALIA");
+      editor=d;
       const status=el("output");
       d.append(status);
       if (error) {status.textContent=error;return;}
       async function save(data) {
+        if (!active()) return;
+        const version=generation;
         d.inert=true;
-        try {await api(path,data);await refresh();d.close();}
+        try {await api(path,data);if (version===generation) await refresh();d.close();}
         catch(e){status.textContent=e.message;}
         finally {d.inert=false;}
       }
@@ -306,11 +351,14 @@
       d.append(el("blockquote",note.quote),colors,body,button("保存 · 仅自己可见",()=>save({
         action:"save",id:note.id,position:note.position,quote:note.quote,body:body.value,color
       })),button("引用原句到评论",()=>{
+        if (!active()) return;
         const field=document.querySelector("#discussion textarea");
         const quote=note.quote.split("\n").map(x=>"> "+x).join("\n")+"\n\n";
         if (!field || field.disabled || field.readOnly || field.value.length+quote.length>field.maxLength) {
           status.textContent="请检查评论框和剩余字数";return;
         }
+        if ((body.value!==note.body || color!==note.color) &&
+            !confirm("放弃未保存的批注和颜色修改，仅引用原句到评论？")) return;
         if (field.hidden) document.querySelector(".discussion-preview").click();
         field.value=quote+field.value;
         field.dispatchEvent(new Event("input"));
