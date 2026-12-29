@@ -92,12 +92,13 @@
 #passage :focus-visible { outline: 3px solid #1575aa; outline-offset: 2px; }
 #passage #passage-close:focus-visible { outline-offset: -5px; outline-color: currentColor; }
 .passage-body {
+  --notch-y: calc(47px + 9cqw);
   position: relative;
   padding: 4.5% var(--gutter) 5%;
   background: repeating-linear-gradient(83deg, #85541905 0 1px, transparent 1px 3px), var(--paper);
   border-top: 3px solid #ce914a;
-  mask: radial-gradient(circle at left calc(47px + 9cqw), transparent 8px, black 9px),
-    radial-gradient(circle at right calc(47px + 9cqw), transparent 8px, black 9px);
+  mask: radial-gradient(circle at left var(--notch-y), transparent 8px, black 9px),
+    radial-gradient(circle at right var(--notch-y), transparent 8px, black 9px);
   mask-composite: intersect;
 }
 .passage-options { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2%; }
@@ -153,16 +154,21 @@
 #passage button:disabled { opacity: .6; cursor: default; }
 @media (max-height: 460px) and (orientation: landscape) {
   .passage-sky {
+    width: 100%;
     height: 103px;
+    aspect-ratio: auto;
     padding-block: 13px;
   }
-  .passage-sky::before { background-position: center 30%; }
+  .passage-sky::before { background-position: center 16%; }
   .passage-brand { font-size: clamp(24px, 6cqw, 32px); }
   #passage-title {
     margin-top: 4px;
     font-size: 15px;
   }
-  .passage-body { padding-block: 14px; }
+  .passage-body {
+    --notch-y: 75px;
+    padding-block: 14px;
+  }
   #passage-result {
     margin-top: 14px;
     padding-top: 13px;

@@ -37,9 +37,19 @@ test('short landscape tickets compact the panorama and keep the footer actions a
   const css = asset('passage.css');
   const compact = css.match(/@media \(max-height: 460px\) and \(orientation: landscape\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(compact, 'short landscape viewports have a compact layout');
-  assert.match(compact[1], /\.passage-sky\s*\{[^}]*height:\s*10[0-9]px/);
+  const sky = compact[1].match(/\.passage-sky\s*\{([^}]+)\}/)?.[1];
+  assert.ok(sky, 'short landscape tickets constrain the panorama');
+  assert.match(sky, /\bheight:\s*10[0-9]px/);
+  assert.match(sky, /\bwidth:\s*100%/, 'the compact panorama spans the ticket');
+  assert.match(sky, /\baspect-ratio:\s*auto/, 'the compact panorama uses the width and height independently');
   const body = compact[1].match(/\.passage-body\s*\{[^}]*padding-block:\s*(\d+px)/);
   const next = compact[1].match(/#passage-next\s*\{[^}]*bottom:\s*(\d+px)/);
   assert.ok(body && next, 'the compact layout sets paper padding and the next button offset');
   assert.equal(next[1], body[1], 'both actions align above the paper edge');
+});
+
+test('short landscape ticket notches line up with the compact divider', () => {
+  const compact = asset('passage.css').match(/@media \(max-height: 460px\) and \(orientation: landscape\)\s*\{([\s\S]*?)\n\}/)?.[1];
+  assert.match(compact ?? '', /\.passage-body\s*\{[^}]*--notch-y:\s*75px/);
+  assert.match(asset('passage.css'), /circle at left var\(--notch-y\)[^;]+circle at right var\(--notch-y\)/);
 });
