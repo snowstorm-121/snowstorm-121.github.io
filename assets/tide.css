@@ -52,3 +52,19 @@ radial-gradient(#c9ddff55 .8px,transparent 1px) 11px 2px/53px 41px,#08172e; }
  @keyframes bob {to{translate:0 6px;rotate:-9deg}}
  @keyframes cast {40%{transform:translate(42px,-25px) rotate(74deg)}100%{transform:translate(110px,0) rotate(102deg) scale(.34);opacity:.35}}
 }
+details.lab { margin:18px 0 24px; border:1px solid var(--reading-line); border-radius:18px; overflow:hidden; background:linear-gradient(125deg,#77bbcb16,transparent 65%,#d4a46717); color:var(--reading-ink); font:15px/1.65 system-ui; }
+.lab summary { cursor:pointer; list-style:none; padding:16px 20px; }
+.lab summary:after { content:"＋"; float:right; margin-top:-30px; font-size:20px; }
+.lab[open] summary:after { content:"−"; }
+.lab summary strong { display:block; padding-right:24px; font:600 19px/1.45 Georgia,"Songti SC",serif; margin-top:5px; }
+.lab small { color:var(--reading-muted); font:12px/1.5 ui-monospace,monospace; letter-spacing:.05em; }
+.lab > div,.lab output:not(:empty) { display:block; padding:12px 20px 20px; border-top:1px solid var(--reading-line); }
+.lab button { color:inherit; font:14px system-ui; background:var(--reading-surface); border:1px solid var(--reading-line); border-radius:24px; padding:10px 16px; cursor:pointer; margin:5px 5px 0 0; }
+.lab button:enabled:hover { color:var(--reading-surface); background:var(--reading-ink); }
+.lab button:disabled { opacity:.55; }
+.lab canvas,.lab input { display:block; width:100%; margin-top:12px; accent-color:var(--reading-accent); }
+.lab canvas { background:radial-gradient(ellipse at bottom,#254863,#0d2035); border-radius:15px; }
+.lab .evidence { display:flex; gap:3px; }
+.lab .evidence span { flex:1; text-align:center; padding-block:8px; background:#92afc026; border-radius:6px; }
+.lab .evidence span:nth-child(-n+5) { background:#55aaca50; }
+.lab .evidence span.hit { background:#edc387; color:#182a39; }

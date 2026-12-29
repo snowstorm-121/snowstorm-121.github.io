@@ -146,6 +146,11 @@
     }
     refresh();
     style("/assets/tide.css");
+    if (!record && (section === "research" || url.startsWith("/learning/pytorch/notes/"))) {
+      const lab = script("/assets/lab.js");
+      lab.onload = () => window.experiment.mount(meta,url);
+      document.body.append(lab);
+    }
     const tide = script("/assets/tide.js");
     tide.onload = () => window.tide.margins(url, meta);
     document.body.append(tide);
