@@ -122,7 +122,7 @@ html[data-active-section="connection"] { --section-wash: rgba(10, 25, 44, .14); 
 }
 .eyebrow, .card-index { margin: 0 0 12px; color: var(--muted); }
 h1, h2, h3 { font-family: Georgia, "Noto Serif SC", "Songti SC", serif; margin: 0; }
-h1 { font-size: clamp(56px, 7.4vw, 110px); font-weight: 400; line-height: 1.06; letter-spacing: -.055em; }
+h1 { font-size: clamp(56px, 7vw, 104px); font-weight: 400; line-height: 1.06; letter-spacing: -.025em; }
 #origin-title .origin-title-line:last-child { font-style: italic; color: var(--accent); }
 h2 { font-size: 34px; }
 .origin-declaration {
@@ -305,10 +305,14 @@ h2 { font-size: 34px; }
   backdrop-filter: blur(10px);
   padding: clamp(14px, 1.45vw, 22px);
 }
-.dispatches a { position: relative; border-top-left-radius: 4px; }
+.dispatches a { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto 1fr auto; position: relative; border-top-left-radius: 4px; }
+.dispatches a:first-child { --etching: url("scholarlens.svg"); }
 .dispatches a:first-child, [data-ridge-stop="0"] { --tone: #ffac83; }
+.dispatches a:nth-child(2) { --etching: url("retailflow.svg"); }
 .dispatches a:nth-child(2), [data-ridge-stop="1"] { --tone: #84d7c6; }
+.dispatches a:nth-child(3) { --etching: url("tooltune.svg"); }
 .dispatches a:nth-child(3), [data-ridge-stop="2"] { --tone: #cdb6f5; }
+.dispatches a:nth-child(4) { --etching: url("pytorch.svg"); }
 .dispatches a:nth-child(4), [data-ridge-stop="3"] { --tone: var(--accent); }
 .dispatches svg {
   display: block;
@@ -335,25 +339,22 @@ h2 { font-size: 34px; }
   background: radial-gradient(ellipse at calc(var(--progress) * 100%) 0%, color-mix(in srgb, var(--tone) 26%, #0d1d36), #102543ed 85%);
   border-color: color-mix(in srgb, var(--tone) 64%, transparent);
 }
-.dispatches a.is-current::after {
-  content: "✦";
+.dispatches a::after {
+  content: "";
   position: absolute;
-  top: 12px;
-  right: 18px;
-  font-size: 18px;
-  color: var(--tone);
-  transform: rotate(calc(var(--progress) * 180deg)) scale(calc(.6 + var(--intensity)));
-  text-shadow: 0 0 18px currentColor;
+  top: 10px;
+  right: 12px;
+  width: min(26%, 92px);
+  aspect-ratio: 100 / 72;
+  background: var(--etching) center / contain no-repeat;
+  pointer-events: none;
+  opacity: .77;
 }
-.dispatches a.is-current > * { translate: 3px 0; }
-.dispatches a.is-current > strong { width: fit-content; }
-.dispatches a > span { display: block; width: calc(100% - 16px); }
-.dispatches a svg { max-width: calc(100% - 16px); }
-.dispatches .is-current strong {
-  transform-origin: left;
-  transform: scale(calc(1.04 + .06 * var(--intensity)));
-  text-shadow: 0 1px 8px #10243e;
+.dispatches a:is(.is-current, :hover, :focus-visible)::after {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--tone) 55%, transparent));
 }
+.dispatches a > span { text-wrap: pretty; }
 .dispatches .is-current span {
   background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--tone) 10%, transparent) 50%, transparent 65%) no-repeat;
   background-size: 260% 100%;
@@ -412,11 +413,9 @@ h2 { font-size: 34px; }
   @keyframes flag-glow {
     35% { filter: drop-shadow(0 0 4px white) drop-shadow(0 0 10px var(--tone)) brightness(1.3); }
   }
-  .dispatches a > * { transition: translate .25s; }
+  .dispatches a::after { transition: opacity .25s, filter .25s; }
   .dispatches a { transition: opacity .25s; }
   .dispatches:has(.is-current) a:not(.is-current, :hover, :focus-visible) { opacity: .84; }
-  .dispatches a.is-current svg { transform-origin: left; transform: scale(calc(.95 + .05 * var(--intensity))); }
-  .dispatches a.is-current span { transform: translateY(calc(5px - 5px * var(--intensity))); }
   .dispatches .is-current .signal {
     stroke-dasharray: var(--progress) 1;
     filter: drop-shadow(0 0 4px currentColor);
@@ -426,7 +425,7 @@ h2 { font-size: 34px; }
 }
 .dispatches small { display: inline-block; font: 12px ui-monospace, Menlo, monospace; color: var(--muted); }
 .dispatches small::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); margin-right: 10px; }
-.dispatches strong { display: block; margin: 10px 0 8px; font: 500 clamp(22px, 1.86vw, 28px)/1.25 Georgia, serif; }
+.dispatches strong { display: block; margin: 10px 0 12px; font: 500 clamp(22px, 1.86vw, 28px)/1.25 Georgia, serif; }
 .dispatches span { color: #dde7f4; font-size: 15px; line-height: 1.6; }
 .dispatches em { color: var(--tone); font-style: normal; background: color-mix(in srgb, var(--tone) 16%, transparent); }
 .dispatches a:is(:hover,:focus-visible) { border-color: var(--tone); color: var(--tone); }

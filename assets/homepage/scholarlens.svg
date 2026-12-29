@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 72" fill="none" stroke="#ffac83" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M6 52 15 17Q34 13 46 23Q58 13 76 17L86 52Q63 49 50 60Q46 65 42 60Q29 50 6 52Z" fill="#ffac83" fill-opacity=".18"/>
+  <path d="M10 49 18 14Q34 11 46 21Q59 11 74 14L82 49Q63 46 46 58Q29 46 10 49Z" fill="#273149"/>
+  <path d="M13 46 20 11Q36 10 46 21V56Q32 45 13 46ZM46 21Q57 10 72 11L79 46Q61 45 46 56" fill="#ffac83" fill-opacity=".12" stroke="#fff1d6"/>
+  <path d="M24 18Q33 18 41 23M23 23Q32 23 41 28M22 28Q31 28 41 33M20 38Q30 38 35 41M51 25Q57 20 65 19M51 31Q58 26 68 25" stroke-width="1.2"/>
+  <path d="M21 33Q32 33 41 38" stroke-width="3"/>
+  <path d="m24 45-3 13 5-2 3 5 2-14" fill="#ffac83"/>
+  <path d="m77 47 14 14" stroke-width="7"/>
+  <path d="m78 46 14 14" stroke="#fff1d6" stroke-width="2"/>
+  <circle cx="66" cy="35" r="17" fill="#19283e" stroke-width="2.5"/>
+  <circle cx="66" cy="35" r="13.5" fill="#ffac83" fill-opacity=".13" stroke="#fff1d6"/>
+  <path d="M57 34q8-5 17-4m-15 9q8-5 15-4m-12 8 6-3" stroke-width="2"/>
+  <path d="M85 8q0 7 6 7-6 0-6 7 0-7-6-7 6 0 6-7Z" fill="#fff1d6" stroke="none"/>
+</svg>
