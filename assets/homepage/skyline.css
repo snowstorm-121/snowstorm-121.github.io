@@ -1,0 +1,29 @@
+.origin-declaration { position: relative; }
+
+.origin-declaration::before {
+  content: "";
+  position: absolute;
+  inset: -32px max(-7.5%, -6.5vw) 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    url("./cirrus.svg") center / 100% 100% no-repeat,
+    radial-gradient(ellipse 33% 32% at 79% 69%, #ffb176a1, #e4788661 40%, transparent),
+    radial-gradient(ellipse 38% 28% at 12% 67%, #eb919584, transparent),
+    linear-gradient(transparent, #3466a84a 36%, #7976b05c 55%, #eb888659 73%, transparent);
+  mask-image: linear-gradient(transparent, black 26% 67%, transparent 93%),
+    linear-gradient(90deg, transparent, black 8% 92%, transparent);
+  mask-composite: intersect;
+}
+
+[data-reading-theme="dark"] .origin-declaration::before {
+  background:
+    url("./aurora.svg") center / 100% 100% no-repeat,
+    radial-gradient(ellipse 33% 46% at 82% 48%, #18b99959, transparent),
+    radial-gradient(ellipse 36% 46% at 16% 51%, #405ac480, transparent),
+    linear-gradient(transparent, #11255d52 42%, #28849761 77%, transparent);
+}
+
+@media (max-width: 720px) {
+  .origin-declaration::before { inset-inline: -20px; }
+}

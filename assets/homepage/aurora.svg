@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 450" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="veil" x2="0" y2="1">
+      <stop stop-color="#8354ff" stop-opacity="0"/>
+      <stop offset=".51" stop-color="#6763ff" stop-opacity=".18"/>
+      <stop offset=".86" stop-color="#00cfcc" stop-opacity=".5"/>
+      <stop offset="1" stop-color="#87ffcd" stop-opacity=".82"/>
+    </linearGradient>
+    <pattern id="rays" width="41" height="250" patternUnits="userSpaceOnUse" patternTransform="skewX(-12)">
+      <path fill="#aaffe9" opacity=".28" d="M0 0H4V250H0ZM9 0H11V250H9ZM23 0H31V250H23ZM35 0H36V250H35Z"/>
+    </pattern>
+    <filter id="fog" x="-25%" y="-50%" width="150%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+    <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+    <path id="fold" d="M-10 -30V107C134 119 166 240 332 201S428 243 678 230Q499 229 501 -30Z M1450 -30V90C1299 79 1314 246 1151 199S1108 285 796 252Q1030 244 937 -30Z"/>
+  </defs>
+  <g fill="url(#veil)">
+    <use href="#fold" filter="url(#fog)"/>
+    <use href="#fold" opacity=".64" filter="url(#soft)"/>
+    <path filter="url(#fog)" opacity=".58" d="M0 16V188Q127 254 301 244L250 4ZM1440 20V181C1301 159 1273 281 1100 242L1199 20Z"/>
+  </g>
+  <use href="#fold" fill="url(#rays)" filter="url(#soft)" opacity=".5"/>
+  <path fill="none" stroke="#78ffcc" opacity=".56" stroke-width="5" filter="url(#soft)" d="M0 107C134 119 166 240 332 201S428 243 678 230M1440 90C1299 79 1314 246 1151 199S1108 285 796 252"/>
+</svg>
