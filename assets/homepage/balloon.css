@@ -1,0 +1,58 @@
+#balloon-open {
+  --inset: max(0px, 8% - 37px);
+  position: absolute;
+  z-index: 2;
+  top: -6px;
+  right: var(--inset);
+  width: clamp(44px, 6vw, 74px);
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 45%;
+  background: none;
+  cursor: pointer;
+  filter: drop-shadow(0 3px 5px #1d101842);
+}
+.descent:has(.ridge-stops .reverse) #balloon-open {
+  left: var(--inset);
+  right: auto;
+}
+#balloon-open img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+#balloon-open span {
+  display: block;
+  margin: 2px auto 0;
+  width: 54px;
+  font: 600 11px/18px system-ui, sans-serif;
+  letter-spacing: .08em;
+  background: #ffe2a7;
+  color: #603123;
+  clip-path: polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%);
+}
+#balloon-open:focus-visible {
+  outline: 2px solid #fff1bd;
+  outline-offset: 4px;
+}
+#balloon-open:is(:hover, :focus-visible) {
+  filter: drop-shadow(0 0 9px #ffc978a8) brightness(1.1);
+  animation-play-state: paused;
+}
+@media (max-width: 940px) {
+  #balloon-open { top: 0; }
+  #balloon-open span { display: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #balloon-open {
+    animation: balloon-drift 17s ease-in-out infinite;
+    transition: filter .25s;
+  }
+  @keyframes balloon-drift {
+    0%, 100% { transform: translate(0, 0) rotate(-2deg); }
+    23% { transform: translate(6%, -5%) rotate(3deg); }
+    51% { transform: translate(1%, 3%) rotate(1deg); }
+    78% { transform: translate(-7%, -3%) rotate(-4deg); }
+  }
+}
