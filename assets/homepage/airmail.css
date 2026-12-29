@@ -50,3 +50,4 @@
 }
 #airmail-flight { position: fixed; inset: 0; z-index: 90; pointer-events: none; filter: drop-shadow(0 2px 6px #41240c99); }
 #airmail-plane { position: absolute; left: 0; top: 0; offset-rotate: auto 35deg; filter: drop-shadow(0 0 10px #ffbf5299); }
+#bottles { align-self: flex-start; }

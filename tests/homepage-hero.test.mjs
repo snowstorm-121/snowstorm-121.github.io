@@ -2724,3 +2724,8 @@ test("airmail carries the displayed phrase, respects drafts and cancels before d
     assert.equal(editor.value, "");
   }
 });
+
+test("postcard bottle stays aligned with flip when the editor expands", async () => {
+  const airmail = await readOptional("../assets/homepage/airmail.css");
+  assert.match(airmail, /#bottles\s*\{[^}]*align-self:\s*flex-start/);
+});
