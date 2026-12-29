@@ -25,3 +25,11 @@ test('browsers without :has() hide only the balloon opener', () => {
   const css = asset('css');
   assert.match(css, /@supports not selector\(:has\(\*\)\)\s*\{\s*#balloon-open\s*\{\s*display:\s*none;\s*\}\s*\}/);
 });
+
+test('the short split hero lifts the balloon clear of the music dock', () => {
+  const css = asset('css');
+  const compact = css.match(/@media \(min-width: 721px\) and \(max-width: 940px\) and \(max-height: 420px\)\s*\{\s*#balloon-open\s*\{([^}]+)\}/);
+  assert.ok(compact, 'the short split hero has a balloon override');
+  assert.match(compact[1], /\btop:\s*-15px;/);
+  assert.match(compact[1], /\bwidth:\s*44px;/);
+});
