@@ -27,3 +27,19 @@ test('the close control pairs a light glyph and focus ring with a dark chip on t
   assert.match(darkClose[1], /\bbackground:\s*#071b36bf\b/);
   assert.match(css, /#passage #passage-close:focus-visible\s*\{[^}]*outline-offset:\s*-\d+px;[^}]*outline-color:\s*currentColor/);
 });
+
+test('the balloon clears the night close button on narrow tickets', () => {
+  const css = asset('passage.css');
+  assert.match(css, /@container \(width < 400px\)\s*\{\s*\[data-reading-theme="dark"\] \.passage-sky img\s*\{[^}]*left:\s*calc\(66% - 14px\)/);
+});
+
+test('short landscape tickets compact the panorama and keep the footer actions aligned', () => {
+  const css = asset('passage.css');
+  const compact = css.match(/@media \(max-height: 460px\) and \(orientation: landscape\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(compact, 'short landscape viewports have a compact layout');
+  assert.match(compact[1], /\.passage-sky\s*\{[^}]*height:\s*10[0-9]px/);
+  const body = compact[1].match(/\.passage-body\s*\{[^}]*padding-block:\s*(\d+px)/);
+  const next = compact[1].match(/#passage-next\s*\{[^}]*bottom:\s*(\d+px)/);
+  assert.ok(body && next, 'the compact layout sets paper padding and the next button offset');
+  assert.equal(next[1], body[1], 'both actions align above the paper edge');
+});
