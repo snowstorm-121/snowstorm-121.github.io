@@ -29,6 +29,7 @@
     const id = ++generation;
     const root = document.getElementById("space");
     const badge = document.getElementById("space-badge");
+    if (!user) document.querySelector("dialog.tide")?.close();
     root.replaceChildren();
     badge.hidden = true;
     if (!user) return;
@@ -103,6 +104,12 @@
           }
           list.scrollTop = 0;
         };
+      }
+      if (window.tide) {
+        const chart = node("button","✦　阅读星图　↗");
+        chart.className = "chart-open";
+        chart.onclick = () => window.tide.chart(reading);
+        root.append(chart);
       }
       tabs.firstChild.click();
     }).catch(() => {

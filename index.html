@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="referrer" content="strict-origin">
+  <link rel="stylesheet" href="./assets/tide.css">
+  <script defer src="./assets/tide.js"></script>
   <script defer src="./assets/space.js"></script>
   <script src="./assets/homepage/account.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -829,6 +831,7 @@
             </div>
             <div class="postcard-controls" lang="zh-CN">
               <button type="button" id="postcard-flip" aria-expanded="false" aria-controls="postcard-editor">写张明信片</button>
+              <button type="button" id="bottles">漂流瓶 ↗</button>
               <div id="postcard-editor" hidden>
                 <textarea id="postcard-message" rows="2" maxlength="64" autocomplete="off" aria-label="寄语，最多四行，每行十六字" placeholder="寄语 · 每行 16 字，最多 4 行"></textarea>
                 <input id="postcard-signature" maxlength="12" autocomplete="off" aria-label="署名，最多十二字" placeholder="署名 · 选填">

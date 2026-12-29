@@ -1,0 +1,54 @@
+dialog.tide {
+  box-sizing:border-box; position:fixed; inset:0; margin:auto; width:min(520px,94vw); max-height:88dvh;
+  padding:clamp(18px,4vw,32px); border:1px solid var(--reading-line); border-radius:26px; color:var(--reading-ink);
+  background:linear-gradient(145deg,#8bc7ed20,transparent 55%),var(--reading-surface);
+  box-shadow:0 28px 100px #0006; font:15px/1.65 system-ui; overflow:auto; overflow-wrap:anywhere; overscroll-behavior:contain;
+}
+.tide::backdrop { background:#020d217a; backdrop-filter:blur(12px); }
+.tide header,.tide-tools { display:flex; align-items:center; gap:5px; flex-wrap:wrap; }
+.tide header { justify-content:space-between; }
+.tide small { font:12px/1.5 ui-monospace,monospace; color:var(--reading-muted); }
+.tide header small { letter-spacing:.14em; }
+.tide h2 { font:600 29px/1.5 Georgia,'Songti SC',serif; margin:0 0 16px; }
+.tide button,.margin-menu,.margin-pen,#account .chart-open {
+  padding:8px 14px; min-height:40px; cursor:pointer; border:1px solid var(--reading-line);
+  background:transparent; color:inherit; font:14px/1.4 system-ui; border-radius:32px; margin:3px 3px 3px 0;
+}
+.tide button:is(:hover,[aria-pressed=true]),.margin-menu:hover { background:var(--reading-ink); color:var(--reading-surface); }
+.tide :is(select,textarea) { display:block; width:100%; box-sizing:border-box; padding:10px; border:1px solid var(--reading-line); background:var(--reading-surface); color:inherit; font:16px/1.55 system-ui; margin:14px 0; border-radius:12px; }
+.tide textarea { min-height:140px; resize:vertical; }
+.tide output { display:block; margin:12px 0; }
+.tide blockquote,.tide .letter { border-left:2px solid var(--reading-accent); padding:8px 14px; margin:14px 0; background:#a5b2be18; white-space:pre-wrap; }
+.tide a { color:inherit; text-decoration:underline; }
+#account .chart-open { width:100%; color:var(--ink); background:linear-gradient(120deg,#90dcff25,#fdd69721); }
+.margin-pen { position:fixed; z-index:999; background:var(--reading-ink); color:var(--reading-surface); box-shadow:0 6px 30px #00183140; }
+.margin-pen[hidden] {display:none}
+::highlight(gold) { background-color:#fcb02b63; }
+::highlight(blue) { background-color:#49adff60; }
+::highlight(rose) { background-color:#fa789861; }
+.tide-tools .gold { border-color:#d49323; }
+.tide-tools .blue { border-color:#49adff; }
+.tide-tools .rose { border-color:#fa7898; }
+.sky,.ocean { position:relative; isolation:isolate; overflow:hidden; border-radius:18px; margin:12px 0; background:
+radial-gradient(ellipse at 40% 65%,#5596ae66,transparent 60%),
+radial-gradient(#caf3ff66 .7px,transparent 1px) 0 0/29px 37px,
+radial-gradient(#c9ddff55 .8px,transparent 1px) 11px 2px/53px 41px,#08172e; }
+.sky { aspect-ratio:1.43; }
+.sky:before,.sky:after { content:""; position:absolute; inset:15% 8%; border:1px solid #bdeaff24; border-radius:50%; transform:rotate(-22deg); }
+.sky:after { inset:26% 22%; transform:rotate(35deg); }
+.sky svg { position:absolute; width:100%; height:100%; fill:none; stroke:#b9e9ff90; stroke-width:.4; }
+.tide .sky button { position:absolute; transform:translate(-50%,-50%); width:26px; height:26px; min-height:0; color:#d1f7ff; padding:0; margin:0; line-height:1; border:none; text-shadow:0 0 10px currentColor; }
+.tide .sky .gilded { color:#ffd692; }
+.tide .sky button:is([aria-pressed=true],:hover,:focus-visible) { z-index:1; background:#2e5a74; outline:1px solid currentColor; }
+.ocean { height:134px; background-color:#152d4f; }
+.ocean:before,.ocean:after { content:""; position:absolute; top:57%; left:-30%; width:165%; height:109%; border-radius:50%; background:linear-gradient(#4699accc,#0b324f); border-top:1px solid #b2fcffaf; transform:rotate(-6deg); }
+.ocean:after { top:68%; transform:rotate(5deg); background:#123752a6; }
+.vial { position:absolute; left:44%; top:30%; width:39px; height:64px; border:2px solid #cef6fa; border-radius:16px 16px 10px 10px; background:linear-gradient(90deg,#cdfbff88,transparent,#d0fffe66); text-align:center; line-height:58px; color:#ffe3a5; font-size:23px; transform:rotate(23deg); }
+.vial:before { content:""; position:absolute; left:10px; top:-19px; width:15px; height:16px; background:#bfefff66; border:1px solid #bfefff; border-top:7px solid #d3a775; }
+@media(prefers-reduced-motion:no-preference){
+ .vial {animation:bob 3s ease-in-out infinite alternate}
+ .sailing .vial {animation:cast 1.7s ease-in-out forwards}
+ .ocean:after {animation:bob 5s ease-in-out infinite alternate-reverse}
+ @keyframes bob {to{translate:0 6px;rotate:-9deg}}
+ @keyframes cast {40%{transform:translate(42px,-25px) rotate(74deg)}100%{transform:translate(110px,0) rotate(102deg) scale(.34);opacity:.35}}
+}

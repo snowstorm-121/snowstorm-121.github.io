@@ -145,6 +145,10 @@
       heading.append(button);
     }
     refresh();
+    style("/assets/tide.css");
+    const tide = script("/assets/tide.js");
+    tide.onload = () => window.tide.margins(url, meta);
+    document.body.append(tide);
     const space = script("/assets/space.js");
     space.onload = () => window.readerSpace.article(url, meta, (mark, sync) => {
       cloudMark = mark;
