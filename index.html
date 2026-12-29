@@ -13,6 +13,8 @@
   <link rel="icon" href="./assets/homepage/profile-coast-backview.png" type="image/png">
   <script src="./assets/reading-theme.js"></script>
   <link rel="stylesheet" href="./assets/homepage/homepage.css">
+  <link rel="stylesheet" href="./assets/homepage/skyline.css">
+  <link rel="stylesheet" href="./assets/homepage/airmail.css">
   <link rel="stylesheet" href="./assets/reading-theme.css">
   <link rel="stylesheet" href="./assets/homepage/account.css">
   <script src="./assets/homepage/homepage.js" defer></script>
@@ -87,6 +89,21 @@
             <div class="descent-buttons">
               <button type="button" id="descent-toggle" aria-controls="descent-plot">暂停</button>
               <button type="button" id="resample" aria-controls="descent-plot">重新采样</button>
+              <button class="airmail" id="airmail-launch" type="button" aria-controls="postcard-editor" title="把当前人生短句带到本页明信片">
+                <svg width="34" height="30" viewBox="0 0 42 36" aria-hidden="true">
+                  <g id="airmail-fold" stroke-linejoin="round" stroke-width=".65">
+                    <path fill="#fff7dc" stroke="#ffedba" d="M1 11 41 2 19 18Z"/>
+                    <path fill="#bc7430" stroke="#ffd57f" d="M15 16 41 2 17 31Z"/>
+                    <path fill="#ffe298" d="M17 31 21 19 28 22Z"/>
+                    <path fill="#ffc464" stroke="#fff1bb" d="M20 19 41 2 33 34Z"/>
+                    <path fill="#fff2c5" d="M20 19 41 2 23 22Z"/>
+                  </g>
+                </svg>寄往海岸
+                <svg class="airmail-loop" viewBox="0 0 142 58" aria-hidden="true">
+                  <path d="M139 40C116 57 79 45 75 26S96 3 95 21 50 59 3 16" fill="none" stroke="currentColor" stroke-dasharray="3 5" stroke-linecap="round"/>
+                  <path fill="currentColor" d="m52 16 1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/>
+                </svg>
+              </button>
             </div>
           </div>
           <div class="descent" id="descent-plot">
@@ -226,9 +243,12 @@
             </button>
             <p id="search-status" aria-live="polite"></p>
           </div>
-          <div class="origin-quote-status" aria-hidden="true">
-            <p class="eyebrow" id="quote-meta">NOTES ON LIFE · 01 / 10</p>
-            <div class="quote-progress" id="quote-progress"></div>
+          <div class="origin-quote-status">
+            <p class="eyebrow" id="quote-meta" aria-hidden="true">NOTES ON LIFE · 01 / 10</p>
+            <div class="quote-progress" id="quote-progress" aria-hidden="true"></div>
+            <button class="airmail" id="airmail-quote" type="button" lang="zh-CN" aria-controls="postcard-editor" title="把这句话带到本页明信片">
+              <svg width="23" height="21" viewBox="0 0 42 36" aria-hidden="true"><use href="#airmail-fold"/></svg>寄往海岸
+            </button>
           </div>
           <div id="origin-quote-slot" aria-label="人生短句">
             <p class="sentence" id="sentence">
@@ -1140,5 +1160,14 @@
       </div>
     </div>
   </section>
+  <div id="airmail-flight" hidden aria-hidden="true">
+    <svg width="100%" height="100%">
+      <mask id="airmail-reveal" maskUnits="userSpaceOnUse" x="0" y="0" width="100%" height="100%">
+        <path id="airmail-sweep" pathLength="1" fill="none" stroke="white" stroke-width="6" stroke-dasharray="1 1"/>
+      </mask>
+      <path id="airmail-route" mask="url(#airmail-reveal)" fill="none" stroke="#ffdc94" stroke-width="1.8" stroke-linecap="round" stroke-dasharray="4 8"/>
+    </svg>
+    <svg id="airmail-plane" width="62" height="54" viewBox="0 0 42 36"><use href="#airmail-fold"/></svg>
+  </div>
 </body>
 </html>

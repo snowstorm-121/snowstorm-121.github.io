@@ -2661,3 +2661,66 @@ test("scenery runs independently and remembers a manual pause across visibility 
   observe([{ isIntersecting: true }]);
   assert.equal(state(), "running");
 });
+
+test("airmail carries the displayed phrase, respects drafts and cancels before delivery", () => {
+  const runtime = createMusicRuntime({ reducedMotion: true });
+  const { window, document } = runtime;
+  const nodes = new Map();
+  const find = document.querySelector;
+  const get = document.querySelector = selector => {
+    if (!nodes.has(selector)) nodes.set(selector, find(selector));
+    return nodes.get(selector);
+  };
+  const editor = get("#postcard-message");
+  editor.value = "";
+  get("#postcard-signature").value = "岚";
+  get("#postcard-strokes").setAttribute("d", "M1 2");
+  Object.assign(window, { innerHeight: 800, innerWidth: 1100, scrollY: 0,
+    scrollTo({ top }) { this.scrollY = top; } });
+  get(".site-header").getBoundingClientRect = () => ({ bottom: 80 });
+  get("#music-dock").getBoundingClientRect = () => ({ top: window.innerHeight - 72 });
+  get("#postcard").getBoundingClientRect = () => ({ left: 450, width: 550, top: 5000 - window.scrollY, height: 460 });
+  editor.getBoundingClientRect = () => ({ bottom: 5400 - window.scrollY });
+  const launch = get("#airmail-launch");
+  launch.getBoundingClientRect = () => ({ left: 600, top: 260, width: 100, height: 42 });
+  const context = { ...runtime, navigator: {}, fetch: async () => ({ ok: false }) };
+  vm.runInNewContext(script, context);
+  vm.runInNewContext("phraseIndex = 1", context); // still erasing the first phrase
+  launch.dispatch("click");
+  assert.equal(editor.value, "人生并不总在向前，许多看似停滞的时刻，也在悄然校正方向。");
+  assert.equal(document.activeElement, editor);
+  assert.equal(get("#postcard-editor").hidden, false);
+  assert.ok(window.scrollY > 4500);
+  vm.runInNewContext("updateQuoteMeta()", context);
+  get("#airmail-quote").dispatch("click");
+  assert.match(editor.value, /^真正的勇气/);
+  assert.equal(get("#postcard-editor").hidden, false);
+  editor.value = "我的草稿";
+  editor.dispatch("input");
+  launch.dispatch("click");
+  assert.equal(editor.value, "我的草稿");
+  assert.equal(get("#postcard-signed").textContent, "岚");
+  assert.equal(get("#postcard-strokes").getAttribute("d"), "M1 2");
+  editor.value = "";
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches = false;
+  window.innerHeight = 390;
+  window.scrollY = 0;
+  let tick;
+  window.requestAnimationFrame = callback => { tick = callback; return 123; };
+  launch.dispatch("click");
+  tick(0);
+  tick(800);
+  assert.ok(window.scrollY > 0 && window.scrollY < 5000);
+  vm.runInNewContext("phraseIndex = 2; updateQuoteMeta()", context);
+  tick(1700);
+  assert.match(editor.value, /^真正的勇气/);
+  assert.ok(editor.getBoundingClientRect().bottom < 318);
+  editor.value = "";
+  for (const type of ["wheel", "touchstart", "keydown"]) {
+    launch.dispatch("click");
+    assert.equal(get("#airmail-flight").hidden, false);
+    window.dispatch(type, { key: "Escape" });
+    assert.equal(get("#airmail-flight").hidden, true);
+    assert.equal(editor.value, "");
+  }
+});

@@ -1,0 +1,52 @@
+.descent-buttons { container-type: inline-size; align-items: center; }
+.descent-buttons button, .airmail { white-space: nowrap; }
+#airmail-launch, #airmail-quote {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: #ffe1a5;
+  cursor: pointer;
+  pointer-events: auto;
+}
+#airmail-launch {
+  border-color: #ffd79185;
+  background: linear-gradient(115deg, #ffbb5f29, #63372429);
+  padding-inline: 12px 17px;
+  box-shadow: inset 0 1px #fff3c416, 0 3px 22px #ffc05e12;
+}
+#airmail-launch::before { content: none; }
+#airmail-quote { min-height: 36px; font-size: 12px; padding: 0; background: none; border: 0; }
+.airmail > svg { pointer-events: none; }
+.airmail > svg:first-child { filter: drop-shadow(0 3px 6px #ffad4261); }
+.airmail-loop { display: none; position: absolute; left: calc(100% + 5px); width: min(140px, 100cqi - 420px); opacity: .8; }
+@container (min-width: 502px) {
+  .airmail-loop { display: block; }
+}
+@container (max-width: 406px) {
+  .descent-buttons button, #airmail-launch { font-size: 13px; gap: 5px; padding-inline: 10px; }
+}
+@container (max-width: 329px) {
+  .descent-buttons button, #airmail-launch { padding-inline: 7px; }
+  .descent-buttons button::before { content: none; }
+  #airmail-launch svg:first-child { width: 25px; }
+}
+@media (max-width: 1080px) {
+  .origin-quote-status { gap: 9px; }
+  .origin-quote-status .quote-progress span { width: 5px; }
+  .origin-quote-status .quote-progress span.active { width: 10px; }
+}
+@media (max-width: 430px) {
+  .origin-quote-status .quote-progress { display: none; }
+  #airmail-quote { margin-left: auto; }
+  .descent-buttons { gap: 6px; }
+}
+#airmail-launch:is(:hover, :focus-visible) { background: #e89f4236; border-color: #ffe7af; }
+#airmail-quote:is(:hover, :focus-visible) { color: white; }
+.airmail:focus-visible { outline: 2px solid #ffdf9c; outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .airmail > svg:first-child { transition: transform .36s ease-out; }
+  .airmail:is(:hover, :focus-visible) > svg:first-child { transform: translate(3px,-4px) rotate(-8deg); }
+}
+#airmail-flight { position: fixed; inset: 0; z-index: 90; pointer-events: none; filter: drop-shadow(0 2px 6px #41240c99); }
+#airmail-plane { position: absolute; left: 0; top: 0; offset-rotate: auto 35deg; filter: drop-shadow(0 0 10px #ffbf5299); }

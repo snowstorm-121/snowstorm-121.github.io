@@ -800,6 +800,7 @@ const marks = phrases.map(() => {
   return mark;
 });
 let phraseIndex = 0;
+let displayedPhrase = phrases[0];
 let quoteRun = 0;
 let quoteTimer;
 const wait = (duration) => new Promise((resolve) => { quoteTimer = window.setTimeout(resolve, duration); });
@@ -807,6 +808,7 @@ const isQuoteRunCurrent = (run) => run === quoteRun && !reduceMotionQuery.matche
 
 function updateQuoteMeta() {
   const current = phrases[phraseIndex];
+  displayedPhrase = current;
   quoteMeta.textContent = `${current.tone} · ${String(phraseIndex + 1).padStart(2, "0")} / ${phrases.length}`;
   marks.forEach((mark, index) => mark.classList.toggle("active", index === phraseIndex));
 }
@@ -1659,7 +1661,7 @@ if (postcard) {
   const message = document.querySelector("#postcard-message");
   const signature = document.querySelector("#postcard-signature");
   const both = document.querySelector("#postcard-save-both");
-  flip.addEventListener("click", () => {
+  function flipCard() {
     const writing = document.querySelector("#postcard-sheet").classList.toggle("is-reversed");
     document.querySelector("#postcard-front").inert = writing;
     document.querySelector("#postcard-reverse").inert = !writing;
@@ -1670,7 +1672,82 @@ if (postcard) {
     flip.textContent = writing ? "翻回正面" : "写张明信片";
     status.textContent = "";
     if (writing) writeMessage();
-  });
+  }
+  flip.addEventListener("click", flipCard);
+
+  const card = document.querySelector("#postcard");
+  const flight = document.querySelector("#airmail-flight");
+  const plane = document.querySelector("#airmail-plane");
+  const sweep = document.querySelector("#airmail-sweep");
+  const interrupts = ["wheel", "touchstart", "pointerdown", "keydown"];
+  let lastDelivery;
+  let frame;
+
+  function stopFlight() {
+    window.cancelAnimationFrame(frame);
+    flight.hidden = true;
+    interrupts.forEach(type => window.removeEventListener(type, stopFlight, true));
+  }
+
+  function launchMail(event) {
+    stopFlight();
+    const text = displayedPhrase.lines.join("");
+    const start = window.scrollY;
+    const h = window.innerHeight;
+    const w = window.innerWidth;
+    function destination() {
+      const rect = card.getBoundingClientRect();
+      const ceiling = document.querySelector(".site-header").getBoundingClientRect().bottom + 12;
+      const floor = document.querySelector("#music-dock").getBoundingClientRect().top - 12;
+      const center = (ceiling + floor) / 2;
+      const offset = rect.height <= floor - ceiling
+        ? rect.top + rect.height / 2 - center
+        : Math.max(rect.top - ceiling, message.getBoundingClientRect().bottom - floor);
+      return window.scrollY + offset;
+    }
+    function deliver() {
+      stopFlight();
+      if (!message.value || message.value === lastDelivery) {
+        message.value = lastDelivery = text;
+        writeMessage();
+      }
+      if (!document.querySelector("#postcard-sheet").classList.contains("is-reversed")) flipCard();
+      window.scrollTo({ top: destination(), behavior: "instant" });
+      message.focus({ preventScroll: true });
+    }
+    if (reduceMotionQuery.matches) return deliver();
+
+    const end = destination();
+    const target = card.getBoundingClientRect();
+    const x = target.left + target.width / 2;
+    const y = target.top + start - end + target.height * .43;
+    const { left, top, height } = event.currentTarget.getBoundingClientRect();
+    const path = `M${left + 25} ${top + height / 2}
+      C${w * .95} ${h * .05} ${w * .89} ${h * .66} ${w * .53} ${h * .45}
+      S${w * .62} ${h * .09} ${w * .59} ${h * .39}
+      Q${w * .57} ${h * .54} ${x} ${y}`;
+    sweep.setAttribute("d", path);
+    document.querySelector("#airmail-route").setAttribute("d", path);
+    plane.style.offsetPath = `path("${path.replace(/\s+/g, " ")}")`;
+    flight.hidden = false;
+    interrupts.forEach(type => window.addEventListener(type, stopFlight, { capture: true, passive: true }));
+    let began;
+    function fly(now) {
+      began ??= now;
+      const t = (now - began) / 1580;
+      if (t >= 1 || reduceMotionQuery.matches) return deliver();
+      const progress = t * t * (3 - 2 * t);
+      window.scrollTo({ top: start + (end - start) * progress, behavior: "instant" });
+      plane.style.offsetDistance = t * 100 + "%";
+      sweep.style.strokeDashoffset = 1 - t;
+      flight.style.opacity = Math.min(1, (1 - t) * 7);
+      frame = window.requestAnimationFrame(fly);
+    }
+    flight.style.opacity = 0;
+    frame = window.requestAnimationFrame(fly);
+  }
+  document.querySelector("#airmail-launch").addEventListener("click", launchMail);
+  document.querySelector("#airmail-quote").addEventListener("click", launchMail);
 
   function writeMessage() {
     const rows = message.value.split("\n").flatMap(line => line.match(/.{1,16}/gsu) || [""]);
