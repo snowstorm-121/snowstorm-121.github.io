@@ -23,6 +23,12 @@ test("The mobile sunrise shifts right of the stage diagram without moving the ri
   assert.match(mobileArt, /background-position: bottom, 12px center, center;/);
 });
 
+test("Phone archive labels clear the full-width floated illustration", () => {
+  const cards = css.match(/@media \(max-width: 480px\)\s*\{\s*\.archive-card\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(cards, /\.archive-media\s*\{[^}]*float: right;[^}]*width: 100%/);
+  assert.match(cards, /\.archive-card \.card-index\s*\{[^}]*clear: right;/);
+});
+
 test("The scroll illustration loads once in the profile and reserves space before startup", () => {
   assert.equal(html.match(/src="\.\/assets\/homepage\/cable.js" defer/g)?.length, 1);
   const profile = html.split('<aside class="bio-side"')[1].split("</aside>")[0];
