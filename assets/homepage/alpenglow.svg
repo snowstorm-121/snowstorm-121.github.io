@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 160" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="distance" x2="0" y2="1">
+      <stop stop-color="#ec9f88"/><stop offset=".58" stop-color="#806f94"/><stop offset="1" stop-color="#395783"/>
+    </linearGradient>
+    <linearGradient id="slate" x2=".2" y2="1">
+      <stop stop-color="#927d9c"/><stop offset=".42" stop-color="#465581"/><stop offset="1" stop-color="#152e52"/>
+    </linearGradient>
+    <linearGradient id="snow" x2=".08" y2="1">
+      <stop stop-color="#fff4d0"/><stop offset=".29" stop-color="#ffbc9c"/><stop offset=".7" stop-color="#ad8eaa"/><stop offset="1" stop-color="#6e80aa"/>
+    </linearGradient>
+    <path id="fir" d="M0 0l-1.8 6 1-.6-2.1 5 1.6-.8-2.5 5 2.2-.9-3.2 5.7 3.9-1v3h1.6v-3l4.3 1-3.5-5.6 2 .9-2.3-5 1.5.7-2-5 1.1.6Z"/>
+    <g id="grove">
+      <use href="#fir" transform="translate(1 6) scale(.68)"/>
+      <use href="#fir" x="6"/>
+      <use href="#fir" transform="translate(11 9) scale(.56)"/>
+      <use href="#fir" transform="translate(17 -6) scale(1.35)"/>
+      <use href="#fir" x="22" y="4"/>
+      <use href="#fir" transform="translate(27 10) scale(.56)"/>
+    </g>
+  </defs>
+  <!-- Thin cirrus and swifts in the pass. -->
+  <g fill="#ffbc91">
+    <path opacity=".7" d="M576 62l55-3 9-2 16 1 12-2 13 2 56-2-76 5Zm130-21 32-2 12-2 22 1 22-1-41 4ZM102 47l37-1 12-2 8 1 41-1-52 4Z"/>
+    <path opacity=".4" d="M534 84l89-4-44 4Zm158-33 42-4 37 1-56 3ZM128 60l72-4 22 1 45-3-76 6Z"/>
+  </g>
+  <path transform="translate(34 -14)" d="M566 43q4 0 6 3 1-4 6-6-5 3-6 8-2-4-6-5m19-10q3 0 4 2 1-3 5-4-4 2-5 6-1-3-4-4m-31 20q3 0 4 2 1-3 4-4-3 2-4 6-1-3-4-4" fill="#ffe0ba"/>
+  <path fill="url(#distance)" d="M0 62l45-26 36 24 17-5 29 11 18-7 8 2 25-10 9 2 21-10 11 7 6-3 12 8 9-2 29 18 12-6 15 9 10-3 15 11 14-2 29 21 10-2 11 7 13-3 45 17 31-16 11 3 11-9 10 5 16-7 15 2 32-17 8 4 36-21 13 6 26-14 13 9 8-6 21 7 15-7 11 4 29-13 12 5 15-8 7 3 40-24 23 16 50-22 60 32v110H0Z"/>
+  <path fill="url(#slate)" d="M0 17 31 39 60 20 78 43 91 41 129 74 142 66 149 68 169 51 179 55 196 38 202 38 216 26 229 43 235 41 260 65 269 61 296 86 304 84 336 102 349 98 410 121 459 133 528 113 554 94 568 97 595 76 604 79 632 51 641 55 661 32 667 37 671 36 692 62 698 59 706 68 731 48 744 56 753 53 771 68 807 39 819 42 852 17 872 27 920 4V160H0Z"/>
+  <path fill="url(#snow)" d="M45 47 60 20 78 43 91 41 129 74 89 49 84 54 68 40 75 55 55 32ZM124 81l45-30 10 4 17-17h6l14-12-8 23-9 18 4-13-7 6-14 24 5-18-12 12 8-18-22 13 8-12-18 15 3-5ZM216 26l13 17 6-2 25 24-22-14 6 10-17-12 4 12Zm39 50 14-15 27 25-20-12-2 6-6-11ZM566 107l29-31 9 3 28-28 9 4 20-23-11 26-7 2-17 27 5-20-15 17 3-8-25 20 3-9Zm95-75 6 5 4-1 21 26 6-3 8 9 25-20 13 8 9-3 18 15-22-10-3 6-14-10-20 30 4-13-14 13-6-13-8-4-10-15 4 11-12-11 5 25-14-27Zm117 49 29-42 12 3 33-25-7 23-6-4-16 24 2-11-16 18 3-16Z"/>
+  <path fill="#273b61" d="M0 41l55 45 13-6 43 25 24-16 19 5 12-8 29 14 22-36 15 22 11-5 40 33 18-6 45 17 84 18 72-4 57-17 50-25 15 7 42-39 19 16 12 3 24 16 15-11 10 3 35-16 41-8 52-36 36 15V160H0Z"/>
+  <path fill="none" stroke="#ffd5bb" stroke-width=".6" opacity=".65" d="M167 71l-18 14m56-25-21 35m33-51-11 30m27-20 20 20m-28-27 11 26m374 14 17-16m18-6-7 14m24-39-13 40m29-18 6 14m-2-21 14 20m32-11-18 26m27-31 14 16"/>
+  <g fill="#112744">
+    <use href="#grove" transform="translate(47 78) scale(2.4)"/>
+    <use href="#grove" transform="translate(106 98) scale(1.6)"/>
+    <use href="#grove" transform="translate(146 111) scale(1.2)"/>
+    <use href="#grove" x="177" y="116"/>
+    <use href="#grove" transform="translate(745 115) scale(.84)"/>
+    <use href="#grove" transform="translate(766 102) scale(1.6)"/>
+    <use href="#grove" transform="translate(808 92) scale(1.9)"/>
+    <use href="#grove" transform="translate(885 63) scale(-2.8 2.8)"/>
+    <path d="M0 85 92 112 157 127 200 133 320 160H0ZM600 160 756 129 837 113 920 82V160Z"/>
+  </g>
+</svg>
