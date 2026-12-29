@@ -1181,8 +1181,9 @@ a:active, button:active { transform: translateY(1px); }
   .origin-content { grid-template-areas: "content" "entries" "experiment" "story" "cue"; grid-template-columns: minmax(0,1fr); row-gap: 24px; }
   #stage-diagram { width: min(230px, 40%); }
   .descent::before {
+    inset-inline: -20px;
     background-size: 100% 86%, 100% 100%, 100% 100%;
-    background-position: bottom, center, center;
+    background-position: bottom, 12px center, center;
   }
   .page-backdrop #swarm { opacity: .38; }
   #descent-star { width: 16px; height: 16px; }

@@ -4,12 +4,23 @@ import { readFileSync } from "node:fs";
 
 const html = readFileSync("index.html", "utf8");
 const css = readFileSync("assets/homepage/homepage.css", "utf8");
+const mobile = css.match(/@media \(max-width: 720px\)\s*\{[\s\S]*?\n\}/)?.[0] ?? "";
+const mobileArt = mobile.match(/\.descent::before\s*\{([^}]*)\}/)?.[1] ?? "";
 
 test("The mountain illustration is decorative and leaves all four project stops interactive", () => {
   assert.match(css, /\.descent::before\s*\{(?=[^}]*pointer-events: none)[^}]*alpenglow\.svg/);
   const art = readFileSync("assets/homepage/alpenglow.svg", "utf8");
   assert.doesNotMatch(art, /<script|<foreignObject|href="[^#]/i);
   assert.deepEqual([...html.matchAll(/<button[^>]*data-ridge-stop="(\d)"/g)].map(m => m[1]), ["0", "1", "2", "3"]);
+});
+
+test("The mobile mountains extend only to the edges of the 20px gutters", () => {
+  assert.match(mobile, /main\s*\{[^}]*width: calc\(100% - 40px\)/);
+  assert.match(mobileArt, /inset-inline: -20px;/);
+});
+
+test("The mobile sunrise shifts right of the stage diagram without moving the ridge", () => {
+  assert.match(mobileArt, /background-position: bottom, 12px center, center;/);
 });
 
 test("The scroll illustration loads once in the profile and reserves space before startup", () => {
