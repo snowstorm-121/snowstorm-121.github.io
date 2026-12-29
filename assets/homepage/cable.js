@@ -112,10 +112,10 @@
   let frame = 0, lastTime = 0, progress = 0, angle = 0, velocity = 0;
 
   function routeProgress() {
-    const mobile = window.innerWidth <= 720;
-    const { top, height } = (mobile ? scene : identity).getBoundingClientRect();
     const vh = window.innerHeight;
-    const p = mobile ? (.85 * vh - top - height / 2) / (.7 * vh) : -top / Math.max(1, height - vh);
+    const unpinned = window.innerWidth <= 720 || vh <= 680;
+    const { top, height } = (unpinned ? scene : identity).getBoundingClientRect();
+    const p = unpinned ? (.85 * vh - top - height / 2) / (.7 * vh) : -top / Math.max(1, height - vh);
     return Math.min(1, Math.max(0, p));
   }
 

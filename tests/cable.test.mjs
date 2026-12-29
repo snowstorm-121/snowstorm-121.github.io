@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-function setup(width = 1200, reduced = false) {
+function setup(width = 1200, reduced = false, height = 800) {
   const frames = new Map();
   let id = 0, time = 0;
-  const window = Object.assign(new EventTarget(), { innerWidth: width, innerHeight: 800 });
+  const window = Object.assign(new EventTarget(), { innerWidth: width, innerHeight: height });
   const motion = Object.assign(new EventTarget(), { matches: reduced });
   const identity = { top: 0, height: 2400 };
   const scene = { top: 700, height: 200 };
@@ -79,4 +79,15 @@ test("on small screens the scene itself drives the ride, with live reduced-motio
   assert.deepEqual(position(), still);
   assert.equal(angle(), 0);
   assert.equal(frames.size, 0);
+});
+
+test("short landscape screens follow the unpinned scene through the viewport", () => {
+  const { scene, scroll, position } = setup(844, false, 390);
+  const [start] = position();
+  scene.top = 95;
+  scroll();
+  const [middle] = position();
+  scene.top = -45;
+  scroll();
+  assert.ok(start < middle && middle < position()[0]);
 });
